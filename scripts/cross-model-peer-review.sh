@@ -14,9 +14,13 @@
 # Run it in the background; a real review outlasts a foreground tool call.
 #
 # Run the author's layer-one review, then assert the reviewed range's authoring
-# families with --author and select the other family with --peer. The wrapper
-# refuses an authoring family as peer before reviewing, then attests both the
-# authors and reviewer to the recorder. Pushes judge each tip's own receipt.
+# families with --author and select a non-authoring family with --peer. Author
+# families are open vocabulary — codex, claude, devin, grok, whatever harness
+# wrote the range; the peer roster stays closed because a peer names a real CLI
+# invocation below. The wrapper refuses an authoring family as peer before
+# reviewing, and refuses outright when every roster family authored the range
+# (no eligible peer). It then attests both the authors and reviewer to the
+# recorder. Pushes judge each tip's own receipt.
 #
 # Probed on this machine, and the reason the diff travels in an IN-REPO file:
 # the reviewer's sandbox is confined to the repository. A `/tmp/...` path and a
@@ -49,27 +53,38 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
-case "$PEER" in
-  codex|claude) ;;
-  *) echo "unknown peer family \"$PEER\" — expected codex or claude" >&2; exit 2 ;;
+# The peer roster: the families this script can invoke as reviewer, each with
+# its own CLI command below. Closed — a peer family names a real invocation
+# path. AUTHOR families are open vocabulary (odoo-offline's external-reviewers
+# model: the reviewer roster is controlled, the writer's family is an attested
+# word — devin, grok, gemini, whatever harness wrote the range). The one
+# mechanical invariant is independence: the peer never authored the range, and
+# a range every roster family authored has no eligible peer. Keep this list in
+# step with PEER_FAMILIES in check-review-receipts.mjs.
+PEER_FAMILIES="codex claude"
+case " $PEER_FAMILIES " in
+  *" $PEER "*) ;;
+  *) echo "unknown peer family \"$PEER\" — expected one of: ${PEER_FAMILIES// /, }" >&2; exit 2 ;;
 esac
-if ! [[ "$REVIEW_AUTHORS" =~ ^(codex|claude)(,(codex|claude))*$ ]]; then
-  echo "--author <family>[,<family>] is required — expected codex or claude" >&2
+REPO_ROOT=$(git rev-parse --show-toplevel) || exit 2
+
+# The author-set rules — token hygiene, typo and harness-alias lookalikes,
+# roster coverage, independence — live in the receipt recorder alone. This
+# preflight is the same code through its validate-families mode, so the cheap
+# refusal and the hard gate can never drift apart, and a refuse-worthy
+# assertion fails before the review is paid for whether or not --record is
+# passed. Resolved beside the wrapper, not the reviewed checkout: the preflight
+# validates against the logic the wrapper was written for, and a report-only
+# run never depends on the checkout's recorder revision. Recording still uses
+# the reviewed repo's own recorder — its rules govern its receipts.
+WRAPPER_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)
+if ! node "$WRAPPER_DIR/check-review-receipts.mjs" validate-families "$PEER" "$REVIEW_AUTHORS" >&2; then
   exit 2
 fi
-case ",$REVIEW_AUTHORS," in
-  *",$PEER,"*)
-    other=claude; [ "$PEER" = claude ] && other=codex
-    case ",$REVIEW_AUTHORS," in
-      *",$other,"*) echo "both author families named — no eligible peer" >&2 ;;
-      *) echo "$PEER authored this range — select --peer $other" >&2 ;;
-    esac
-    exit 2 ;;
-esac
+
+# Allocated only after validation passes: a refused run leaves no report file.
 BASE="${POSITIONAL[0]:-}"
 OUT="${POSITIONAL[1]:-$(mktemp -t peer-review-XXXXXX.md)}"
-
-REPO_ROOT=$(git rev-parse --show-toplevel) || exit 2
 command -v "$PEER" >/dev/null 2>&1 || { echo "$PEER CLI not on PATH — peer route unavailable" >&2; exit 2; }
 
 # Every history read goes through this. A replace ref rewrites what git reports

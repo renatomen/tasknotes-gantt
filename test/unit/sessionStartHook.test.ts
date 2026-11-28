@@ -343,15 +343,15 @@ describe('SessionStart heartbeat hook', () => {
     expect(steps.find((step) => step.includes('gh api graphql'))).toContain('pageInfo { hasNextPage endCursor }');
   });
 
-  it('runs the author review before asserting authors and choosing the other family for the peer', () => {
+  it('runs the author review before asserting authors and choosing a non-authoring family for the peer', () => {
     const contract = heartbeatContract(ROOT_FROM_HOOK);
 
     const layerOne = positionOf(contract, 'record ce-code-review');
     const launch = positionOf(contract, 'bash scripts/cross-model-peer-review.sh');
     expect(layerOne).toBeLessThan(launch);
     expect(contract).toContain("the author's own layer-one review");
-    expect(contract).toContain('If both families authored the range, no peer is eligible');
-    expect(numberedSteps(contract).find((step) => step.includes('cross-model-peer-review.sh'))).toContain('--author <authoring families> --peer <the other family>');
+    expect(contract).toContain('If every roster family authored the range, no peer is eligible');
+    expect(numberedSteps(contract).find((step) => step.includes('cross-model-peer-review.sh'))).toContain('--author <authoring families> --peer <a non-authoring family>');
   });
 
   it('launches the peer wrapper without acknowledging, and says what acknowledging really accepts', () => {

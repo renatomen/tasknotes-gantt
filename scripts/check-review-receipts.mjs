@@ -49,8 +49,25 @@ const PEER_LAYER = 'cross-model-peer';
 const PEER_ATTESTATION_ENV = 'OG_PEER_REVIEW_ATTESTED_SHA';
 const PEER_FAMILY_ENV = 'OG_PEER_REVIEW_ATTESTED_FAMILY';
 const PEER_AUTHORS_ENV = 'OG_PEER_REVIEW_ATTESTED_AUTHORS';
-const MODEL_FAMILIES = ['codex', 'claude'];
-const PEER_WRAPPER = 'bash scripts/cross-model-peer-review.sh <base> <out> --author <authoring families> --peer <the other family> --record';
+/**
+ * The peer roster: the families the wrapper can actually invoke as reviewer,
+ * each through its own CLI. Closed, because a peer family names a real
+ * invocation path — adding one means teaching the wrapper the command. AUTHOR
+ * families are deliberately open vocabulary (odoo-offline's external-reviewers
+ * model: the roster of reviewers is controlled, the writer's family is just an
+ * attested word — Grok, Gemini, Devin, whatever harness wrote the range). The
+ * one mechanical invariant is independence: the peer never authored the range,
+ * and a range every roster family authored has no eligible peer at all.
+ */
+const PEER_FAMILIES = ['codex', 'claude'];
+/**
+ * Hygiene, not membership: lowercase ASCII with single interior dashes, so a
+ * trailing comma, an uppercase slip, whitespace or a newline in the attestation
+ * is refused rather than stored as a family nobody can read back.
+ */
+const FAMILY_TOKEN_BODY = '[a-z0-9]+(-[a-z0-9]+)*';
+const FAMILY_TOKEN = new RegExp('^' + FAMILY_TOKEN_BODY + '$');
+const PEER_WRAPPER = 'bash scripts/cross-model-peer-review.sh <base> <out> --author <authoring families> --peer <a non-authoring family> --record';
 const SHA_PATTERN = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
 
@@ -201,15 +218,75 @@ export function evaluateReceipts(store, shas, requiredLayers = REQUIRED_LAYERS) 
 }
 
 function validAuthors(authors) {
-  return Array.isArray(authors) && authors.length > 0 && authors.every((family) => MODEL_FAMILIES.includes(family));
+  return Array.isArray(authors) && authors.length > 0 && authors.every((family) => typeof family === 'string' && FAMILY_TOKEN.test(family));
+}
+
+function oneInsertionApart(short, long) {
+  if (long.length !== short.length + 1) return false;
+  let i = 0;
+  while (i < short.length && short[i] === long[i]) i += 1;
+  return short.slice(i) === long.slice(i + 1);
+}
+
+/**
+ * One Damerau edit — substitution, insertion, deletion or an adjacent
+ * transposition — is the canonical typo unit. Open author vocabulary re-admits
+ * what the closed roster refused by construction: `--author codxe` on
+ * codex-authored work, which the independence check then cannot see, because
+ * the typo is not the peer. Membership was never the invariant, but the typo
+ * is never a true assertion either, so a token one edit from a roster family
+ * is refused as one. Exact membership is not a near-miss.
+ */
+function oneSubstitutionOrTranspose(a, b) {
+  if (a.length !== b.length) return false;
+  const diffs = [];
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) diffs.push(i);
+  }
+  if (diffs.length === 1) return true;
+  return diffs.length === 2 && diffs[1] === diffs[0] + 1
+    && a[diffs[0]] === b[diffs[1]] && a[diffs[1]] === b[diffs[0]];
+}
+
+function oneEditAway(token, family) {
+  return oneSubstitutionOrTranspose(token, family)
+    || oneInsertionApart(token, family)
+    || oneInsertionApart(family, token);
+}
+
+function nearMissFamily(token) {
+  if (PEER_FAMILIES.includes(token)) return null;
+  for (const family of PEER_FAMILIES) {
+    if (oneEditAway(token, family)) return family;
+  }
+  return null;
+}
+
+function nearMissProblem(authors) {
+  if (!Array.isArray(authors)) return null;
+  for (const token of authors) {
+    if (typeof token !== 'string' || !FAMILY_TOKEN.test(token)) continue;
+    for (const family of PEER_FAMILIES) {
+      if (!PEER_FAMILIES.includes(token) && token.includes(family)) {
+        return 'author family ' + token + ' contains roster family ' + family + ' — a harness or variant name is not a family: ' + family + ' reviewing work authored by ' + token + ' is the same model reviewing itself. Assert the family name ' + family;
+      }
+    }
+    const family = nearMissFamily(token);
+    if (family !== null) {
+      return 'author family ' + token + ' is one edit away from roster family ' + family + ' — a near-miss attestation hides real authorship behind a typo; assert the exact family name';
+    }
+  }
+  return null;
 }
 
 function peerIndependenceProblem(family, authors) {
-  if (!MODEL_FAMILIES.includes(family)) return 'invalid peer family; the wrapper must attest codex or claude';
+  if (!PEER_FAMILIES.includes(family)) return 'invalid peer family; the wrapper must attest one of: ' + PEER_FAMILIES.join(', ');
   if (!validAuthors(authors)) return 'missing or invalid author set; rerun the peer wrapper with --author <authoring families>';
-  if (MODEL_FAMILIES.every((candidate) => authors.includes(candidate))) return "both families authored the reviewed range; no eligible peer is available; each family's work must land on its own branch";
+  const nearMiss = nearMissProblem(authors);
+  if (nearMiss !== null) return nearMiss;
+  if (PEER_FAMILIES.every((candidate) => authors.includes(candidate))) return "every peer family authored the reviewed range; no eligible peer is available; each family's work must land on its own branch";
   if (!authors.includes(family)) return null;
-  const other = MODEL_FAMILIES.find((candidate) => candidate !== family);
+  const other = PEER_FAMILIES.find((candidate) => !authors.includes(candidate));
   return 'peer family ' + family + ' authored the reviewed range; run bash scripts/cross-model-peer-review.sh <base> <out> --author ' + authors.join(',') + ' --peer ' + other + ' --record';
 }
 
@@ -421,8 +498,25 @@ if (isDirectRun) {
   const findings = ackIndex === -1 ? '' : (process.argv[ackIndex + 1] || 'missing');
   if (command === 'record') record(layer, sha ?? headSha(), findings);
   else if (command === 'check') check();
-  else {
-    console.error('usage: check-review-receipts.mjs record <layer> | check');
+  else if (command === 'validate-families') {
+    // The wrapper's preflight: one validation implementation serves the
+    // fail-fast path and the attestation hard gate, so a malformed or
+    // self-defeating assertion is refused before a review is paid for —
+    // with or without --record.
+    const [peer, authorsCsv] = [process.argv[3] ?? '', process.argv[4] ?? ''];
+    // The raw string is validated before parsing: splitting first would
+    // silently repair the malformed assertions (trailing commas, empties)
+    // the hygiene rule exists to refuse.
+    const csvPattern = new RegExp('^' + FAMILY_TOKEN_BODY + '(,' + FAMILY_TOKEN_BODY + ')*$');
+    const rawValid = csvPattern.test(authorsCsv);
+    const authors = rawValid ? authorsCsv.split(',') : [];
+    const problem = peerIndependenceProblem(peer, authors);
+    if (problem !== null) {
+      console.error(problem);
+      process.exit(2);
+    }
+  } else {
+    console.error('usage: check-review-receipts.mjs record <layer> | check | validate-families <peer> <authors>');
     process.exit(1);
   }
 }

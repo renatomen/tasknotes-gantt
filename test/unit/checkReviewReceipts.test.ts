@@ -286,6 +286,25 @@ describe('validateArchivalSubjects', () => {
   });
 });
 
+describe('peer roster consistency', () => {
+  it('names the same peer families in the wrapper and the recorder', () => {
+    const wrapper = readFileSync(resolve('scripts/cross-model-peer-review.sh'), 'utf8');
+    const recorder = readFileSync(resolve('scripts/check-review-receipts.mjs'), 'utf8');
+    const wrapperRoster = wrapper.match(/^PEER_FAMILIES="([^"]+)"$/m)?.[1]?.split(' ').sort();
+    const recorderRoster = recorder.match(/const PEER_FAMILIES = \[([^\]]+)\]/)?.[1]
+      ?.split(',').map((family) => family.trim().replace(/'/g, '')).sort();
+
+    const dispatch = [...wrapper.matchAll(/^ {2}([a-z0-9]+)\) \1 /gm)].map((arm) => arm[1]).sort();
+
+    expect(wrapperRoster?.length).toBeGreaterThan(0);
+    expect(recorderRoster?.length).toBeGreaterThan(0);
+    expect(wrapperRoster).toEqual(recorderRoster);
+    // The dispatch case is the third roster representation: a family in both
+    // declarations the wrapper cannot invoke is advertised and unusable.
+    expect(dispatch).toEqual(recorderRoster);
+  });
+});
+
 describe('evaluatePeerFamilies', () => {
   const at = '2026-07-28T00:00:00.000Z';
   const store = (peer: string | { at: string; family?: string; authors?: string[]; findings?: string }) => ({
@@ -304,6 +323,15 @@ describe('evaluatePeerFamilies', () => {
     expect(evaluatePeerFamilies(store({ at, family, authors: [author] }), [SHA])).toEqual([]);
   });
 
+  it.each(['devin', 'grok', 'gemini', 'gpt'])('accepts open-vocabulary %s authorship reviewed by any roster peer', (author) => {
+    expect(evaluatePeerFamilies(store({ at, family: 'codex', authors: [author] }), [SHA])).toEqual([]);
+    expect(evaluatePeerFamilies(store({ at, family: 'claude', authors: [author] }), [SHA])).toEqual([]);
+  });
+
+  it('accepts mixed open-and-roster authorship reviewed by the one non-authoring roster peer', () => {
+    expect(evaluatePeerFamilies(store({ at, family: 'claude', authors: ['devin', 'codex'] }), [SHA])).toEqual([]);
+  });
+
   it.each([['codex', 'claude'], ['claude', 'codex']])('refuses a %s peer for its own author and names --peer %s', (family, other) => {
     const problems = evaluatePeerFamilies(store({ at, family, authors: [family] }), [SHA]);
 
@@ -311,8 +339,22 @@ describe('evaluatePeerFamilies', () => {
     expect(problems[0]).toContain('--peer ' + other);
   });
 
+  it('refuses a claude peer for devin,claude authorship and names --peer codex', () => {
+    const problems = evaluatePeerFamilies(store({ at, family: 'claude', authors: ['devin', 'claude'] }), [SHA]);
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('--peer codex');
+  });
+
   it.each(['codex', 'claude'])('refuses mixed authorship with a %s peer', (family) => {
     const problems = evaluatePeerFamilies(store({ at, family, authors: ['codex', 'claude'] }), [SHA]);
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('no eligible peer');
+  });
+
+  it.each(['codex', 'claude'])('refuses a %s peer when open-vocabulary authors still cover the whole roster', (family) => {
+    const problems = evaluatePeerFamilies(store({ at, family, authors: ['devin', 'codex', 'claude'] }), [SHA]);
 
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain('no eligible peer');
@@ -323,8 +365,26 @@ describe('evaluatePeerFamilies', () => {
     expect(evaluatePeerFamilies(legacy, [SHA])).toEqual([]);
   });
 
-  it.each([[[]], [['gpt']]])('refuses an unusable author set %j', (authors) => {
+  it.each([[[]], [['']], [['Claude']], [['claude,']], [['devin-']], [['devin--x']], [['claude gpt']]])('refuses an unusable author set %j', (authors) => {
     expect(evaluatePeerFamilies(store({ at, family: 'codex', authors }), [SHA]).join('\n')).toContain('author set');
+  });
+
+  it.each(['codxe', 'codx', 'codeex', 'cluade', 'claud'])('refuses near-miss author %s as a hidden-authorship typo', (token) => {
+    const problems = evaluatePeerFamilies(store({ at, family: 'codex', authors: [token] }), [SHA]);
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('near-miss');
+  });
+
+  it.each(['claude-code', 'codex-cli', 'claude-sonnet', 'claudecode', 'xcodex', 'codexx'])('refuses harness-alias author %s as the same family it extends', (token) => {
+    const problems = evaluatePeerFamilies(store({ at, family: 'codex', authors: [token] }), [SHA]);
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('not a family');
+  });
+
+  it.each([['devin'], ['grok'], ['gemini'], ['gpt'], ['codex'], ['claude']])('accepts author family %j outside the near-miss radius', (author) => {
+    expect(evaluatePeerFamilies(store({ at, family: author === 'codex' ? 'claude' : 'codex', authors: [author] }), [SHA])).toEqual([]);
   });
 
   it('refuses an unsupported peer family instead of treating it as independent', () => {
