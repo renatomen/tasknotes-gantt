@@ -744,7 +744,7 @@ describe('peer receipt independence', () => {
     expect(storedReceipts()[sha]?.['cross-model-peer']).toEqual({ at: expect.any(String), family, authors: [family === 'codex' ? 'claude' : 'codex'] });
   });
 
-  it.each([undefined, '', 'gpt', 'codex,gpt', ',claude', 'claude,'])('refuses a missing or unusable attested author set %s', (authors) => {
+  it.each([undefined, '', ',claude', 'claude,', 'Claude', 'claude gpt', 'devin-'])('refuses a missing or malformed attested author set %s', (authors) => {
     const sha = git(['rev-parse', 'HEAD']);
     const env: Record<string, string> = { OG_PEER_REVIEW_ATTESTED_SHA: sha, OG_PEER_REVIEW_ATTESTED_FAMILY: 'codex' };
     if (authors !== undefined) env.OG_PEER_REVIEW_ATTESTED_AUTHORS = authors;
@@ -755,6 +755,17 @@ describe('peer receipt independence', () => {
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('author set');
     expect(readFileSync(join(repo, '.git', 'review-receipts.json'), 'utf8')).toBe(before);
+  });
+
+  it.each(['devin', 'grok', 'devin,grok', 'gpt'])('records open-vocabulary attested authors %s verbatim', (authors) => {
+    const sha = git(['rev-parse', 'HEAD']);
+
+    const run = runScript(['record', 'cross-model-peer', sha], '', {
+      OG_PEER_REVIEW_ATTESTED_SHA: sha, OG_PEER_REVIEW_ATTESTED_FAMILY: 'codex', OG_PEER_REVIEW_ATTESTED_AUTHORS: authors,
+    });
+
+    expect(run.status).toBe(0);
+    expect(storedReceipts()[sha]?.['cross-model-peer']).toEqual({ at: expect.any(String), family: 'codex', authors: authors.split(',') });
   });
 
   it.each([

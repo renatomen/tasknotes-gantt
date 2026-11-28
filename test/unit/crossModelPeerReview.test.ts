@@ -304,13 +304,53 @@ describe('cross-model peer review wrapper', () => {
     expect(receipts()[git(['rev-parse', 'HEAD'])]?.['cross-model-peer']).toBeUndefined();
   });
 
-  it.each(['', 'gpt', 'claude,gpt', 'claude,', 'claude\ngpt'])('refuses invalid author assertion "%s" before reviewing', (author) => {
+  it.each(['', 'claude,', ',claude', 'claude\ngpt', 'Claude', 'claude gpt', 'devin-', 'devin--x'])('refuses malformed author assertion "%s" before reviewing', (author) => {
     const run = runExpectingRefusal(CLEAN, { author, record: true });
 
     expect(run.status).toBe(2);
     expect(run.stderr).toContain('--author');
     expect(existsSync(promptFile)).toBe(false);
     expect(receipts()[git(['rev-parse', 'HEAD'])]?.['cross-model-peer']).toBeUndefined();
+  });
+
+  it.each([false, true])('refuses a one-edit typo of a roster family before reviewing (record: %s)', (record) => {
+    const run = runExpectingRefusal(CLEAN, { author: 'codxe', peer: 'codex', record });
+
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain('near-miss');
+    expect(existsSync(promptFile)).toBe(false);
+    expect(receipts()[git(['rev-parse', 'HEAD'])]?.['cross-model-peer']).toBeUndefined();
+  });
+
+  it.each([false, true])('refuses a harness alias of a roster family before reviewing (record: %s)', (record) => {
+    const run = runExpectingRefusal(CLEAN, { author: 'claude-code', peer: 'claude', record });
+
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain('not a family');
+    expect(existsSync(promptFile)).toBe(false);
+    expect(receipts()[git(['rev-parse', 'HEAD'])]?.['cross-model-peer']).toBeUndefined();
+  });
+
+  it.each(['devin', 'grok', 'devin,grok'])('accepts open-vocabulary author assertion "%s" and records it verbatim', (author) => {
+    runWrapper(CLEAN, { author, peer: 'codex', record: true });
+
+    expect(receipts()[git(['rev-parse', 'HEAD'])]?.['cross-model-peer']).toEqual({ at: expect.any(String), family: 'codex', authors: author.split(',') });
+  });
+
+  it('refuses authorship covering the whole peer roster even with open-vocabulary members', () => {
+    const run = runExpectingRefusal(CLEAN, { author: 'devin,codex,claude', peer: 'codex', record: true });
+
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain('no eligible peer');
+    expect(existsSync(promptFile)).toBe(false);
+  });
+
+  it('names the first non-authoring roster peer when the chosen peer authored the range', () => {
+    const run = runExpectingRefusal(CLEAN, { author: 'devin,claude', peer: 'claude', record: true });
+
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain('--peer codex');
+    expect(existsSync(promptFile)).toBe(false);
   });
 
   it.each([['codex', 'claude'], ['claude', 'codex']])('refuses a %s author reviewing itself and names --peer %s', (family, other) => {
@@ -410,7 +450,7 @@ describe('cross-model peer review wrapper', () => {
     const run = runExpectingRefusal(CLEAN, { peer, record: true });
 
     expect(run.status).toBe(2);
-    expect(run.stderr).toContain('expected codex or claude');
+    expect(run.stderr).toContain('expected one of: codex, claude');
     expect(existsSync(promptFile)).toBe(false);
     expect(receipts()[git(['rev-parse', 'HEAD'])]?.['cross-model-peer']).toBeUndefined();
   });
