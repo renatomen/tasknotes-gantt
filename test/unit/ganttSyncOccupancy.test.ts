@@ -96,9 +96,9 @@ describe('buildSvarTasks — occupancy envelope (family on, plain bar suppressed
     );
 
     expect(task!.start).toEqual(new Date(2026, 0, 6));
-    // The envelope's end lands on the last occupied day's end-of-day — a
-    // midnight end would render the bar one column short.
-    expect(task!.end).toEqual(new Date(2026, 0, 20, 23, 59, 59, 999));
+    // The envelope's end is the exclusive boundary AFTER the last occupied
+    // day — storing the last day itself would render the bar one column short.
+    expect(task!.end).toEqual(new Date(2026, 0, 21));
     expect(task!.custom.occupancyEnvelope).toBe(true);
   });
 
@@ -167,7 +167,7 @@ describe('buildSvarTasks — occupancy envelope (family on, plain bar suppressed
     );
 
     expect(task!.start).toEqual(start);
-    expect(task!.end).toEqual(end);
+    expect(task!.end).toEqual(new Date(2026, 0, 9)); // boundary after the due day
     expect(task!.custom.occupancyRuns).toBeUndefined();
     expect(task!.custom.occupancyEnvelope).toBeUndefined();
     expect(task!.type).not.toContain(RECURRING_TYPE);
@@ -192,7 +192,7 @@ describe('buildSvarTasks — family off, recorded pieces (plain bar retained)', 
     );
 
     expect(task!.start).toEqual(start);
-    expect(task!.end).toEqual(end);
+    expect(task!.end).toEqual(new Date(2026, 0, 31)); // boundary after the due day
     expect(task!.custom.occupancyEnvelope).toBeUndefined();
     expect(task!.custom.occupancyRuns?.map((r) => [r.startDate, r.stateClass])).toEqual([
       ['2026-01-15', 'completed'],
@@ -228,7 +228,7 @@ describe('buildSvarTasks — quick switcher recurring visibility', () => {
 
     expect(task).toBeDefined();
     expect(task!.start).toEqual(authoredStart);
-    expect(task!.end).toEqual(authoredEnd);
+    expect(task!.end).toEqual(new Date(2026, 0, 9)); // boundary after the authored due day
     expect(task!.custom.occupancyRuns).toBeUndefined();
     expect(task!.custom.occupancyEnvelope).toBeUndefined();
     expect(task!.type).not.toContain(RECURRING_TYPE);
@@ -255,9 +255,10 @@ describe('buildSvarTasks — family off, recorded outside the plain span (union 
     );
 
     // The span covers the union of the plain scheduled→due days and every
-    // occupied day, ending end-of-day so the last column renders full width.
+    // occupied day, ending at the boundary after the last day so the last
+    // column renders full width.
     expect(task!.start).toEqual(new Date(2026, 0, 5));
-    expect(task!.end).toEqual(new Date(2026, 0, 15, 23, 59, 59, 999));
+    expect(task!.end).toEqual(new Date(2026, 0, 16));
     // Split like the suppressed case: the host bar goes transparent and only
     // the pieces paint — the plain run stands in for the plain bar.
     expect(task!.custom.occupancyEnvelope).toBe(true);
@@ -287,7 +288,7 @@ describe('buildSvarTasks — family off, recorded outside the plain span (union 
     );
 
     expect(task!.start).toEqual(new Date(2026, 0, 2));
-    expect(task!.end).toEqual(new Date(2026, 0, 8, 23, 59, 59, 999));
+    expect(task!.end).toEqual(new Date(2026, 0, 9));
     expect(task!.custom.occupancyEnvelope).toBe(true);
     expect(task!.custom.occupancyRuns).toEqual([
       { startDate: '2026-01-05', days: 4, stateClass: 'plain' },
@@ -333,7 +334,7 @@ describe('union + ganttSync pipeline — materialized dual representation', () =
       notePath: materializedPath,
     });
     expect(parentTask.start).toEqual(new Date(2026, 0, 6));
-    expect(parentTask.end).toEqual(new Date(2026, 0, 13, 23, 59, 59, 999));
+    expect(parentTask.end).toEqual(new Date(2026, 0, 14));
   });
 });
 
@@ -366,11 +367,12 @@ describe('union + ganttSync pipeline — external series event rows (occupancyDa
       { startDate: '2026-01-12', days: 1, stateClass: EXTERNAL_OCCUPANCY_STATE, notePath: undefined },
       { startDate: '2026-01-14', days: 1, stateClass: EXTERNAL_OCCUPANCY_STATE, notePath: undefined },
     ]);
-    // The span IS the envelope (first..last occupied day, end-of-day), the
-    // host bar splits, and only the pieces paint — no synthetic plain run.
+    // The span IS the envelope (first occupied day .. boundary after the
+    // last), the host bar splits, and only the pieces paint — no synthetic
+    // plain run.
     expect(row.custom.occupancyEnvelope).toBe(true);
     expect(row.start).toEqual(new Date(2026, 0, 10));
-    expect(row.end).toEqual(new Date(2026, 0, 14, 23, 59, 59, 999));
+    expect(row.end).toEqual(new Date(2026, 0, 15));
   });
 
   it('keeps the og-event cue alone — the recurring cue stays a task-row cue', () => {

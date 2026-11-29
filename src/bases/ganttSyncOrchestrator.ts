@@ -281,7 +281,7 @@ export function createGanttSyncOrchestrator<TColumn>(
   /**
    * Clear SVAR's lit column-header sort arrow by nulling its internal `_sort`
    * state. There is no `sort-tasks` payload that resets `_sort` to null
-   * (verified vs `@svar-ui/gantt-store` 2.7.0), so reach the data store
+   * (verified vs `@svar-ui/gantt-store` 2.8.3), so reach the data store
    * directly — the same internal-but-reachable class as the gridWidth
    * recompute workaround. Centralised here so a SVAR upgrade that renames
    * `_sort`/`setState` has a single call site to fix.

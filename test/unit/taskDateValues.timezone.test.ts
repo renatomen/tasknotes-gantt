@@ -6,7 +6,7 @@ import {
   TaskNotesSource,
   type TaskNotesApi,
 } from '../../src/datasource/TaskNotesSource';
-import { applyDatePolicy } from '../../src/controller/datePolicy';
+import { applyDatePolicy, endToExclusiveBoundary } from '../../src/controller/datePolicy';
 import { classifyTypedValue } from '../../src/bases/propertyValues';
 import { planGestureCommit, type PlannerDerivation } from '../../src/bases/dragCommitPlanner';
 import { echoTaskPatch } from '../../src/bases/ganttSync';
@@ -101,7 +101,7 @@ describe.each([
     { gesture: 'whole-bar move', first: 20, last: 22 },
     { gesture: 'start-edge resize', first: 22, last: 23 },
     { gesture: 'end-edge resize', first: 21, last: 24 },
-  ])('$gesture echoes the same inclusive span that its saved dates render', async ({ first, last }) => {
+  ])('$gesture echoes the boundary-encoded span that its saved dates render', async ({ first, last }) => {
     const task = await read('2026-09-21', '2026-09-23');
     const before = applyDatePolicy(task, { defaultDuration: 1, today: new Date(2026, 8, 1) });
     const plan = planGestureCommit({
@@ -115,8 +115,10 @@ describe.each([
     const refreshed = applyDatePolicy(reread, { defaultDuration: 1, today: new Date(2026, 8, 1) });
 
     expect(updates).toEqual({ scheduled: `2026-09-${first}`, due: `2026-09-${last}` });
-    expect(echo).toEqual({ start: new Date(2026, 8, first), end: new Date(2026, 8, last, 23, 59, 59, 999) });
-    expect(echo).toEqual({ start: refreshed.start, end: refreshed.end });
+    // The echo stores the exclusive boundary after the closing day — the
+    // SVAR-space encoding of the same inclusive span the saved dates render.
+    expect(echo).toEqual({ start: new Date(2026, 8, first), end: new Date(2026, 8, last + 1) });
+    expect(echo).toEqual({ start: refreshed.start, end: endToExclusiveBoundary(refreshed.end) });
   });
 
   it.each(calendarDays)('reads $text at local midnight, matching the grid', async ({ text, year, month, day }) => {

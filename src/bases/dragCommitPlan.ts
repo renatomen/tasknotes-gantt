@@ -18,7 +18,7 @@
  */
 
 import type { DerivedEstimate, DerivedGeometry } from '../controller/calendar/derivation';
-import type { DateStatus } from '../controller/datePolicy';
+import { endFromExclusiveBoundary, type DateStatus } from '../controller/datePolicy';
 import type { InferredDragAction, InferredDragMode, InferredEdge } from './inferredDragGate';
 import { computeMoveDelta, type AncestorExtension, type DateRange } from './cascadeGate';
 import { hasDerivedBarGeometry } from './eventRowGuards';
@@ -404,7 +404,10 @@ export function overlayStoreGeometry<
     const live = row.id === exceptId ? undefined : getTask(row.id);
     if (!(live?.start instanceof Date) || !(live.end instanceof Date)) return row;
     if (hasDerivedBarGeometry(live.custom)) return row;
-    const overlaid = { ...row, start: live.start, end: live.end };
+    // Store ends are SVAR-space exclusive boundaries (see endToExclusiveBoundary);
+    // the planner snapshot runs in domain inclusive instants, so decode on the
+    // way back across the seam.
+    const overlaid = { ...row, start: live.start, end: endFromExclusiveBoundary(live.end) };
     // A store row with no custom record answers no geometry fields either way,
     // so the controller row's own stay in place.
     return live.custom

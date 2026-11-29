@@ -199,15 +199,20 @@ describe('classifyUpdateEvent', () => {
     expect(classifyUpdateEvent({}, opts)).toBe('user-gesture');
   });
 
-  it('classifies each of the five SVAR action tags as "action"', () => {
-    for (const tag of ['update-task', 'move-task', 'add-task', 'delete-task', 'copy-task']) {
+  it('classifies every SVAR action-lineage tag as "action"', () => {
+    for (const tag of CASCADE_EVENT_SOURCES) {
       expect(classifyUpdateEvent({ eventSource: tag }, opts)).toBe('action');
     }
   });
 
-  it('keeps the action tag set in sync with the documented five-tag set', () => {
+  it('keeps the action tag set in sync with gantt-store 2.8.3 PARENT_ACTIONS', () => {
     expect([...CASCADE_EVENT_SOURCES].sort((a, b) => a.localeCompare(b))).toEqual(
-      ['add-task', 'copy-task', 'delete-task', 'move-task', 'update-task'],
+      [
+        'add-assignment', 'add-link', 'add-task', 'copy-task', 'delete-assignment',
+        'delete-link', 'delete-task', 'import-data', 'indent-task', 'move-task',
+        'provide-data', 'schedule-tasks', 'split-task', 'update-assignment',
+        'update-link', 'update-task',
+      ],
     );
   });
 

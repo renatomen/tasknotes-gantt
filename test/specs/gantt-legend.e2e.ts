@@ -241,7 +241,7 @@ async function startLegendLifecycleCapture(): Promise<void> {
       delete diagnosticGlobal.__tnGanttTrustedClickCleanup;
     };
     return control.snapshot()?.capacity === capacity;
-  }, 512);
+  }, 1024);
   if (!started) throw new Error("Gantt lifecycle collector was unavailable after plugin reload");
 }
 
@@ -730,12 +730,25 @@ async function chartViewStateAtCheckpoint(
     }));
     const chart = document.querySelector(".og-bases-gantt .wx-chart") as HTMLElement;
     const scaleRows = document.querySelectorAll(".og-bases-gantt .wx-scale .wx-row");
-    const scaleCell = scaleRows[scaleRows.length - 1]?.querySelector(".wx-cell") as HTMLElement;
+    const scaleCell = scaleRows[scaleRows.length - 1]?.querySelector(".wx-cell") as HTMLElement | null;
+    // The lowest scale row is virtualized: while the chart is inert its xArea
+    // degenerates to zero cells, so the same quantities come from the logical
+    // scale facts the checkpoint listener just recorded. The fallback stays
+    // gated on the inert surface — a scale that fails to remount once the
+    // chart is visible again has no rendered cell and still fails.
+    const facts = lifecycle?.snapshot()?.records
+      .filter((record) => record.event === "viewport-checkpoint" && record.facts?.["checkpoint"] === checkpointName)
+      .at(-1)?.facts;
+    const virtualizedEmpty = scaleCell === null
+      && document.querySelector(".og-chart-surface")?.hasAttribute("inert") === true;
     return {
       selectedCount: document.querySelectorAll(".og-bases-gantt .wx-selected").length,
       scrollLeft: chart.scrollLeft,
-      scaleCellWidth: scaleCell.getBoundingClientRect().width,
-      scaleLabel: scaleCell.textContent?.trim() ?? "",
+      scaleCellWidth: scaleCell?.getBoundingClientRect().width
+        ?? (virtualizedEmpty && typeof facts?.["scalesLengthUnitWidth"] === "number" ? facts["scalesLengthUnitWidth"] : NaN),
+      scaleLabel: scaleCell
+        ? scaleCell.textContent?.trim() ?? ""
+        : (virtualizedEmpty ? String(facts?.["logicalScaleCellValue"] ?? "") : ""),
     };
   }, checkpoint, phase);
 }
@@ -2598,7 +2611,7 @@ describe("Gantt (OG) context-aware legend", () => {
 
     expect(identity.mountToken).toBeGreaterThan(0);
     expect(identity.scope).toBeTruthy();
-    expect(snapshot.capacity).toBe(512);
+    expect(snapshot.capacity).toBe(1024);
     expect(snapshot.incomplete).toEqual({ overflow: false, collectorFailure: false });
     expect(snapshot.records.map(({ sequence }) => sequence)).toEqual(
       [...snapshot.records.map(({ sequence }) => sequence)].sort((left, right) => left - right),

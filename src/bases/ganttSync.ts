@@ -19,7 +19,7 @@
  */
 
 import type { RenderInstance, RenderLink, LinkRewriteMode } from '../controller/InstanceExpansion';
-import { normalizeTaskDateSpan, type DateStatus } from '../controller/datePolicy';
+import { endToExclusiveBoundary, normalizeTaskDateSpan, type DateStatus } from '../controller/datePolicy';
 import type { CalendarItemFamily } from '../datasource/calendarItems';
 import type { OccupancyRunSpan } from '../render/segmentLayout';
 import {
@@ -484,9 +484,11 @@ export function buildSvarTasks(input: SvarTaskInputs): SvarTask[] {
       id: inst.id,
       text: inst.text,
       // The date policy resolves concrete dates; `null` (genuinely unscheduled)
-      // maps to SVAR's `undefined` so the bar is treated as unscheduled.
+      // maps to SVAR's `undefined` so the bar is treated as unscheduled. Ends
+      // cross the SVAR boundary as exclusive day boundaries (`inclusiveEnd`
+      // semantics) — the domain stays inclusive instants.
       start: envelope?.start ?? inst.start ?? undefined,
-      end: envelope?.end ?? inst.end ?? undefined,
+      end: svarEnd(envelope?.end ?? inst.end),
       progress: inst.progress ?? 0,
       type,
       custom: {
@@ -528,6 +530,11 @@ export function buildSvarTasks(input: SvarTaskInputs): SvarTask[] {
     if (isParent) task.open = !collapsedIds?.has(inst.id);
     return task;
   });
+}
+
+/** The SVAR-space end for an optional domain end: `undefined` stays unscheduled. */
+function svarEnd(end: Date | null | undefined): Date | undefined {
+  return end ? endToExclusiveBoundary(end) : undefined;
 }
 
 /**
@@ -605,9 +612,12 @@ export function echoTaskPatch(
   if (payload.kind === 'progress') return { progress: payload.progress };
   const { geometry } = payload;
   const span = normalizeTaskDateSpan(geometry.start, geometry.end);
-  if (!currentCustom) return span;
+  // Same emit convention as buildSvarTasks: the echo stores SVAR-space
+  // exclusive-boundary ends (see endToExclusiveBoundary).
+  const svarSpan = { start: span.start, end: endToExclusiveBoundary(span.end) };
+  if (!currentCustom) return svarSpan;
   return {
-    ...span,
+    ...svarSpan,
     custom: {
       ...currentCustom,
       ghostRuns: geometry.ghostRuns.length > 0 ? geometry.ghostRuns : undefined,

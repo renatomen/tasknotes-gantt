@@ -66,7 +66,7 @@ const row = (id: string, startIso: string, endIso: string, parent?: string): Ove
 /** A store row whose bar is the derived occupancy envelope, not authored dates. */
 const envelopeStoreRow = (): LiveGeometryTask => ({
   start: day('2026-02-01'),
-  end: dayEnd('2026-04-30'),
+  end: day('2026-05-01'), // stored exclusive boundary for an Apr-30 closing day
   custom: {
     occupancyRuns: [{ startDate: '2026-02-01', days: 3, stateClass: 'done' }],
     occupancyEnvelope: true,
@@ -195,12 +195,14 @@ describe('overlayStoreGeometry', () => {
   it('uses the store span when the store answers with real Dates; a custom-less live row leaves every other field with the controller row', () => {
     const controller = [row('a.md', '2026-08-03', '2026-08-06')];
     const storeStart = day('2026-08-10');
-    const storeEnd = dayEnd('2026-08-13');
+    // Stored convention: the exclusive boundary after the Aug-13 closing day.
+    const storeEnd = day('2026-08-14');
 
     const overlaid = overlayStoreGeometry(controller, () => ({ start: storeStart, end: storeEnd }));
 
     expect(overlaid[0]?.start).toBe(storeStart);
-    expect(overlaid[0]?.end).toBe(storeEnd);
+    // Decoded back across the seam: the domain inclusive instant.
+    expect(overlaid[0]?.end).toEqual(dayEnd('2026-08-13'));
     expect(overlaid[0]?.dateStatus).toBe('inferred-end');
     expect(overlaid[0]?.estimateMinutes).toBe(480);
     expect(overlaid[0]?.ghostRuns).toEqual([{ startDate: '2026-08-03', days: 2 }]);
@@ -213,7 +215,7 @@ describe('overlayStoreGeometry', () => {
 
     const overlaid = overlayStoreGeometry(controller, () => ({
       start: day('2026-08-10'),
-      end: dayEnd('2026-08-13'),
+      end: day('2026-08-14'),
       custom: { ghostRuns: liveRuns, stretchFlagged: undefined },
     }));
 
@@ -237,7 +239,7 @@ describe('overlayStoreGeometry', () => {
       'missing.md': undefined,
       'string-span.md': { start: '2026-08-10', end: '2026-08-11' },
       'half-dated.md': { start: day('2026-08-10'), end: undefined },
-      'live.md': { start: day('2026-08-10'), end: dayEnd('2026-08-11') },
+      'live.md': { start: day('2026-08-10'), end: day('2026-08-12') },
     };
 
     const overlaid = overlayStoreGeometry(controller, (id) => spans[id]);
@@ -254,7 +256,7 @@ describe('overlayStoreGeometry', () => {
       row('dragged.md', '2026-08-03', '2026-08-06'),
       row('sibling.md', '2026-08-03', '2026-08-04'),
     ];
-    const postDrag = { start: day('2026-08-10'), end: dayEnd('2026-08-13') };
+    const postDrag = { start: day('2026-08-10'), end: day('2026-08-14') };
 
     const overlaid = overlayStoreGeometry(controller, () => postDrag, 'dragged.md');
 
@@ -269,7 +271,7 @@ describe('overlayStoreGeometry', () => {
     ];
     const store: Record<string, LiveGeometryTask | undefined> = {
       'recurring.md': envelopeStoreRow(),
-      'plain.md': { start: day('2026-08-10'), end: dayEnd('2026-08-11') },
+      'plain.md': { start: day('2026-08-10'), end: day('2026-08-12') },
     };
 
     const overlaid = overlayStoreGeometry(controller, (id) => store[id]);
@@ -470,7 +472,7 @@ describe('cascade echoes over an occupancy child (production echo wiring)', () =
     emitEchoes(store, baseline, plan.echoes);
     const echoed = store.get('R.md')!;
     expect(echoed.start).toEqual(day('2026-08-10'));
-    expect(echoed.end).toEqual(dayEnd('2026-08-11'));
+    expect(echoed.end).toEqual(day('2026-08-12'));
     expect(hasDerivedBarGeometry(echoed.custom)).toBe(false);
 
     // The write fails → the revert restores the snapshot's authored span; the
@@ -478,7 +480,7 @@ describe('cascade echoes over an occupancy child (production echo wiring)', () =
     emitEchoes(store, baseline, plan.reverts);
     const reverted = store.get('R.md')!;
     expect(reverted.start).toEqual(day('2026-08-03'));
-    expect(reverted.end).toEqual(dayEnd('2026-08-04'));
+    expect(reverted.end).toEqual(day('2026-08-05'));
     expect(hasDerivedBarGeometry(reverted.custom)).toBe(false);
 
     // The failed write never changed the vault, so the refresh rebuilds the
@@ -491,7 +493,7 @@ describe('cascade echoes over an occupancy child (production echo wiring)', () =
     expect(update?.task.custom.occupancyEnvelope).toBe(true);
     expect(update?.task.custom.occupancyRuns).toHaveLength(2);
     expect(update?.task.start).toEqual(day('2026-08-03'));
-    expect(update?.task.end).toEqual(dayEnd('2026-08-20'));
+    expect(update?.task.end).toEqual(day('2026-08-21'));
     expect(hasDerivedBarGeometry(update?.task.custom)).toBe(true);
   });
 
@@ -532,7 +534,7 @@ describe('cascade echoes over an occupancy child (production echo wiring)', () =
     const update = sync.updates.find((u) => u.id === 'R.md');
     expect(update?.task.custom.occupancyEnvelope).toBe(true);
     expect(update?.task.start).toEqual(day('2026-08-10'));
-    expect(update?.task.end).toEqual(dayEnd('2026-08-20'));
+    expect(update?.task.end).toEqual(day('2026-08-21'));
     expect(hasDerivedBarGeometry(update?.task.custom)).toBe(true);
   });
 });
@@ -564,7 +566,7 @@ describe('plain-row echoes and the diff baseline (production echo wiring)', () =
 
     emitEchoes(store, baseline, cascadePlusSevenDays(store).echoes);
     expect(baseline.tasks.get('C1.md')?.start).toEqual(day('2026-08-10'));
-    expect(baseline.tasks.get('C1.md')?.end).toEqual(dayEnd('2026-08-11'));
+    expect(baseline.tasks.get('C1.md')?.end).toEqual(day('2026-08-12'));
 
     const refreshed = plainStoreTask('C1.md', '2026-08-10', '2026-08-11');
     const sync = planTaskSync(baseline.tasks, [refreshed]);
@@ -586,7 +588,7 @@ describe('plain-row echoes and the diff baseline (production echo wiring)', () =
     const sync = planTaskSync(baseline.tasks, [refreshed]);
     const update = sync.updates.find((u) => u.id === 'C1.md');
     expect(update?.task.start).toEqual(day('2026-08-03'));
-    expect(update?.task.end).toEqual(dayEnd('2026-08-04'));
+    expect(update?.task.end).toEqual(day('2026-08-05'));
   });
 
   it('a failed write round-trips: the revert mirrors the authored span back, so the unchanged-vault refresh is a no-op', () => {
@@ -598,7 +600,7 @@ describe('plain-row echoes and the diff baseline (production echo wiring)', () =
     emitEchoes(store, baseline, plan.echoes);
     emitEchoes(store, baseline, plan.reverts);
     expect(baseline.tasks.get('C1.md')?.start).toEqual(day('2026-08-03'));
-    expect(baseline.tasks.get('C1.md')?.end).toEqual(dayEnd('2026-08-04'));
+    expect(baseline.tasks.get('C1.md')?.end).toEqual(day('2026-08-05'));
 
     const refreshed = plainStoreTask('C1.md', '2026-08-03', '2026-08-04');
     const sync = planTaskSync(baseline.tasks, [refreshed]);

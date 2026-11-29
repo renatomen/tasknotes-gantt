@@ -32,7 +32,7 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^7.1.2",
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "@swc/core": "^1.13.5",
     "@swc/jest": "^0.2.39",
     "@types/jest": "^30.0.0",
@@ -51,16 +51,16 @@
     "dotenv": "^17.2.3",
     "eslint": "^9.36.0",
     "eslint-plugin-sonarjs": "^4.2.0",
-    "eslint-plugin-svelte": "^3.12.4",
+    "eslint-plugin-svelte": "^3.24.1",
     "expect-webdriverio": "^5.7.0",
     "husky": "^9.1.7",
     "jest": "^30.1.3",
     "obsidian": "^1.14.4",
     "playwright": "^1.61.1",
     "prettier": "^3.6.2",
-    "svelte": "^5.39.6",
-    "svelte-check": "^4.3.2",
-    "svelte-eslint-parser": "^1.3.3",
+    "svelte": "^5.59.2",
+    "svelte-check": "^4.7.8",
+    "svelte-eslint-parser": "^1.13.0",
     "typescript": "^5.9.2",
     "vite": "^8.4.0",
     "vitest": "^4.1.12",
@@ -71,7 +71,7 @@
     "ws": "^7.5.13"
   },
   "dependencies": {
-    "@svar-ui/svelte-gantt": "^2.7.0",
+    "@svar-ui/svelte-gantt": "^2.8.3",
     "@tasknotes/model": "0.3.1",
     "rrule": "^2.8.1"
   },

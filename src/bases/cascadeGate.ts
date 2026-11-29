@@ -44,17 +44,30 @@ export type UpdateEventClass =
   | 'ignore'; // a present-but-unrecognized eventSource
 
 /**
- * The `eventSource` tags SVAR's store stamps on summary moves/recomputes. With
- * parents rendered as ordinary tasks these are not expected from a drag, but the
- * classifier still recognizes them so a stray one is never mistaken for a user
- * gesture. Re-verify against the store on a SVAR upgrade.
+ * The `eventSource` tags SVAR's store stamps on summary moves/recomputes —
+ * mirrors gantt-store 2.8.3's `PARENT_ACTIONS` (the action lineage an internal
+ * cascade marks its propagated `update-task`s with). With parents rendered as
+ * ordinary tasks these are not expected from a drag, but the classifier still
+ * recognizes them so a stray one is never mistaken for a user gesture.
+ * Re-verify against the store on a SVAR upgrade.
  */
 export const CASCADE_EVENT_SOURCES: ReadonlySet<string> = new Set([
-  'update-task',
-  'move-task',
   'add-task',
+  'update-task',
   'delete-task',
   'copy-task',
+  'move-task',
+  'indent-task',
+  'split-task',
+  'schedule-tasks',
+  'add-link',
+  'update-link',
+  'delete-link',
+  'add-assignment',
+  'update-assignment',
+  'delete-assignment',
+  'provide-data',
+  'import-data',
 ]);
 
 /** A concrete date window. */

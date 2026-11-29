@@ -155,7 +155,8 @@ describe('buildSvarTasks', () => {
     // Not a summary — shows its own dates, fully draggable, clean date-writes.
     expect(parent.type).not.toBe('summary');
     expect(parent.start).toEqual(start);
-    expect(parent.end).toEqual(end);
+    // SVAR stores the exclusive boundary after the inclusive due day.
+    expect(parent.end).toEqual(new Date(2026, 0, 6));
     expect(parent.open).toBe(true);
     expect(child.parent).toBe('p');
   });
@@ -1879,9 +1880,10 @@ describe('echoTaskPatch', () => {
     buildSvarTasks(inputs({ instances: [inst({ id: 'a', ...over })] }))[0]!.custom;
 
   it.each([['nested', 'root'], ['root', 'nested']])('leaves a changed sibling last when echoing %s then %s', (first, second) => {
+    // Mock store rows carry the stored convention: exclusive-boundary ends.
     const current = {
       start: new Date(2026, 0, 5),
-      end: new Date(2026, 0, 9, 23, 59, 59, 999),
+      end: new Date(2026, 0, 10),
     };
     const updates = planEchoUpdates(
       [first, second].map(instanceId => ({ instanceId, payload: geometryPayload([]) })),
@@ -1893,7 +1895,7 @@ describe('echoTaskPatch', () => {
   it('retains custom updates when echo dates are already current', () => {
     const current = {
       start: new Date(2026, 0, 5),
-      end: new Date(2026, 0, 9, 23, 59, 59, 999),
+      end: new Date(2026, 0, 10),
       custom: customOf(),
     };
     const runs = [{ startDate: '2026-01-07', days: 2 }];
@@ -1915,15 +1917,15 @@ describe('echoTaskPatch', () => {
     ], () => undefined);
     expect(updates).toEqual([
       { instanceId: 'progress', task: { progress: 40 } },
-      { instanceId: 'a', task: { start: new Date(2026, 0, 5), end: new Date(2026, 0, 9, 23, 59, 59, 999) } },
-      { instanceId: 'b', task: { start: new Date(2026, 0, 5), end: new Date(2026, 0, 9, 23, 59, 59, 999) } },
+      { instanceId: 'a', task: { start: new Date(2026, 0, 5), end: new Date(2026, 0, 10) } },
+      { instanceId: 'b', task: { start: new Date(2026, 0, 5), end: new Date(2026, 0, 10) } },
     ]);
   });
 
   it('preserves row order when every geometry is already current', () => {
     const updates = planEchoUpdates(
       ['a', 'b'].map(instanceId => ({ instanceId, payload: geometryPayload([]) })),
-      () => ({ start: new Date(2026, 0, 5), end: new Date(2026, 0, 9, 23, 59, 59, 999) }),
+      () => ({ start: new Date(2026, 0, 5), end: new Date(2026, 0, 10) }),
     );
     expect(updates.map(update => update.instanceId)).toEqual(['a', 'b']);
   });
@@ -1940,7 +1942,7 @@ describe('echoTaskPatch', () => {
 
     const patch = echoTaskPatch(geometryPayload(runs), current);
 
-    expect(patch).toMatchObject({ start: new Date(2026, 0, 5), end: new Date(2026, 0, 9, 23, 59, 59, 999) });
+    expect(patch).toMatchObject({ start: new Date(2026, 0, 5), end: new Date(2026, 0, 10) });
     const custom = (patch as { custom: SvarTask['custom'] }).custom;
     expect(custom.ghostRuns).toEqual(runs);
     // Everything else in the row's custom record rides along untouched.
@@ -1955,10 +1957,10 @@ describe('echoTaskPatch', () => {
     expect((patch as { custom: SvarTask['custom'] }).custom.ghostRuns).toBeUndefined();
   });
 
-  it('keeps the final calendar day inclusive without a custom record', () => {
+  it('encodes the final calendar day as an exclusive boundary without a custom record', () => {
     expect(echoTaskPatch(geometryPayload([{ startDate: '2026-01-07', days: 2 }]), undefined)).toEqual({
       start: new Date(2026, 0, 5),
-      end: new Date(2026, 0, 9, 23, 59, 59, 999),
+      end: new Date(2026, 0, 10),
     });
   });
 

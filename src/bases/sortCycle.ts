@@ -3,7 +3,7 @@
  *
  * SVAR's native header click is an infinite ascending↔descending toggle with no
  * notion of a "default order to return to" (verified against `@svar-ui/svelte-*`
- * docs/demos + the 2.7.0 store source). The ephemeral-sort feature adds a third
+ * docs/demos + the 2.8.3 store source). The ephemeral-sort feature adds a third
  * state — *cleared*, back to the Base toolbar order — so a header click cycles
  * ascending → descending → cleared. This module is the pure decision; the
  * `sort-tasks` interceptor in `GanttContainer` applies it: it lets SVAR perform

@@ -101,6 +101,28 @@ function addDays(d: Date, days: number): Date {
 }
 
 /**
+ * The exclusive boundary after an inclusive day-date: the local midnight
+ * following `end`'s day. This is the end encoding SVAR's `inclusiveEnd` model
+ * stores (RFC 5545 `DTEND` semantics — non-inclusive); the domain's own
+ * `ResolvedDates.end` stays the inclusive last instant. Applied only at the
+ * SVAR emit seam — never inside the domain or the write-back path.
+ */
+export function endToExclusiveBoundary(end: Date): Date {
+  return addDays(startOfDay(end), 1);
+}
+
+/**
+ * Inverse of {@link endToExclusiveBoundary}: a stored SVAR end back to the
+ * inclusive last instant of its closing day. Stepping back one millisecond
+ * lands inside the due day under both encodings — a boundary `00:00` decodes
+ * to the previous day, a legacy `23:59:59.999` instant to its own — so rows
+ * left over from either convention read the same.
+ */
+export function endFromExclusiveBoundary(end: Date): Date {
+  return endOfDay(new Date(end.getTime() - 1));
+}
+
+/**
  * Resolve a task's display dates per the duration-anchored placement model.
  *
  * | start | due | resolved bar | `dateStatus` |

@@ -1043,7 +1043,9 @@ describe('syncToGantt', () => {
     const f = baselined();
     const start = new Date(2026, 0, 5);
     const end = new Date(2026, 0, 6);
-    applyEchoToBaseline(f.appliedSyncState, 'b', { start, end });
+    // The baseline mirrors the echo exactly as emitted — SVAR-space exclusive
+    // boundary ends (what echoTaskPatch produces for the same span).
+    applyEchoToBaseline(f.appliedSyncState, 'b', { start, end: new Date(2026, 0, 7) });
 
     f.orchestrator.syncToGantt(
       syncSource({ instances: [inst('a'), inst('b', { start, end }), inst('c')] }),
