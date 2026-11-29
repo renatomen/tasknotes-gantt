@@ -734,12 +734,13 @@ async function chartViewStateAtCheckpoint(
     // The lowest scale row is virtualized: while the chart is inert its xArea
     // degenerates to zero cells, so the same quantities come from the logical
     // scale facts the checkpoint listener just recorded. The fallback stays
-    // gated on that degenerate state — a scale that fails to remount once the
-    // chart is visible again has a non-zero xArea and still fails.
+    // gated on the inert surface — a scale that fails to remount once the
+    // chart is visible again has no rendered cell and still fails.
     const facts = lifecycle?.snapshot()?.records
       .filter((record) => record.event === "viewport-checkpoint" && record.facts?.["checkpoint"] === checkpointName)
       .at(-1)?.facts;
-    const virtualizedEmpty = scaleCell === null && facts?.["xTo"] === 0;
+    const virtualizedEmpty = scaleCell === null
+      && document.querySelector(".og-chart-surface")?.hasAttribute("inert") === true;
     return {
       selectedCount: document.querySelectorAll(".og-bases-gantt .wx-selected").length,
       scrollLeft: chart.scrollLeft,
