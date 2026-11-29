@@ -1022,6 +1022,10 @@ Obsidian against the fixture (see `/tng-demo` Step 3). Convention: `docs/convent
   scroll (`scaleLabel` "2" vs "3", confirmed in PR #543). Make the wait/assertion virtualization-aware
   rather than weakening or re-baselining it. Source:
   `docs/plans/2026-11-28-0036-chore-svar-2-8-bump-plan.md`.
+- Recurring-series spine overshoots its host bar at month zoom (peer P2, PR #545): SVAR sizes
+  the host to the exclusive boundary end while the occupancy spine percentage is computed from
+  the decoded last-day instant (~4.5px on 100px month cells). Reconcile the spine's pixel basis
+  with the host's boundary end. Source: `docs/plans/2026-11-28-0036-chore-svar-2-8-bump-plan.md`.
 - CI `--check` index guard for release-index staleness. Source:
   `docs/plans/2026-06-23-001-feat-community-release-pipeline-plan.md`.
 - Generate the in-app "What's New" bundle from release **tags** instead of the working tree, so the
