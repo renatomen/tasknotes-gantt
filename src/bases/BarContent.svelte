@@ -29,6 +29,7 @@
   import { drawnIcon } from './paletteIcon';
   import type { EstimateMeaning } from './viewOptions';
   import { scaleSnapshot } from '../render/svarContract';
+  import { endFromExclusiveBoundary } from '../controller/datePolicy';
   import {
     canTileSubSpans,
     ghostRunSegments,
@@ -103,8 +104,9 @@
     }
     const snapshot = scaleSnapshot(api);
     if (!snapshot || !canTileSubSpans(snapshot)) return null;
-    const segments = ghostRunSegments(runs, data.start, data.end);
-    return segmentPieces(segments, data.start, data.end, 0, snapshot).map((piece, index) => ({
+    const end = endFromExclusiveBoundary(data.end);
+    const segments = ghostRunSegments(runs, data.start, end);
+    return segmentPieces(segments, data.start, end, 0, snapshot).map((piece, index) => ({
       left: piece.left,
       width: piece.width,
       blocked: segments[index]?.blocked ?? false,
@@ -121,7 +123,7 @@
     }
     const snapshot = scaleSnapshot(api);
     if (!snapshot) return null;
-    return occupancyRender(runs, data.start, data.end, snapshot);
+    return occupancyRender(runs, data.start, endFromExclusiveBoundary(data.end), snapshot);
   });
 
   // Where the torn body actually paints (matrix in the re-seat plan): the plain

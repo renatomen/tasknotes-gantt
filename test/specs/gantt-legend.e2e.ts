@@ -733,18 +733,21 @@ async function chartViewStateAtCheckpoint(
     const scaleCell = scaleRows[scaleRows.length - 1]?.querySelector(".wx-cell") as HTMLElement | null;
     // The lowest scale row is virtualized: while the chart is inert its xArea
     // degenerates to zero cells, so the same quantities come from the logical
-    // scale facts the checkpoint listener just recorded.
+    // scale facts the checkpoint listener just recorded. The fallback stays
+    // gated on that degenerate state — a scale that fails to remount once the
+    // chart is visible again has a non-zero xArea and still fails.
     const facts = lifecycle?.snapshot()?.records
       .filter((record) => record.event === "viewport-checkpoint" && record.facts?.["checkpoint"] === checkpointName)
       .at(-1)?.facts;
+    const virtualizedEmpty = scaleCell === null && facts?.["xTo"] === 0;
     return {
       selectedCount: document.querySelectorAll(".og-bases-gantt .wx-selected").length,
       scrollLeft: chart.scrollLeft,
       scaleCellWidth: scaleCell?.getBoundingClientRect().width
-        ?? (typeof facts?.["scalesLengthUnitWidth"] === "number" ? facts["scalesLengthUnitWidth"] : NaN),
+        ?? (virtualizedEmpty && typeof facts?.["scalesLengthUnitWidth"] === "number" ? facts["scalesLengthUnitWidth"] : NaN),
       scaleLabel: scaleCell
         ? scaleCell.textContent?.trim() ?? ""
-        : String(facts?.["logicalScaleCellValue"] ?? ""),
+        : (virtualizedEmpty ? String(facts?.["logicalScaleCellValue"] ?? "") : ""),
     };
   }, checkpoint, phase);
 }
