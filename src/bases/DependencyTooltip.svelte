@@ -15,21 +15,10 @@
    * painted on the presence of a content component rather than on what it
    * emits; only a resolver that declines the target would remove it.
    */
-  import type { IApi, ILink, IResource, ITask } from '@svar-ui/svelte-gantt';
+  import type { IApi, ITooltipContentData } from '@svar-ui/svelte-gantt';
   import { dependencyTooltipModel, type TaskLookup } from './dependencyTooltip';
 
-  // SVAR declares this union for its tooltip content but does not export it, so
-  // it is mirrored here against the task, link and resource types it does
-  // export. That catches a change to the wrapper — a renamed key or an added
-  // variant fails the build rather than quietly emptying the tooltip again — but
-  // not a change inside the task itself.
-  type TooltipPayload =
-    | { task: ITask; segmentIndex: number | null }
-    | { link: ILink }
-    | { rollup: ITask }
-    | { resource: IResource };
-
-  let { api, data }: { api?: IApi; data: TooltipPayload } = $props();
+  let { api, data }: { api?: IApi; data: ITooltipContentData } = $props();
 
   const findTask: TaskLookup = (id) => api?.getTask(id) as ReturnType<TaskLookup>;
   const model = $derived(dependencyTooltipModel(data, findTask));

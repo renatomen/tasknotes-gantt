@@ -34,7 +34,9 @@ import type { DiffFn, ScaleSnapshot } from './segmentLayout';
 
 let warned = false;
 
-export function scaleSnapshot(api: IApi): ScaleSnapshot | null {
+type StateReader = Pick<IApi, 'getState'>;
+
+export function scaleSnapshot(api: StateReader): ScaleSnapshot | null {
   const state = api.getState();
   const scales = state._scales;
   const diff = scales?.diff;

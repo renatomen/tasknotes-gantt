@@ -1350,6 +1350,8 @@
   // rebuild constructs fresh objects — SVAR mutates column objects in place on
   // resize/fit, so reusing a prior element would carry stale width state.
 
+  type SvarGridRow = SvarRowLike & Record<string, unknown>;
+
   /** A SVAR grid column (the shape `<Gantt columns>` wants). */
   interface SvarGridColumn {
     id: string;
@@ -1372,7 +1374,7 @@
     // open. Attached ONLY to columns with a shipped editor kind — an attached
     // editor suppresses the grid's `show-editor` double-click fallback, which
     // editor-less columns must keep (TaskNotes activation).
-    editor?: (row?: SvarRowLike) => SvarEditorConfig | null;
+    editor?: (row?: SvarGridRow) => SvarEditorConfig | null;
     // Raw stored value for an opening editor (SVAR seeds the input from it);
     // without it SVAR falls back to the flat `row[column.id]`, which our rows
     // don't carry until a first commit.
@@ -1433,7 +1435,7 @@
    * TaskNotes-managed row (`custom.editable`) in a write-capable view with no
    * pending write on it may open an editor; `null` blocks the open.
    */
-  function resolveRowEditor(row: SvarRowLike | undefined, columnId: string): SvarEditorConfig | null {
+  function resolveRowEditor(row: SvarGridRow | undefined, columnId: string): SvarEditorConfig | null {
     if (readOnly || !onMutateProperty) return null;
     if (row?.id != null && cellEditCoordinator.isPending(String(row.id))) return null;
     const kind = editorKindByColumn.get(columnId);

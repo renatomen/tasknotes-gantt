@@ -23,7 +23,7 @@
   // Passed once as a stable prop to `<Gantt>` (see GanttContainer) — SVAR's
   // reinitStore does not read taskTemplate, so this never re-inits the store.
   /* global Element, HTMLElement, Event */
-  import type { IApi } from '@svar-ui/svelte-gantt';
+  import type { IInnerApi } from '@svar-ui/svelte-gantt';
   import PaletteMark from './PaletteMark.svelte';
   import type { IconSpec } from './barTreatment';
   import { drawnIcon } from './paletteIcon';
@@ -53,8 +53,8 @@
   interface Props {
     data: {
       text?: string;
-      start?: Date;
-      end?: Date;
+      start?: Date | null;
+      end?: Date | null;
       custom?: {
         sourceTaskId?: string;
         barIcon?: IconSpec | null;
@@ -66,7 +66,7 @@
         interpretationOverridden?: EstimateMeaning;
       };
     };
-    api?: unknown;
+    api?: IInnerApi;
     onaction?: (ev: { action: string; data: Record<string, unknown> }) => void;
   }
   let { data, api }: Props = $props();
@@ -101,7 +101,7 @@
     if (!runs?.length || !(data.start instanceof Date) || !(data.end instanceof Date) || !api) {
       return null;
     }
-    const snapshot = scaleSnapshot(api as IApi);
+    const snapshot = scaleSnapshot(api);
     if (!snapshot || !canTileSubSpans(snapshot)) return null;
     const segments = ghostRunSegments(runs, data.start, data.end);
     return segmentPieces(segments, data.start, data.end, 0, snapshot).map((piece, index) => ({
@@ -119,7 +119,7 @@
     if (!runs?.length || !(data.start instanceof Date) || !(data.end instanceof Date) || !api) {
       return null;
     }
-    const snapshot = scaleSnapshot(api as IApi);
+    const snapshot = scaleSnapshot(api);
     if (!snapshot) return null;
     return occupancyRender(runs, data.start, data.end, snapshot);
   });

@@ -33,7 +33,7 @@
 -->
 <script lang="ts">
   /* global Element */
-  import type { IApi, ITask } from '@svar-ui/svelte-gantt';
+  import type { IInnerApi, ITask } from '@svar-ui/svelte-gantt';
   import { scaleSnapshot } from '../../src/render/svarContract';
   import {
     connectorRun,
@@ -45,7 +45,7 @@
   /** Exactly SVAR's taskTemplate contract — it always passes all three. */
   interface Props {
     data: ITask;
-    api: IApi;
+    api: IInnerApi;
     onaction: (ev: { action: string; data: Record<string, unknown> }) => void;
   }
   const { data, api }: Props = $props();
