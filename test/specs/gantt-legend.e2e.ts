@@ -241,7 +241,7 @@ async function startLegendLifecycleCapture(): Promise<void> {
       delete diagnosticGlobal.__tnGanttTrustedClickCleanup;
     };
     return control.snapshot()?.capacity === capacity;
-  }, 512);
+  }, 1024);
   if (!started) throw new Error("Gantt lifecycle collector was unavailable after plugin reload");
 }
 
@@ -2611,7 +2611,7 @@ describe("Gantt (OG) context-aware legend", () => {
 
     expect(identity.mountToken).toBeGreaterThan(0);
     expect(identity.scope).toBeTruthy();
-    expect(snapshot.capacity).toBe(512);
+    expect(snapshot.capacity).toBe(1024);
     expect(snapshot.incomplete).toEqual({ overflow: false, collectorFailure: false });
     expect(snapshot.records.map(({ sequence }) => sequence)).toEqual(
       [...snapshot.records.map(({ sequence }) => sequence)].sort((left, right) => left - right),
