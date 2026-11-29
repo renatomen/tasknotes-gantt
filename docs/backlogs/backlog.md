@@ -1017,6 +1017,11 @@ Obsidian against the fixture (see `/tng-demo` Step 3). Convention: `docs/convent
 - Generalize the per-column readiness helper into shared e2e harness utils if other specs hit the
   property-column-header race. Source:
   `docs/plans/2026-06-29-001-fix-gantt-column-sort-e2e-flake-plan.md`.
+- `gantt-legend` scale-label virtualization flake: the assertion reads the first `.wx-cell` of the
+  last scale row, which can shift by one day-column between checkpoints after zoom plus programmatic
+  scroll (`scaleLabel` "2" vs "3", confirmed in PR #543). Make the wait/assertion virtualization-aware
+  rather than weakening or re-baselining it. Source:
+  `docs/plans/2026-11-28-0036-chore-svar-2-8-bump-plan.md`.
 - CI `--check` index guard for release-index staleness. Source:
   `docs/plans/2026-06-23-001-feat-community-release-pipeline-plan.md`.
 - Generate the in-app "What's New" bundle from release **tags** instead of the working tree, so the
