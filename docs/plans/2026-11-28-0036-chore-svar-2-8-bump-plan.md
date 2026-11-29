@@ -44,6 +44,7 @@ A second radius is the `@svar-ui` family: the 2.7.0 lockfile resolves `svelte-gr
 - R6. The version-bound e2e specs pass locally (`npm run e2e:local -- --spec <path>`): `gantt-task-date-gestures`, `gantt-inferred-drag-write`, `gantt-calendar-stretch`, `gantt-recurring-moved`, `gantt-dependency-types`, `gantt-column-sort`, `gantt-inline-edit`, `gantt-theme-toolbar`, `gantt-grid-pane-width`, `gantt-date-handling`, `gantt-readonly-render`, `gantt-legend`, `gantt-expansion-sorting`.
 - R7. Any behavioural compensation lands at the existing seams — `datePolicy`/`dateFieldMapping`, `dragCommitPlanner`, `svarInterceptors`, `ganttSync`, `svarContract`, `cellEditCommit` — never as new diagnostics or instrumentation inside a ranked-defect file.
 - R8. "Verified against @svar-ui/svelte-gantt 2.7.0" comments and selector notes are updated to 2.8.3 only where the fact was actually re-verified; an unverified comment is corrected or removed, not re-dated.
+- R9. The confirmed `gantt-legend` scale-label virtualization flake is parked in `docs/backlogs/backlog.md` during this work; its e2e assertion is not weakened or re-baselined.
 
 ### Key Decisions
 
@@ -133,7 +134,7 @@ One PR: `chore(svar): bump @svar-ui/svelte-gantt to 2.8.3` — both units land t
 
 **Goal:** Every 2.7.0-pinned fact the plugin depends on is re-verified against the shipped 2.8.3 dist or corrected; any real divergence is compensated at the owning seam.
 
-**Requirements:** R4, R5, R6, R7, R8.
+**Requirements:** R4, R5, R6, R7, R8, R9.
 
 **Dependencies:** U1 (the 2.8.3 dist must be on disk to read).
 
@@ -150,6 +151,8 @@ One PR: `chore(svar): bump @svar-ui/svelte-gantt to 2.8.3` — both units land t
 4. **`update-task` batch scheduling / last-update-wins** — `planEchoUpdates` orders unchanged-geometry updates first on the assumption the last update controls recalculation (`src/bases/ganttSync.ts:562-579`, issue-311 defect #4).
 5. **Committed-gesture `task` payload shape** — progress-vs-date classification by key presence (`GanttContainer.svelte:1887-1891`); plus `update-task`'s asymmetric one-edge drop on summaries and `getMoveMode` resize veto (2.7.0-dist facts).
 6. **The `svelte-grid` surface** — resolved version from U1; verify `_sort`/`setState` (`ganttSyncOrchestrator.ts:282-291`), `resize-column` via `getTable(true)` hop, sort/intercept set, and the `update-cell` flat-key bridge (`cellEditCommit.ts`, `svarInterceptors.ts`).
+
+While this unit is open, park the confirmed `gantt-legend` scale-label virtualization flake in `docs/backlogs/backlog.md` rather than weakening or re-baselining the assertion: the first `.wx-cell` of the last scale row can shift by one day-column between checkpoints after zoom plus programmatic scroll.
 
 Also assess one convention question the audit's answers may reopen: **inclusive-instant vs exclusive-boundary end encoding.** The plugin emits `end = 23:59:59.999` of the last occupied day — an inclusive-instant hack that exists only because SVAR ≤2.7 sized bars from raw instants (a midnight end rendered one column short). The RFC-5545-aligned alternative is `end = 00:00 of the following day` (DTEND-exclusive — the shape `externalCalendarSource` already honors by shifting `endDay - 1` at the iCalendar seam). If 2.8.3's dist shows `end` interpreted at day granularity or committed as inclusive ends on gestures, the exclusive-boundary encoding may be strictly safer: RFC-aligned, symmetric with the calendar seam, no 999-ms hack. Judge it from the dist read — under ≤2.7 semantics it is objectively worse, so this is an evidence fork, not a pre-decided swap. If adopted, it lands at `datePolicy`/`PropertyMappingService` (emit side) and `dragCommitPlanner`/`dateFieldMapping` (write side) per KTD3, with the gesture probe pinning the new shape. Per the repo's RFC-alignment rule, the current inclusive-instant is itself an exception whose only justification is SVAR ≤2.7's raw-instant sizing: if the audit keeps it under 2.8.3, that continuation must be justified in the PR body and explicitly maintainer-approved; adopting the exclusive-boundary encoding restores alignment, not creates an exception.
 
@@ -194,3 +197,4 @@ Local-first per principle 5: typecheck → unit → probes/perf → targeted e2e
 - No weakened, skipped, or re-baselined assertions anywhere in the diff; an oracle edit carries a written semantic justification in the PR body.
 - `@tasknotes/model` remains 0.3.1; no unrelated dependency moved (KTD4).
 - Any abandoned-attempt code from dist-audit detours is removed, not left in the diff.
+- The confirmed `gantt-legend` scale-label virtualization flake is parked in `docs/backlogs/backlog.md`; no assertion is weakened or re-baselined for it.
