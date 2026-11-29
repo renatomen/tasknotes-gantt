@@ -122,6 +122,7 @@
   import type { SourceSwitcherState } from './sourceSwitcher';
   import { buildRetainedAncestorNotice } from './retainedAncestorNotice';
   import { spanDaysToMinutes, inclusiveDaySpan, minutesToSpanDays } from '../controller/durationConversion';
+  import { endFromExclusiveBoundary } from '../controller/datePolicy';
   import {
     createDequeueBeforeRebase, memoizePlannerDerivation, overlayStoreGeometry, planCascade, planGestureCommit,
     pureMoveBefore, type BarBefore, type CommitGesture, type DerivationMemo, type PlannedPatch,
@@ -1569,7 +1570,7 @@
   let gridWidthPersistCleanup: (() => void) | null = null;
 
   /**
-   * Persist the grid/timeline divider width (plan 002 U3). SVAR 2.7.0's Resizer
+   * Persist the grid/timeline divider width (plan 002 U3). SVAR 2.8.3's Resizer
    * execs `resize-grid` on the Gantt api when the user drags the divider, so we
    * listen there (no getTable hop needed — unlike resize-column). Debounced so a
    * drag's continuous frames collapse to one write of the final width. Restore
@@ -1923,7 +1924,9 @@
     const grabbed = api?.getTask?.(id);
     return dragExecutor.rebaseSettledFacts(before?.sourcePath ?? id, {
       start: grabbed?.start instanceof Date ? grabbed.start : (before?.start ?? null),
-      end: grabbed?.end instanceof Date ? grabbed.end : (before?.end ?? null),
+      // Store ends are SVAR-space exclusive boundaries; decode to the domain's
+      // inclusive instant before the planner compares day deltas.
+      end: grabbed?.end instanceof Date ? endFromExclusiveBoundary(grabbed.end) : (before?.end ?? null),
       dateStatus: before?.dateStatus ?? null,
       estimateMinutes: before?.estimateMinutes ?? null,
     });
@@ -1939,7 +1942,9 @@
     if (!api) return;
     const moved = api.getState().tasks.byId(instanceId);
     if (!(moved?.start instanceof Date) || !(moved?.end instanceof Date)) return;
-    const after: DateRange = { start: moved.start, end: moved.end };
+    // The committed store end is an exclusive boundary; the write path wants
+    // the domain's inclusive instant (`due` is the day it closes).
+    const after: DateRange = { start: moved.start, end: endFromExclusiveBoundary(moved.end) };
     // Read at gesture time: a persisted "don't ask again" choice applies from the next drag.
     const inferredDragMode = $data.getInferredDragMode();
     const sourcePath = instances.find((i) => i.id === instanceId)?.sourcePath ?? instanceId;
@@ -2405,6 +2410,7 @@
           zoom={zoomConfig}
           cellWidth={seedCellWidth}
           highlightTime={svarHighlightTime}
+          inclusiveEnd
           readonly={svarReadonly}
         />
       </Tooltip>

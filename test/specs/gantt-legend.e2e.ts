@@ -730,12 +730,21 @@ async function chartViewStateAtCheckpoint(
     }));
     const chart = document.querySelector(".og-bases-gantt .wx-chart") as HTMLElement;
     const scaleRows = document.querySelectorAll(".og-bases-gantt .wx-scale .wx-row");
-    const scaleCell = scaleRows[scaleRows.length - 1]?.querySelector(".wx-cell") as HTMLElement;
+    const scaleCell = scaleRows[scaleRows.length - 1]?.querySelector(".wx-cell") as HTMLElement | null;
+    // The lowest scale row is virtualized: while the chart is inert its xArea
+    // degenerates to zero cells, so the same quantities come from the logical
+    // scale facts the checkpoint listener just recorded.
+    const facts = lifecycle?.snapshot()?.records
+      .filter((record) => record.event === "viewport-checkpoint" && record.facts?.["checkpoint"] === checkpointName)
+      .at(-1)?.facts;
     return {
       selectedCount: document.querySelectorAll(".og-bases-gantt .wx-selected").length,
       scrollLeft: chart.scrollLeft,
-      scaleCellWidth: scaleCell.getBoundingClientRect().width,
-      scaleLabel: scaleCell.textContent?.trim() ?? "",
+      scaleCellWidth: scaleCell?.getBoundingClientRect().width
+        ?? (typeof facts?.["scalesLengthUnitWidth"] === "number" ? facts["scalesLengthUnitWidth"] : NaN),
+      scaleLabel: scaleCell
+        ? scaleCell.textContent?.trim() ?? ""
+        : String(facts?.["logicalScaleCellValue"] ?? ""),
     };
   }, checkpoint, phase);
 }
