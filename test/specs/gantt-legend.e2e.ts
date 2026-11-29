@@ -716,6 +716,29 @@ async function setChartScrollLeft(scrollLeft: number): Promise<number> {
   }, scrollLeft);
 }
 
+async function chartViewStateAfterScaleRender(
+  checkpoint: string,
+  phase: string,
+  timeoutMsg: string,
+): Promise<ChartViewState> {
+  try {
+    await browser.waitUntil(
+      () => browser.execute(() => {
+        const surface = document.querySelector(".og-bases-gantt .og-chart-surface");
+        if (!surface || surface.hasAttribute("inert")) return false;
+        const scaleRows = document.querySelectorAll(".og-bases-gantt .wx-scale .wx-row");
+        const scaleCell = scaleRows[scaleRows.length - 1]?.querySelector(".wx-cell");
+        return Boolean(scaleCell && scaleCell.getBoundingClientRect().width > 0);
+      }),
+      { timeout: 8000, timeoutMsg },
+    );
+  } catch (error) {
+    await chartViewStateAtCheckpoint(checkpoint, phase).catch(() => undefined);
+    throw error;
+  }
+  return chartViewStateAtCheckpoint(checkpoint, phase);
+}
+
 async function chartViewStateAtCheckpoint(
   checkpoint: string,
   phase: string,
@@ -2292,9 +2315,10 @@ describe("Gantt (OG) context-aware legend", () => {
     });
     expect(restoredAccessibility).toEqual({ inert: false, ariaHidden: null });
     await expect($(".og-gantt-legend .og-legend-dismiss")).toHaveText(expect.stringContaining("Close"));
-    const automaticallyRestoredState = await chartViewStateAtCheckpoint(
+    const automaticallyRestoredState = await chartViewStateAfterScaleRender(
       "ae6-auto-restored",
       "AE6 automatic position restoration",
+      "Chart scale did not render a cell after automatic position restoration",
     );
     expect(automaticallyRestoredState.selectedCount).toBe(expectedState.selectedCount);
     expect(automaticallyRestoredState.scaleCellWidth).toBe(expectedState.scaleCellWidth);
@@ -2326,9 +2350,10 @@ describe("Gantt (OG) context-aware legend", () => {
       const host = document.querySelector(".og-bases-gantt .gtcell") as HTMLElement | null;
       if (host) host.style.width = "";
     });
-    const returnedState = await chartViewStateAtCheckpoint(
+    const returnedState = await chartViewStateAfterScaleRender(
       "ae6-returned",
       "AE6 explicit Return",
+      "Chart scale did not render a cell after explicit Return",
     );
     expect(returnedState.selectedCount).toBe(expectedState.selectedCount);
     expect(returnedState.scaleCellWidth).toBe(expectedState.scaleCellWidth);
