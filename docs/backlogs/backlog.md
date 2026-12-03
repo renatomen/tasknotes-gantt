@@ -686,6 +686,32 @@ of the 5.1.1 baseline PR; the maintainer ruled on 2026-12-04 that findings of
 this kind are recorded, not fixed, in that PR. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (U3).
 
+### P2 — A materialized occurrence that names its parent by task ID (2026-12-04)
+
+Raised in the final peer review of the 5.1.1 baseline PR, not yet verified
+against source: TaskNotes 5.1.1 resolves a child's `recurrence_parent` by task
+ID as well as by path (`src/bases/calendarModelEvents.ts` at tag 5.1.1) and
+suppresses the parent's projection on the child's `occurrence_date`. The
+Gantt's recurring source looks the parent up by path
+(`src/datasource/calendarItems/recurringModelCalendar.ts`), so when the
+reference is an ID that names no note, the Gantt can show an extra occurrence
+on that day. Confirm against both sources before fixing; if confirmed, list it
+with the known differences under `#verified-tasknotes-version`. The
+maintainer ruled on 2026-12-04 that findings of this kind are recorded, not
+fixed, in that PR. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
+
+### P3 — Make the self-write burst mock honour the forwarded path (2026-12-04)
+
+In `test/unit/GanttController.write.test.ts`, the self-write burst case's
+`mutate` mock ignores the path the controller forwards and always completes
+`blocker.md`, so a controller that wrote to the wrong note would still pass
+it. Apply the patch to the forwarded path when that case is next touched.
+Raised in the final peer review of the 5.1.1 baseline PR; the maintainer
+ruled on 2026-12-04 that findings of this kind are recorded, not fixed, in
+that PR. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (U2).
+
 ### ⭐ NEXT FEATURE — Availability: authoring (P2g) + hour granularity
 The **day-level half shipped 2026-07-22 (#308)**: availability blocks now drive shading, conflicts, and the
 real Gantt chart at day granularity via the shared `src/controller/calendar/workingDays.ts` seam ([[P2i]]
