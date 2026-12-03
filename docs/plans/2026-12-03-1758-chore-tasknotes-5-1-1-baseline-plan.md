@@ -42,7 +42,7 @@ The docs and the e2e pin name TaskNotes 5.0.5 as the verified version. TaskNotes
 
 **Dependent-update burst**
 
-- R3. When a blocker's completion changes, TaskNotes 5.1 also emits an update for each dependent task. That burst notifies the view exactly once, with the post-change snapshot. When the Gantt's own write completes the blocker, the dependent events carry the Gantt's `correlationId`: the echo is suppressed and the burst notifies the view at most once.
+- R3. When a blocker's completion changes, TaskNotes 5.1 also emits an update for each dependent task. That burst notifies the view at most once, and when the completion changes what the view shows, exactly once with the post-change snapshot. When the Gantt's own write completes the blocker, the dependent events carry the Gantt's `correlationId`: the echo is suppressed and the burst notifies the view at most once.
 
 **Docs and backlog**
 
@@ -66,7 +66,7 @@ The docs and the e2e pin name TaskNotes 5.0.5 as the verified version. TaskNotes
 
 #### Deferred to Follow-Up Work
 
-- Coalesce recomputes during an event burst. Today each event fires its own full recompute, and the latest one wins (`recomputeSeq` in `src/controller/GanttController.ts`), so a blocker with K dependents costs K+1 full-index reads when the completion comes from outside the Gantt, and K when it is the Gantt's own write, whose echo is dropped before any recompute. Parked as a backlog entry (R6, U3). Take it up when completing a blocker in the perf vault shows a measured wall-clock cost that matters.
+- Coalesce recomputes during an event burst. Today each event fires its own full recompute, and the latest one wins (`recomputeSeq` in `src/controller/GanttController.ts`), so a blocker with K dependents costs K+1 full recomputes, each re-reading the task list, when the completion comes from outside the Gantt, and K when it is the Gantt's own write, whose echo is dropped before any recompute. Parked as a backlog entry (R6, U3). Take it up when completing a blocker in the perf vault shows a measured wall-clock cost that matters.
 
 ### Sources
 
@@ -91,7 +91,7 @@ The docs and the e2e pin name TaskNotes 5.0.5 as the verified version. TaskNotes
 
 - KTD1. **Move the pin; leave plugin source unchanged.** Every TaskNotes runtime member the plugin calls has the same shape at 5.1.1. The bundled model stays 0.3.1, and the glyph rule the icons copy is unchanged. Gantt writes are date-only `yyyy-MM-dd` through `api.tasks.update`, so the vault time zone cannot shift them. A plugin change, if one is needed, is a finding with its own PR (Stop conditions).
 - KTD2. **Pin the burst at the controller unit tier.** This is the fastest reliable tier (principle 5). The behaviour under test is how the controller recomputes and notifies for a given event sequence, and `FakeSource` reproduces 5.1's sequence deterministically. An e2e cannot observe a notification that was correctly suppressed. The burst reaches the plugin: at 5.1.1, `normalizeUpdatedEvent` forwards each per-dependent `EVENT_TASK_UPDATED` as a runtime `task.updated`, the event the plugin subscribes to. When the Gantt's own `api.tasks.update` completes the blocker, `withMutationContext` keeps the Gantt's context on the stack, so `getMutationContext` stamps the dependent events with the Gantt's `correlationId` too, as long as no other write overlaps it. An overlapping write can lend the dependent events its own context instead; that case is parked in the backlog and filed upstream (callumalpass/tasknotes#2774). The controller drops only the first matching event (removal-on-first-match), so the remaining dependents recompute.
-- KTD3. **Report the burst's read count in the PR; do not assert it.** K+1 reads for an outside completion is today's cost, not a contract. Asserting it would turn a future coalescing fix into a failing correctness test.
+- KTD3. **Report the burst's read count in the PR; do not assert it.** K+1 recomputes for an outside completion is today's cost, not a contract. Asserting it would turn a future coalescing fix into a failing correctness test.
 - KTD4. **Change prose under the docs anchor, never the anchor.** `appearance.md` and `editing.md` link to `calendar-items.md#verified-tasknotes-version`. Only the text below the anchor changes, so no link moves.
 - KTD5. **One PR for the plan and U1–U3.** Cohesion reason: the docs claim in U3 is true only once U1's full e2e suite is green on 5.1.1. Landing U1 alone leaves main testing a version the docs don't name, and landing U3 alone claims a verification that hasn't run. U2 is part of the evidence for that claim. Landing the plan with its only PR follows #545.
 
@@ -154,7 +154,7 @@ The docs and the e2e pin name TaskNotes 5.0.5 as the verified version. TaskNotes
   1. In `calendar-items.md` § Verified TaskNotes version, replace the three statements of 5.0.5 with 5.1.1. Keep the TaskNotes 4.11–4.x sentence as a compatibility statement; it is not a second verified baseline. Scope the recurring-day match sentence to what the suites run: no TaskNotes vault time zone set. Add one short paragraph: when TaskNotes 5.1's vault time zone is set and differs from the device's, the Gantt still uses the device clock for "today", and a time that carries an explicit offset lands on the device-local day, while TaskNotes' own calendar places both on the vault-local day, so the two can show different days.
   2. In `unreleased.md`, add a **Changed** entry: the Gantt is verified against TaskNotes 5.1.1, and updating TaskNotes fixes a crash on Obsidian 1.15+ in the Create/Edit task window the Gantt opens.
   3. In `backlog.md`, add three entries, each citing this plan as its source:
-     - Vault-time-zone parity: the Gantt's "today" follows the device clock. The task menu is opened without `targetDate`, so TaskNotes picks the occurrence action's date itself rather than the clicked occurrence day: a schedule-anchored recurring task with a scheduled date gets its moved occurrence's original date or its scheduled date, and only a completion-anchored or unscheduled one falls back to TaskNotes' "today".
+     - Vault-time-zone parity: the Gantt's "today" follows the device clock. The task menu is opened without `targetDate`, so occurrence actions use TaskNotes' own date resolution rather than the clicked occurrence day, and the vault time zone can change the date it picks.
      - Recurring-drag parity: Gantt drags write through `api.tasks.update` and `updateTask`, which bypasses `updateProperty`'s reschedule-clear rule (#2691). Completion-anchored recurring tasks keep recorded instances that TaskNotes' own scheduled-date change would clear. This predates 5.1.
      - Coalesce burst recomputes: a blocker with K dependents costs K+1 full recomputes (K when the Gantt's own write completes it, since its echo is dropped), the latest winning. Trigger: completing a blocker in the perf vault shows a measured wall-clock cost that matters.
 - **Patterns to follow:** #538 and #539 for the baseline wording. Existing `docs/backlogs/backlog.md` entries for the shape (priority, date, prose, source).

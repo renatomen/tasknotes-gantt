@@ -567,14 +567,12 @@ the vault-local day. The Gantt keeps the device clock for "today"
 (recurrence expansion uses the device zone), so the two can show different
 days when the zones differ; the docs state this under
 `#verified-tasknotes-version`. The Gantt also opens TaskNotes' task menu
-without `targetDate`, so TaskNotes picks the date of an occurrence action
-such as "Skip instance" itself, not from the occurrence the user clicked.
-For a recurring task anchored to its schedule that has a scheduled date, it
-picks the moved occurrence's original date, or else the scheduled date.
-Only a completion-anchored or unscheduled recurring task falls back to
-TaskNotes' "today". The vault time zone can move the date either way: the
-"today" fallback is the vault's day, and a scheduled value that carries a
-time is read as its vault-zone day. Source:
+without `targetDate`, so occurrence actions in that menu use TaskNotes' own
+date resolution, not the occurrence the user clicked, and the vault time
+zone can change the date that resolution picks. Passing the clicked
+occurrence day as `targetDate` is the fix to evaluate; check TaskNotes'
+source for each action's date rule at that time rather than relying on a
+copy here. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Scope Boundaries).
 
@@ -593,44 +591,44 @@ This predates TaskNotes 5.1. Source:
 A blocker's completion is followed by one update event per dependent. On
 TaskNotes' API update path, the one the Gantt writes through, this is new in
 5.1; TaskNotes' own status edits already did it on 5.0.5. The controller runs
-a full recompute per event, the latest
-winning, so a blocker with K dependents costs K+1 full-index reads when the
-completion comes from outside the Gantt, and K when it is the Gantt's own
-write, whose echo is dropped before any recompute. The view
-still hears about it once (unit-pinned). Take this up when completing a
-blocker in the perf vault shows a measured wall-clock cost that matters; the
-unit read count cannot serve as that trigger, since it is K+1 by
-construction. Source:
+a full recompute per event, the latest winning, so a blocker with K
+dependents costs K+1 full recomputes when the completion comes from outside
+the Gantt, and K when it is the Gantt's own write, whose echo is dropped
+before any recompute. Each recompute re-reads the whole task list, and can
+read it more than once depending on which calendar families the view shows.
+The view still hears about it at most once (unit-pinned). Take this up when
+completing a blocker in the perf vault shows a measured wall-clock cost that
+matters; a unit test's read count cannot serve as that trigger, since it is
+fixed by construction. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Deferred to Follow-Up Work).
 
-### P3 — A failed Gantt write can leave a blocker's completion unseen (2026-12-03)
+### P2 — Overlapping Gantt writes can leave a blocker's completion unseen (2026-12-03)
 
-TaskNotes stamps a dependent's update with whichever write context is on top
-of one stack shared by every write in flight, and a finishing write pops the
-top entry rather than its own. When a second Gantt write is in flight during
-a blocker completion, the dependent's event can carry the second write's
-`correlationId`. The controller drops the first event that matches each id,
-so the blocker's and the dependent's events are both consumed as echoes.
-Usually this only delays the refresh: every successful TaskNotes 5.1.1
-update emits its own `task.updated`, and the second write's update, whose id
-is already used, recomputes the snapshot. It stays stale until the next
-change only when every dependent's event borrows the id of a pending write
-that then fails, since a failed write emits no update: with one dependent, a
-single failing write is enough. This is
-not a regression: on TaskNotes 5.0.5 a Gantt write never recomputed at all.
-The maintainer accepted parking it on 2026-12-03 (peer review of the 5.1.1
-baseline PR; filed then as P1, narrowed to P3 once a later review showed the
-second write's own update repairs the snapshot) and filed it upstream as
+TaskNotes 5.1.1 stamps an update event with the context of a write still in
+flight on that task's path, or else with the newest write in flight anywhere,
+and a finishing write pops the newest entry rather than its own. So while
+several Gantt writes overlap, an event can carry another write's
+`correlationId`. The controller drops the first event that matches each id
+as an echo, so a blocker's completion and its dependents' updates can all be
+consumed as echoes and the snapshot stays stale until the next change. This
+can happen when every write succeeds; which interleavings trigger it is
+TaskNotes' attribution behaviour, tracked upstream rather than enumerated
+here. This is not a regression: on TaskNotes 5.0.5 a Gantt write never
+recomputed at all. The maintainer accepted parking it on 2026-12-03 (peer
+review of the 5.1.1 baseline PR) and filed it upstream as
 [callumalpass/tasknotes#2774](https://github.com/callumalpass/tasknotes/issues/2774).
+Filed as P1, then narrowed to P3 on the belief that only a failing write
+could leave the snapshot stale; restored to P2 when a later review showed
+that overlapping writes that all succeed can too.
 No unit test pins it: a controller test can only replay a hand-written event
 sequence, which cannot notice TaskNotes changing how it attributes events,
 and the controller behaviours involved (first-match echo removal, a failed
 write clearing its id, outside edits recomputing) are each pinned by the
 echo-control tests in `test/unit/GanttController.write.test.ts`. Take it up
 when TaskNotes ships a fix for #2774 (re-check which events carry which
-context on that release), or when a user reports a stale timeline after a
-failed edit. Source:
+context on that release), or when a user reports a stale timeline after
+editing several tasks quickly. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (KTD2).
 
 ### ⭐ NEXT FEATURE — Availability: authoring (P2g) + hour granularity
