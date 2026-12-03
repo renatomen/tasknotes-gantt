@@ -661,6 +661,31 @@ context on that release), or when a user reports a stale timeline after
 editing several tasks quickly. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (KTD2).
 
+### P3 — Give the self-write burst fixture's events their task paths (2026-12-04)
+
+In `test/unit/GanttController.write.test.ts`, the self-write burst case fires
+its blocker and dependent events with no `taskPath`, while TaskNotes 5.1.1
+sends a distinct path for each. Today's echo suppression keys on
+`correlationId` alone, so the case is sound for the controller as written,
+but an echo check that keyed on `(correlationId, taskPath)` and wrongly
+dropped every dependent event would still pass it. Add each event's path when
+that case is next touched. Raised in the final peer review of the 5.1.1
+baseline PR; the maintainer ruled on 2026-12-04 that findings of this kind
+are recorded, not fixed, in that PR. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (U2).
+
+### P3 — Back the recurring-parity sentence with a day-by-day comparison (2026-12-04)
+
+Under `#verified-tasknotes-version`, the docs say recurring days follow the
+TaskNotes 5.1.1 calendar's rules. The recurring e2e
+(`test/specs/gantt-calendar-items-recurring.e2e.ts`) asserts instance state
+classes and fixed cases; it does not compare the Gantt's occurrence days
+with TaskNotes' calendar for the same fixture. Either add that comparison or
+narrow the sentence to the cases the suite checks. Raised in layer-one review
+of the 5.1.1 baseline PR; the maintainer ruled on 2026-12-04 that findings of
+this kind are recorded, not fixed, in that PR. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (U3).
+
 ### ⭐ NEXT FEATURE — Availability: authoring (P2g) + hour granularity
 The **day-level half shipped 2026-07-22 (#308)**: availability blocks now drive shading, conflicts, and the
 real Gantt chart at day granularity via the shared `src/controller/calendar/workingDays.ts` seam ([[P2i]]
