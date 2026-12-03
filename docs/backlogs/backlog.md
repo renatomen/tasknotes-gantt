@@ -572,7 +572,9 @@ such as "Skip instance" itself, not from the occurrence the user clicked.
 For a recurring task anchored to its schedule that has a scheduled date, it
 picks the moved occurrence's original date, or else the scheduled date.
 Only a completion-anchored or unscheduled recurring task falls back to
-TaskNotes' "today", and only that fallback follows the vault time zone. Source:
+TaskNotes' "today". The vault time zone can move the date either way: the
+"today" fallback is the vault's day, and a scheduled value that carries a
+time is read as its vault-zone day. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Scope Boundaries).
 
