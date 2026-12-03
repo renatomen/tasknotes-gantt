@@ -799,7 +799,7 @@ describe('GanttController — onChange refresh + idempotent backstop', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
-  describe('a blocker completion followed by one update per dependent (TaskNotes API writes from 5.1, its own status edits before that)', () => {
+  describe('a blocker completion followed by one update per dependent (TaskNotes API writes from 5.1)', () => {
     const DEPENDENTS = ['dep-1.md', 'dep-2.md', 'dep-3.md'];
 
     function blockerAndDependents(blockerStatus: string): SourceTask[] {

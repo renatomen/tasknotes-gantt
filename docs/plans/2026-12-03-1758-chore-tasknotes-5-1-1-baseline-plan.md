@@ -54,7 +54,7 @@ The docs and the e2e pin name TaskNotes 5.0.5 as the verified version. TaskNotes
 
 - **Baseline bump only.** (session-settled: user-directed — chosen over "bump + vault time zone", "bump + recurring-drag parity" and "no update": 5.1.1 breaks nothing the plugin calls, so keeping up means moving the verified version; the two parity gaps are separate work.) Governs R1, R2, R6.
 - **One verified version, not a 5.x range.** (session-settled: user-approved — chosen over claiming 5.0.5 through 5.1.1: only the pinned release is actually run by the suites.) Governs R4.
-- **The dependent-update burst is checked, not assumed harmless.** (session-settled: user-approved — chosen over relying on the existing single-event backstop test: 5.1 is the first release whose API update path, the one the Gantt writes through, emits several events for one completion; TaskNotes' own status edits already did on 5.0.5.) Governs R3. The burst that echoes the Gantt's own write is part of this check (user-approved 2026-12-03, from doc review).
+- **The dependent-update burst is checked, not assumed harmless.** (session-settled: user-approved — chosen over relying on the existing single-event backstop test: 5.1 is the first release whose API update path, the one the Gantt writes through, emits several events for one completion.) Governs R3. The burst that echoes the Gantt's own write is part of this check (user-approved 2026-12-03, from doc review).
 - **Burst coalescing is parked with a trigger that can fire.** (user-approved 2026-12-03, from doc review — chosen over a trigger on U2's read count or the perf harness, which can never fire: the `FakeSource` count is K+1 by construction, and the perf specs never complete a blocker.) Governs R6.
 
 ### Scope Boundaries

@@ -622,9 +622,9 @@ would clear. This predates TaskNotes 5.1. Source:
 
 ### P3 — Coalesce recomputes during a TaskNotes event burst (2026-12-03)
 
-A blocker's completion is followed by one update event per dependent. On
-TaskNotes' API update path, the one the Gantt writes through, this is new in
-5.1; TaskNotes' own status edits already did it on 5.0.5. The controller runs
+From TaskNotes 5.1, a blocker completed through TaskNotes' API update path,
+the one the Gantt writes through, is followed by one update event per
+dependent. The controller runs
 a full recompute for every subscribed event it does not drop as an echo, the
 latest winning, so a completion with many dependents costs many recomputes.
 The view still hears about it at most once (unit-pinned). Take this up when

@@ -829,8 +829,10 @@ describe('GanttController.mutate — echo control', () => {
       // forwarded, as TaskNotes does.
       const correlationId = context?.correlationId;
       src.tasks = withBlocker(patch.status ?? 'open');
-      for (const _event of ['blocker.md', ...dependents]) {
-        src.fire({ correlationId });
+      // A dependent's update carries an empty change set: its record is unchanged.
+      const events = [{ correlationId }, ...dependents.map(() => ({ correlationId, changes: {} }))];
+      for (const event of events) {
+        src.fire(event);
         await settle();
         notifiedAfterEachEvent.push(seenAtNotify.length);
       }
