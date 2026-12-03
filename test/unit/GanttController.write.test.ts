@@ -835,11 +835,11 @@ describe('GanttController.mutate — echo control', () => {
     expect(await Promise.all(seenAtNotify)).toEqual(['done']);
   });
 
-  it('consumes both events as echoes, leaving the completion unseen until the next change, when the lone dependent update carries a second in-flight write\'s correlationId and that write echoes nothing (known limitation)', async () => {
+  it('leaves the completion unseen until the next change when the lone dependent update carries the correlationId of a second write that then fails (known limitation)', async () => {
     // TaskNotes stamps a dependent update with whichever write context sits on
-    // top of its shared stack, so a write that overlaps the completion can lend
-    // the dependent event its id. Each id cancels one event, so both events are
-    // consumed as echoes and nothing recomputes until the next change.
+    // top of its shared stack, so a write in flight during the completion can
+    // lend the dependent event its id. A second write that succeeds repairs the
+    // snapshot with its own update; one that fails emits none.
     const blockerWith = (status: string): SourceTask[] => [
       task({ path: 'blocker.md', status }),
       task({ path: 'dependent.md', status: 'open' }),
@@ -861,11 +861,14 @@ describe('GanttController.mutate — echo control', () => {
       (await controller.getInstances()).find((i) => i.sourcePath === 'blocker.md')?.status;
 
     await controller.mutate('blocker.md', { status: 'done' });
-    await controller.mutate('other.md', { status: 'open' });
     src.tasks = blockerWith('done');
     src.fire({ correlationId: 'cid-1' });
     await settle();
-    src.fire({ correlationId: 'cid-2' });
+    jest.spyOn(src, 'mutate').mockImplementationOnce(async () => {
+      src.fire({ correlationId: 'cid-2' });
+      throw new Error('write failed');
+    });
+    await expect(controller.mutate('other.md', { status: 'open' })).rejects.toThrow('write failed');
     await settle();
 
     expect(onChange).not.toHaveBeenCalled();

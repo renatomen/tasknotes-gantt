@@ -600,28 +600,33 @@ construction. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Deferred to Follow-Up Work).
 
-### P2 — An overlapping Gantt write can leave a blocker's completion unseen (2026-12-03)
+### P3 — A failed Gantt write can leave a blocker's completion unseen (2026-12-03)
 
 TaskNotes stamps a dependent's update with whichever write context is on top
 of one stack shared by every write in flight, and a finishing write pops the
-top entry rather than its own. When a second Gantt write overlaps a blocker
-completion, the dependent's event can carry the second write's
+top entry rather than its own. When a second Gantt write is in flight during
+a blocker completion, the dependent's event can carry the second write's
 `correlationId`. The controller drops the first event that matches each id,
-so both events are consumed as echoes. With exactly one dependent, and no
-event of its own from the second write, nothing recomputes after the
-completion until the next change. This is not a regression: on TaskNotes
-5.0.5 a Gantt write never recomputed at all. Pinned by the characterization
-test "consumes both events as echoes, leaving the completion unseen…" in
-`test/unit/GanttController.write.test.ts`. The
-maintainer accepted parking it on 2026-12-03 (peer review of the 5.1.1
-baseline PR) and filed it upstream as
+so the blocker's and the dependent's events are both consumed as echoes.
+Usually this only delays the refresh: every successful TaskNotes 5.1.1
+update emits its own `task.updated`, and the second write's update, whose id
+is already used, recomputes the snapshot. It stays stale until the next
+change only when the blocker has exactly one dependent and the second write
+fails after lending its id, since a failed write emits no update. This is
+not a regression: on TaskNotes 5.0.5 a Gantt write never recomputed at all.
+Pinned by the characterization test "leaves the completion unseen until the
+next change when the lone dependent update carries the correlationId of a
+second write that then fails" in `test/unit/GanttController.write.test.ts`.
+The maintainer accepted parking it on 2026-12-03 (peer review of the 5.1.1
+baseline PR; filed then as P1, narrowed to P3 once a later review showed the
+second write's own update repairs the snapshot) and filed it upstream as
 [callumalpass/tasknotes#2774](https://github.com/callumalpass/tasknotes/issues/2774).
 The test fakes TaskNotes' events, so an upstream fix does not turn it red;
 only a Gantt-side change does, and it should then be inverted to expect the
 notification. Take it up when TaskNotes ships a fix for #2774 (re-check
 which events carry which context on that release, then delete the test if
 the sequence can no longer occur), or when a user reports a stale timeline
-after editing two tasks in quick succession. Source:
+after a failed edit. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (KTD2).
 
 ### ⭐ NEXT FEATURE — Availability: authoring (P2g) + hour granularity
