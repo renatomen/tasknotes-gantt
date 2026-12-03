@@ -836,24 +836,30 @@ describe('GanttController — onChange refresh + idempotent backstop', () => {
       return instances.find((instance) => instance.sourcePath === 'blocker.md')?.status ?? null;
     }
 
+    /** Records the blocker status a listener reads when it is notified, as the view does. */
+    function listenForBlockerStatus(controller: GanttController): Array<Promise<string | null>> {
+      const seenAtNotify: Array<Promise<string | null>> = [];
+      controller.onChange(() => {
+        seenAtNotify.push(blockerStatus(controller));
+      });
+      return seenAtNotify;
+    }
+
     it('notifies once, with the blocker completed, when every event fires before any recompute settles', async () => {
       const { tn, controller } = await subscribedToBlockerAndDependents();
-      const listener = jest.fn();
-      controller.onChange(listener);
+      const seenAtNotify = listenForBlockerStatus(controller);
 
       tn.tasks = blockerAndDependents('done');
       tn.fireChange();
       DEPENDENTS.forEach(() => tn.fireChange());
       await flushAsync();
 
-      expect(listener).toHaveBeenCalledTimes(1);
-      expect(await blockerStatus(controller)).toBe('done');
+      expect(await Promise.all(seenAtNotify)).toEqual(['done']);
     });
 
-    it('notifies once in total when the blocker event and each dependent event settle in turn', async () => {
+    it('notifies once in total, with the blocker completed, when the blocker event and each dependent event settle in turn', async () => {
       const { tn, controller } = await subscribedToBlockerAndDependents();
-      const listener = jest.fn();
-      controller.onChange(listener);
+      const seenAtNotify = listenForBlockerStatus(controller);
 
       tn.tasks = blockerAndDependents('done');
       tn.fireChange();
@@ -863,8 +869,7 @@ describe('GanttController — onChange refresh + idempotent backstop', () => {
         await flushAsync();
       }
 
-      expect(listener).toHaveBeenCalledTimes(1);
-      expect(await blockerStatus(controller)).toBe('done');
+      expect(await Promise.all(seenAtNotify)).toEqual(['done']);
     });
   });
 

@@ -811,23 +811,28 @@ describe('GanttController.mutate — echo control', () => {
     let n = 0;
     const controller = makeController(src, undefined, { newCorrelationId: () => `cid-${++n}` });
     await controller.init();
-    const onChange = jest.fn();
-    controller.onChange(onChange);
+    // Read what a notified view reads, at the moment it is notified.
+    const seenAtNotify: Array<Promise<string | null | undefined>> = [];
+    controller.onChange(() => {
+      seenAtNotify.push(
+        controller
+          .getInstances()
+          .then((instances) => instances.find((i) => i.sourcePath === 'blocker.md')?.status),
+      );
+    });
     const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
     await controller.mutate('blocker.md', { status: 'done' });
     src.tasks = withBlocker('done');
     src.fire({ correlationId: 'cid-1' });
     await settle();
-    expect(onChange).not.toHaveBeenCalled();
+    expect(seenAtNotify).toHaveLength(0);
     for (const _dependent of dependents) {
       src.fire({ correlationId: 'cid-1' });
       await settle();
     }
 
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const blocker = (await controller.getInstances()).find((i) => i.sourcePath === 'blocker.md');
-    expect(blocker?.status).toBe('done');
+    expect(await Promise.all(seenAtNotify)).toEqual(['done']);
   });
 
   it('processes an external event during an in-flight window (keyed on correlationId, not source)', async () => {
