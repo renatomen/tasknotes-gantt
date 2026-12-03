@@ -72,7 +72,7 @@ EXAMPLE (parent = one-line heading; details/thanks as single-line sub-bullets)
 ## Changed
 
 - **The Gantt is now verified against TaskNotes 5.1.1.**
-  - Update TaskNotes to 5.1.1: on Obsidian 1.15 and later, earlier TaskNotes releases can crash in the Create/Edit task window the Gantt opens ([TaskNotes issue 2761](https://github.com/callumalpass/tasknotes/issues/2761)).
+  - Update TaskNotes to 5.1.1: on Obsidian 1.15 and later, earlier TaskNotes releases can crash in the Create/Edit task window the Gantt opens (TaskNotes issue 2761).
   - If you give your vault its own time zone in TaskNotes 5.1, the Gantt still uses your device's clock, so it can show a recurring task or "today" on a different day than TaskNotes' calendar. See [Verified TaskNotes version](https://tngantt.com/features/calendar-items/#verified-tasknotes-version).
 
 ## Fixed
