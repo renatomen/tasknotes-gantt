@@ -559,6 +559,159 @@ TaskNotes' rule instead of keeping a copy. Source:
 `docs/plans/2026-11-26-001-feat-tasknotes-5-0-5-compatibility-plan.md`
 (Deferred to Follow-Up Work).
 
+### P2 — Follow TaskNotes' vault time zone (2026-12-03)
+
+TaskNotes 5.1 can give the vault its own time zone (from `mdbase.yaml` or its
+settings), and its calendar then places "today" and offset-carrying times on
+the vault-local day. The Gantt keeps the device clock for "today"
+(recurrence expansion uses the device zone), so the two can show different
+days when the zones differ; the docs state this under
+`#verified-tasknotes-version`. The Gantt also opens TaskNotes' task menu
+without `targetDate`, so occurrence actions in that menu use TaskNotes' own
+date resolution, not the occurrence the user clicked, and the vault time
+zone can change the date that resolution picks. Passing the clicked
+occurrence day as `targetDate` is the fix to evaluate; check TaskNotes'
+source for each action's date rule at that time rather than relying on a
+copy here. A Gantt drag can also go wrong under a vault zone: the Gantt
+writes a date-only value, but TaskNotes reads the task's previous timed
+`scheduled` value as its vault-zone day when it decides whether the drag
+moved the occurrence. When that day equals the new date, TaskNotes records no
+`recurrence_original_date`, so the Gantt shows the moved date and still
+projects the original occurrence. Peer review of the 5.1.1 baseline PR
+raised this as P1; the maintainer ruled on 2026-12-04 that it is a separate
+concern for its own PR. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
+(Scope Boundaries, KTD1).
+
+### P3 — The Gantt keeps only a series' latest 1,000 occurrence days (2026-12-04)
+
+`MAX_OCCUPANCY_DAYS_PER_SERIES` in
+`src/datasource/calendarItems/recurringModelCalendar.ts` keeps the latest
+1,000 occurrence days of a recurring series in the derivation window and
+drops older ones. A long-running daily series whose window holds more than
+1,000 days therefore shows no occurrences on its earliest days in the Gantt,
+while TaskNotes' calendar still shows them. The docs under
+`#verified-tasknotes-version` state this limit; update that sentence if the
+cap changes. The cap predates the 5.1.1 baseline. Raised in peer review of that PR; the
+maintainer ruled on 2026-12-04 that it is a separate concern for its own PR.
+Source: `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
+
+### P2 — A filtered-out occurrence note may still mark its parent's day (2026-12-04)
+
+Raised in peer review of the 5.1.1 baseline PR, not yet verified against
+source: with a Base filter that keeps a weekly series but excludes one of its
+materialized occurrence notes, TaskNotes' calendar suppresses the parent's
+projected occurrence on that day (the child note exists) and then omits the
+child (it fails the filter), so it shows nothing; the Gantt reads the full
+TaskNotes task list and still marks that day on the parent. Confirm against
+TaskNotes 5.1.1's calendar projection and the Gantt's recurring source
+before fixing; if confirmed, list it with the known differences under
+`#verified-tasknotes-version`. The maintainer ruled on 2026-12-04 that it is
+a separate concern for its own PR. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
+
+### P2 — A Gantt drag of a completion-anchored recurring task keeps its recorded instances (2026-12-03)
+
+Gantt drags write through `api.tasks.update`, which TaskNotes routes to
+`updateTask`. That path does not apply `updateProperty`'s reschedule-clear
+rule (TaskNotes #2691), so a completion-anchored recurring task keeps
+recorded instances that a scheduled-date change through `updateProperty`
+would clear. This predates TaskNotes 5.1. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
+(Scope Boundaries).
+
+### P3 — Coalesce recomputes during a TaskNotes event burst (2026-12-03)
+
+From TaskNotes 5.1, a blocker completed through TaskNotes' API update path,
+the one the Gantt writes through, is followed by one update event per
+dependent. The controller runs
+a full recompute for every subscribed event it does not drop as an echo, the
+latest winning, so a completion with many dependents costs many recomputes.
+The view still hears about it at most once (unit-pinned). Take this up when
+completing a blocker in the perf vault shows a measured wall-clock cost that
+matters; a unit test's read count cannot serve as that trigger, since it is
+fixed by construction. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
+(Deferred to Follow-Up Work).
+
+### P2 — Overlapping Gantt writes can leave a blocker's completion unseen (2026-12-03)
+
+TaskNotes 5.1.1 stamps an update event with the context of a write still in
+flight on that task's path, or else with the newest write in flight anywhere,
+and a finishing write pops the newest entry rather than its own. So while
+several Gantt writes overlap, an event can carry another write's
+`correlationId`. The controller drops the first event that matches each id
+as an echo, so a blocker's completion and its dependents' updates can all be
+consumed as echoes and the snapshot stays stale until the next change. This
+can happen when every write succeeds; which interleavings trigger it is
+TaskNotes' attribution behaviour, tracked upstream rather than enumerated
+here. The maintainer accepted parking it on 2026-12-03 (peer
+review of the 5.1.1 baseline PR) and filed it upstream as
+[callumalpass/tasknotes#2774](https://github.com/callumalpass/tasknotes/issues/2774).
+Filed as P1, then narrowed to P3 on the belief that only a failing write
+could leave the snapshot stale; restored to P2 when a later review showed
+that overlapping writes that all succeed can too.
+No unit test pins it: a controller test can only replay a hand-written event
+sequence, which cannot notice TaskNotes changing how it attributes events,
+and the controller behaviours involved (first-match echo removal, a failed
+write clearing its id, outside edits recomputing) are each pinned by the
+echo-control tests in `test/unit/GanttController.write.test.ts`. Take it up
+when TaskNotes ships a fix for #2774 (re-check which events carry which
+context on that release), or when a user reports a stale timeline after
+editing several tasks quickly. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (KTD2).
+
+### P3 — Give the self-write burst fixture's events their task paths (2026-12-04)
+
+In `test/unit/GanttController.write.test.ts`, the self-write burst case fires
+its blocker and dependent events with no `taskPath`, while TaskNotes 5.1.1
+sends a distinct path for each. Today's echo suppression keys on
+`correlationId` alone, so the case is sound for the controller as written,
+but an echo check that keyed on `(correlationId, taskPath)` and wrongly
+dropped every dependent event would still pass it. Add each event's path when
+that case is next touched. Raised in the final peer review of the 5.1.1
+baseline PR; the maintainer ruled on 2026-12-04 that findings of this kind
+are recorded, not fixed, in that PR. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (U2).
+
+### P3 — Back the recurring-parity sentence with a day-by-day comparison (2026-12-04)
+
+Under `#verified-tasknotes-version`, the docs say recurring days follow the
+TaskNotes 5.1.1 calendar's rules. The recurring e2e
+(`test/specs/gantt-calendar-items-recurring.e2e.ts`) asserts instance state
+classes and fixed cases; it does not compare the Gantt's occurrence days
+with TaskNotes' calendar for the same fixture. Either add that comparison or
+narrow the sentence to the cases the suite checks. Raised in layer-one review
+of the 5.1.1 baseline PR; the maintainer ruled on 2026-12-04 that findings of
+this kind are recorded, not fixed, in that PR. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (U3).
+
+### P2 — A materialized occurrence that names its parent by task ID (2026-12-04)
+
+Raised in the final peer review of the 5.1.1 baseline PR, not yet verified
+against source: TaskNotes 5.1.1 resolves a child's `recurrence_parent` by task
+ID as well as by path (`src/bases/calendarModelEvents.ts` at tag 5.1.1) and
+suppresses the parent's projection on the child's `occurrence_date`. The
+Gantt's recurring source looks the parent up by path
+(`src/datasource/calendarItems/recurringModelCalendar.ts`), so when the
+reference is an ID that names no note, the Gantt can show an extra occurrence
+on that day. Confirm against both sources before fixing; if confirmed, list it
+with the known differences under `#verified-tasknotes-version`. The
+maintainer ruled on 2026-12-04 that findings of this kind are recorded, not
+fixed, in that PR. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
+
+### P3 — Make the self-write burst mock honour the forwarded path (2026-12-04)
+
+In `test/unit/GanttController.write.test.ts`, the self-write burst case's
+`mutate` mock ignores the path the controller forwards and always completes
+`blocker.md`, so a controller that wrote to the wrong note would still pass
+it. Apply the patch to the forwarded path when that case is next touched.
+Raised in the final peer review of the 5.1.1 baseline PR; the maintainer
+ruled on 2026-12-04 that findings of this kind are recorded, not fixed, in
+that PR. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (U2).
+
 ### ⭐ NEXT FEATURE — Availability: authoring (P2g) + hour granularity
 The **day-level half shipped 2026-07-22 (#308)**: availability blocks now drive shading, conflicts, and the
 real Gantt chart at day granularity via the shared `src/controller/calendar/workingDays.ts` seam ([[P2i]]

@@ -790,6 +790,61 @@ describe('GanttController.mutate — echo control', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('suppresses the echo and notifies once, on the first dependent update, when the write also fires an update per dependent carrying its correlationId', async () => {
+    // TaskNotes 5.1 follows a completion with one update per dependent, emitted
+    // inside the same write while it is still pending, so every event carries
+    // the write's correlationId. Only the first match is the echo; the
+    // dependents still recompute.
+    const dependents = ['dep-1.md', 'dep-2.md', 'dep-3.md'];
+    const withBlocker = (status: string): SourceTask[] => [
+      task({ path: 'blocker.md', status }),
+      ...dependents.map((path) => task({ path, status: 'open' })),
+    ];
+    const src = new WritableFakeSource({
+      tasks: withBlocker('open'),
+      deps: Object.fromEntries(
+        dependents.map((path) => [
+          path,
+          [{ predecessorPath: 'blocker.md', reltype: 'FINISHTOSTART' as const, gap: null }],
+        ]),
+      ),
+    });
+    let n = 0;
+    const controller = makeController(src, undefined, { newCorrelationId: () => `cid-${++n}` });
+    await controller.init();
+    // Read what a notified view reads, at the moment it is notified.
+    const seenAtNotify: Array<Promise<string | null | undefined>> = [];
+    controller.onChange(() => {
+      seenAtNotify.push(
+        controller
+          .getInstances()
+          .then((instances) => instances.find((i) => i.sourcePath === 'blocker.md')?.status),
+      );
+    });
+    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+    const notifiedAfterEachEvent: number[] = [];
+    jest.spyOn(src, 'mutate').mockImplementationOnce(async (_path, patch, context) => {
+      // Apply the patch and stamp the events with whatever the controller
+      // forwarded, as TaskNotes does.
+      const correlationId = context?.correlationId;
+      src.tasks = withBlocker(patch.status ?? 'open');
+      // A dependent's update carries an empty change set: its record is unchanged.
+      const events = [{ correlationId }, ...dependents.map(() => ({ correlationId, changes: {} }))];
+      for (const event of events) {
+        src.fire(event);
+        await settle();
+        notifiedAfterEachEvent.push(seenAtNotify.length);
+      }
+    });
+
+    await controller.mutate('blocker.md', { status: 'done' });
+    await settle();
+
+    expect(notifiedAfterEachEvent).toEqual([0, 1, 1, 1]);
+    expect(await Promise.all(seenAtNotify)).toEqual(['done']);
+  });
+
   it('processes an external event during an in-flight window (keyed on correlationId, not source)', async () => {
     const src = new WritableFakeSource({ tasks: [task({ path: 'a.md' })] });
     let n = 0;
