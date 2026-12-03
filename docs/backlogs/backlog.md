@@ -567,8 +567,12 @@ the vault-local day. The Gantt keeps the device clock for "today"
 (recurrence expansion uses the device zone), so the two can show different
 days when the zones differ; the docs state this under
 `#verified-tasknotes-version`. The Gantt also opens TaskNotes' task menu
-without `targetDate`, so occurrence actions there target TaskNotes' "today"
-rather than the occurrence day the user clicked. Source:
+without `targetDate`, so TaskNotes picks the date of an occurrence action
+such as "Skip instance" itself, not from the occurrence the user clicked.
+For a recurring task anchored to its schedule that has a scheduled date, it
+picks the moved occurrence's original date, or else the scheduled date.
+Only a completion-anchored or unscheduled recurring task falls back to
+TaskNotes' "today", and only that fallback follows the vault time zone. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Scope Boundaries).
 
