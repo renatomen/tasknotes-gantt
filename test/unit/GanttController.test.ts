@@ -864,6 +864,7 @@ describe('GanttController — onChange refresh + idempotent backstop', () => {
       tn.tasks = blockerAndDependents('done');
       tn.fireChange();
       await flushAsync();
+      expect(await Promise.all(seenAtNotify)).toEqual(['done']);
       for (const _dependent of DEPENDENTS) {
         tn.fireChange();
         await flushAsync();
