@@ -89,7 +89,7 @@ The docs and the e2e pin name TaskNotes 5.0.5 as the verified version. TaskNotes
 
 ### Key Technical Decisions
 
-- KTD1. **Move the pin; leave plugin source unchanged.** Every TaskNotes runtime member the plugin calls has the same shape at 5.1.1. The bundled model stays 0.3.1, and the glyph rule the icons copy is unchanged. Gantt writes are date-only `yyyy-MM-dd` through `api.tasks.update`, so the vault time zone cannot shift them. A plugin change, if one is needed, is a finding with its own PR (Stop conditions).
+- KTD1. **Move the pin; leave plugin source unchanged.** Every TaskNotes runtime member the plugin calls has the same shape at 5.1.1. The bundled model stays 0.3.1, and the glyph rule the icons copy is unchanged. Gantt writes are date-only `yyyy-MM-dd` through `api.tasks.update`, so the value written does not depend on the vault time zone. How TaskNotes reads a task's previous timed value under a vault zone when it applies that write is a separate concern, parked in the vault-time-zone backlog entry. A plugin change, if one is needed, is a finding with its own PR (Stop conditions).
 - KTD2. **Pin the burst at the controller unit tier.** This is the fastest reliable tier (principle 5). The behaviour under test is how the controller recomputes and notifies for a given event sequence, and `FakeSource` reproduces 5.1's sequence deterministically. An e2e cannot observe a notification that was correctly suppressed. The burst reaches the plugin: at 5.1.1, `normalizeUpdatedEvent` forwards each per-dependent `EVENT_TASK_UPDATED` as a runtime `task.updated`, the event the plugin subscribes to. When the Gantt's own `api.tasks.update` completes the blocker, `withMutationContext` keeps the Gantt's context on the stack, so `getMutationContext` stamps the dependent events with the Gantt's `correlationId` too, as long as no other write overlaps it. An overlapping write can lend the dependent events its own context instead; that case is parked in the backlog and filed upstream (callumalpass/tasknotes#2774). The controller drops only the first matching event (removal-on-first-match), so the remaining dependents recompute.
 - KTD3. **Report the burst's read count in the PR; do not assert it.** The read count is today's cost, not a contract. Asserting it would turn a future coalescing fix into a failing correctness test.
 - KTD4. **Change prose under the docs anchor, never the anchor.** `appearance.md` and `editing.md` link to `calendar-items.md#verified-tasknotes-version`. Only the text below the anchor changes, so no link moves.
@@ -174,7 +174,7 @@ The docs and the e2e pin name TaskNotes 5.0.5 as the verified version. TaskNotes
 | e2e | `npm run e2e:local` | full suite on stock 5.1.1, including the version spec (R2) |
 | Perf | `npm run perf:e2e` | the perf suite boots and runs on 5.1.1 (R1); classified, not blocking when the failure is pre-existing on `main` at 5.0.5 (Risks) |
 | Review | `node scripts/check-review-receipts.mjs check` | layer one and the cross-model peer both stamped for the head |
-| CI | the PR's own gates | everything above except Perf, plus the docs build (R4; it does not check anchors). Optional: `gh workflow run perf.yml --ref <branch>` |
+| CI | the PR's own gates | everything above except Perf and Review (the review receipts are local; only the pre-push hook checks them), plus the docs build (R4; it does not check anchors). Optional: `gh workflow run perf.yml --ref <branch>` |
 
 Run local-first: unit, then the version spec, then the full e2e suite.
 

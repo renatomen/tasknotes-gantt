@@ -572,9 +572,30 @@ date resolution, not the occurrence the user clicked, and the vault time
 zone can change the date that resolution picks. Passing the clicked
 occurrence day as `targetDate` is the fix to evaluate; check TaskNotes'
 source for each action's date rule at that time rather than relying on a
-copy here. Source:
+copy here. A Gantt drag can also go wrong under a vault zone: the Gantt
+writes a date-only value, but TaskNotes reads the task's previous timed
+`scheduled` value as its vault-zone day when it decides whether the drag
+moved the occurrence. When that day equals the new date, TaskNotes records no
+`recurrence_original_date`, so the Gantt shows the moved date and still
+projects the original occurrence. Peer review of the 5.1.1 baseline PR
+raised this as P1; the maintainer ruled on 2026-12-04 that it is a separate
+concern for its own PR. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
-(Scope Boundaries).
+(Scope Boundaries, KTD1).
+
+### P3 — The Gantt keeps only a series' latest 1,000 occurrence days (2026-12-04)
+
+`MAX_OCCUPANCY_DAYS_PER_SERIES` in
+`src/datasource/calendarItems/recurringModelCalendar.ts` keeps the latest
+1,000 occurrence days of a recurring series in the derivation window and
+drops older ones. A long-running daily series whose window holds more than
+1,000 days therefore shows no occurrences on its earliest days in the Gantt,
+while TaskNotes' calendar still shows them. So the docs sentence under
+`#verified-tasknotes-version` that recurring days match TaskNotes' calendar
+is too broad for such a series; correct it together with the cap. The cap
+predates the 5.1.1 baseline. Raised in peer review of that PR; the
+maintainer ruled on 2026-12-04 that it is a separate concern for its own PR.
+Source: `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
 
 ### P2 — A Gantt drag of a completion-anchored recurring task keeps its recorded instances (2026-12-03)
 
