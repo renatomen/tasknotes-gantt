@@ -835,7 +835,7 @@ describe('GanttController.mutate — echo control', () => {
     expect(await Promise.all(seenAtNotify)).toEqual(['done']);
   });
 
-  it('leaves the completion unseen when an overlapping write lends its correlationId to the lone dependent update and echoes nothing itself (known limitation)', async () => {
+  it('consumes both events as echoes, leaving the completion unseen, when the lone dependent update carries a second in-flight write\'s correlationId and that write echoes nothing (known limitation)', async () => {
     // TaskNotes stamps a dependent update with whichever write context sits on
     // top of its shared stack, so a write that overlaps the completion can lend
     // the dependent event its id. Each id cancels one event, so both events are

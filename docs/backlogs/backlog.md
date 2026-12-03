@@ -611,8 +611,8 @@ so both events are consumed as echoes. With exactly one dependent, and no
 event of its own from the second write, nothing recomputes after the
 completion until the next change. This is not a regression: on TaskNotes
 5.0.5 a Gantt write never recomputed at all. Pinned by the characterization
-test "leaves the completion unseen when an overlapping write lends its
-correlationId…" in `test/unit/GanttController.write.test.ts`. The
+test "consumes both events as echoes, leaving the completion unseen…" in
+`test/unit/GanttController.write.test.ts`. The
 maintainer accepted parking it on 2026-12-03 (peer review of the 5.1.1
 baseline PR) and filed it upstream as
 [callumalpass/tasknotes#2774](https://github.com/callumalpass/tasknotes/issues/2774).
