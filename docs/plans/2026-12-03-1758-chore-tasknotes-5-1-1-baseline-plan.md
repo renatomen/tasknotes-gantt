@@ -141,7 +141,7 @@ The docs and the e2e pin name TaskNotes 5.0.5 as the verified version. TaskNotes
 - **Test scenarios:**
   - Synchronous burst: complete the blocker, then fire the blocker event and three dependent events back to back before any recompute settles. The listener is called exactly once, and the snapshot shows the blocker completed.
   - Staggered burst: complete the blocker, fire its event and let it settle, then fire three dependent events, letting each settle. The listener is called exactly once in total.
-  - Self-write burst: `mutate` completes the blocker, then the blocker event and three dependent events fire, all carrying the write's `correlationId`, each settling before the next (staggered, so latest-wins cannot mask the comparison). The blocker event is suppressed as the echo. The listener is called at most once; in this fixture, where the fake's data already holds the completed blocker, that is exactly once with the blocker completed, so a controller that swallowed the whole burst also fails.
+  - Self-write burst: `mutate` completes the blocker, then the blocker event and three dependent events fire, all carrying the write's `correlationId`, each settling before the next (staggered, so latest-wins cannot mask the comparison). The blocker event is suppressed as the echo. The listener is called at most once; in this fixture, where the fake's data already holds the completed blocker, that is exactly once with the blocker completed, on the first dependent event, so a controller that swallowed the whole burst, or more than the echo, also fails.
 - **Verification:** All three cases are green. Each fails under its mutation above. The PR body reports the number of source reads the synchronous burst caused (KTD3).
 
 ### U3. State 5.1.1 as the verified version and park the parity gaps
@@ -155,11 +155,11 @@ The docs and the e2e pin name TaskNotes 5.0.5 as the verified version. TaskNotes
   2. In `unreleased.md`, add a **Changed** entry: the Gantt is verified against TaskNotes 5.1.1, and updating TaskNotes fixes a crash on Obsidian 1.15+ in the Create/Edit task window the Gantt opens.
   3. In `backlog.md`, add three entries, each citing this plan as its source:
      - Vault-time-zone parity: the Gantt's "today" follows the device clock. The task menu is opened without `targetDate`, so occurrence actions use TaskNotes' own date resolution rather than the clicked occurrence day, and the vault time zone can change the date it picks.
-     - Recurring-drag parity: Gantt drags write through `api.tasks.update` and `updateTask`, which bypasses `updateProperty`'s reschedule-clear rule (#2691). Completion-anchored recurring tasks keep recorded instances that TaskNotes' own scheduled-date change would clear. This predates 5.1.
+     - Recurring-drag parity: Gantt drags write through `api.tasks.update` and `updateTask`, which does not apply `updateProperty`'s reschedule-clear rule (#2691). Completion-anchored recurring tasks keep recorded instances that a scheduled-date change through `updateProperty` would clear. This predates 5.1.
      - Coalesce burst recomputes: a completion costs a full recompute for every subscribed event not dropped as an echo, the latest winning. Trigger: completing a blocker in the perf vault shows a measured wall-clock cost that matters.
 - **Patterns to follow:** #538 and #539 for the baseline wording. Existing `docs/backlogs/backlog.md` entries for the shape (priority, date, prose, source).
-- **Test scenarios:** Test expectation: none -- docs only; CI's docs build checks that the anchor and its two inbound links resolve.
-- **Verification:** No stated 5.0.5 baseline remains under `website/docs/`. The anchor is unchanged, and the docs build is green.
+- **Test scenarios:** Test expectation: none -- docs only. CI's docs build (`mkdocs build --strict`) does not validate anchors, so it cannot catch a moved anchor (enabling `validation.links.anchors` is a separate backlog item); the anchor is checked in the diff instead.
+- **Verification:** No stated 5.0.5 baseline remains under `website/docs/`. The `{ #verified-tasknotes-version }` heading line is unchanged in the diff, and the docs build is green.
 
 ---
 
@@ -174,7 +174,7 @@ The docs and the e2e pin name TaskNotes 5.0.5 as the verified version. TaskNotes
 | e2e | `npm run e2e:local` | full suite on stock 5.1.1, including the version spec (R2) |
 | Perf | `npm run perf:e2e` | the perf suite boots and runs on 5.1.1 (R1); classified, not blocking when the failure is pre-existing on `main` at 5.0.5 (Risks) |
 | Review | `node scripts/check-review-receipts.mjs check` | layer one and the cross-model peer both stamped for the head |
-| CI | the PR's own gates | everything above except Perf, plus the docs build (R4). Optional: `gh workflow run perf.yml --ref <branch>` |
+| CI | the PR's own gates | everything above except Perf, plus the docs build (R4; it does not check anchors). Optional: `gh workflow run perf.yml --ref <branch>` |
 
 Run local-first: unit, then the version spec, then the full e2e suite.
 
