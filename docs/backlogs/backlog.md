@@ -594,6 +594,30 @@ construction. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Deferred to Follow-Up Work).
 
+### P2 — An overlapping Gantt write can leave a blocker's completion unseen (2026-12-03)
+
+TaskNotes stamps a dependent's update with whichever write context is on top
+of one stack shared by every write in flight, and a finishing write pops the
+top entry rather than its own. When a second Gantt write overlaps a blocker
+completion, the dependent's event can carry the second write's
+`correlationId`. The controller drops the first event that matches each id,
+so both events are consumed as echoes. With exactly one dependent, and no
+event of its own from the second write, nothing recomputes after the
+completion until the next change. This is not a regression: on TaskNotes
+5.0.5 a Gantt write never recomputed at all. Pinned by the characterization
+test "leaves the completion unseen when an overlapping write lends its
+correlationId…" in `test/unit/GanttController.write.test.ts`. The
+maintainer accepted parking it on 2026-12-03 (peer review of the 5.1.1
+baseline PR) and filed it upstream as
+[callumalpass/tasknotes#2774](https://github.com/callumalpass/tasknotes/issues/2774).
+The test fakes TaskNotes' events, so an upstream fix does not turn it red;
+only a Gantt-side change does, and it should then be inverted to expect the
+notification. Take it up when TaskNotes ships a fix for #2774 (re-check
+which events carry which context on that release, then delete the test if
+the sequence can no longer occur), or when a user reports a stale timeline
+after editing two tasks in quick succession. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (KTD2).
+
 ### ⭐ NEXT FEATURE — Availability: authoring (P2g) + hour granularity
 The **day-level half shipped 2026-07-22 (#308)**: availability blocks now drive shading, conflicts, and the
 real Gantt chart at day granularity via the shared `src/controller/calendar/workingDays.ts` seam ([[P2i]]

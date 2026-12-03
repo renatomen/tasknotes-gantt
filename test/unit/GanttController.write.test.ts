@@ -835,6 +835,42 @@ describe('GanttController.mutate — echo control', () => {
     expect(await Promise.all(seenAtNotify)).toEqual(['done']);
   });
 
+  it('leaves the completion unseen when an overlapping write lends its correlationId to the lone dependent update and echoes nothing itself (known limitation)', async () => {
+    // TaskNotes stamps a dependent update with whichever write context sits on
+    // top of its shared stack, so a write that overlaps the completion can lend
+    // the dependent event its id. Each id cancels one event, so both events are
+    // consumed as echoes and nothing recomputes until the next change.
+    const blockerWith = (status: string): SourceTask[] => [
+      task({ path: 'blocker.md', status }),
+      task({ path: 'dependent.md', status: 'open' }),
+      task({ path: 'other.md', status: 'open' }),
+    ];
+    const src = new WritableFakeSource({
+      tasks: blockerWith('open'),
+      deps: {
+        'dependent.md': [{ predecessorPath: 'blocker.md', reltype: 'FINISHTOSTART', gap: null }],
+      },
+    });
+    let n = 0;
+    const controller = makeController(src, undefined, { newCorrelationId: () => `cid-${++n}` });
+    await controller.init();
+    const onChange = jest.fn();
+    controller.onChange(onChange);
+    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+    await controller.mutate('blocker.md', { status: 'done' });
+    await controller.mutate('other.md', { status: 'open' });
+    src.tasks = blockerWith('done');
+    src.fire({ correlationId: 'cid-1' });
+    await settle();
+    src.fire({ correlationId: 'cid-2' });
+    await settle();
+
+    expect(onChange).not.toHaveBeenCalled();
+    const blocker = (await controller.getInstances()).find((i) => i.sourcePath === 'blocker.md');
+    expect(blocker?.status).toBe('open');
+  });
+
   it('processes an external event during an in-flight window (keyed on correlationId, not source)', async () => {
     const src = new WritableFakeSource({ tasks: [task({ path: 'a.md' })] });
     let n = 0;
