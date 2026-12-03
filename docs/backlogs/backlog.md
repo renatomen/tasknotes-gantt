@@ -559,6 +559,41 @@ TaskNotes' rule instead of keeping a copy. Source:
 `docs/plans/2026-11-26-001-feat-tasknotes-5-0-5-compatibility-plan.md`
 (Deferred to Follow-Up Work).
 
+### P2 — Follow TaskNotes' vault time zone (2026-12-03)
+
+TaskNotes 5.1 can give the vault its own time zone (from `mdbase.yaml` or its
+settings), and its calendar then places "today" and offset-carrying times on
+the vault-local day. The Gantt keeps the device clock for "today"
+(recurrence expansion uses the device zone), so the two can show different
+days when the zones differ; the docs state this under
+`#verified-tasknotes-version`. The Gantt also opens TaskNotes' task menu
+without `targetDate`, so occurrence actions there target TaskNotes' "today"
+rather than the occurrence day the user clicked. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
+(Scope Boundaries).
+
+### P2 — A Gantt drag of a completion-anchored recurring task keeps its recorded instances (2026-12-03)
+
+Gantt drags write through `api.tasks.update`, which TaskNotes routes to
+`updateTask`. That path bypasses `updateProperty`'s reschedule-clear rule
+(TaskNotes #2691), so a completion-anchored recurring task keeps recorded
+instances that changing its scheduled date inside TaskNotes would clear.
+This predates TaskNotes 5.1. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
+(Scope Boundaries).
+
+### P3 — Coalesce recomputes during a TaskNotes event burst (2026-12-03)
+
+TaskNotes 5.1 follows a blocker's completion with one update event per
+dependent, and the controller runs a full recompute per event, the latest
+winning, so a blocker with K dependents costs K+1 full-index reads. The view
+still hears about it once (unit-pinned). Take this up when completing a
+blocker in the perf vault shows a measured wall-clock cost that matters; the
+unit read count cannot serve as that trigger, since it is K+1 by
+construction. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
+(Deferred to Follow-Up Work).
+
 ### ⭐ NEXT FEATURE — Availability: authoring (P2g) + hour granularity
 The **day-level half shipped 2026-07-22 (#308)**: availability blocks now drive shading, conflicts, and the
 real Gantt chart at day granularity via the shared `src/controller/calendar/workingDays.ts` seam ([[P2i]]
