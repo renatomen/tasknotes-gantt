@@ -42,7 +42,7 @@ The docs and the e2e pin name TaskNotes 5.0.5 as the verified version. TaskNotes
 
 **Dependent-update burst**
 
-- R3. When a blocker's completion changes, TaskNotes 5.1 also emits an update for each dependent task. That burst notifies the view at most once, and when the completion changes what the view shows, exactly once with the post-change snapshot. When the Gantt's own write completes the blocker, the dependent events carry the Gantt's `correlationId`: the echo is suppressed and the burst notifies the view at most once.
+- R3. When a blocker's completion changes, TaskNotes 5.1 also emits an update for each dependent task. That burst notifies the view at most once, and when the completion changes what the view shows, exactly once with the post-change snapshot. When the Gantt's own write completes the blocker and no other Gantt write overlaps it, the dependent events carry the Gantt's `correlationId`: the echo is suppressed and the burst notifies the view at most once. Overlapping writes are outside this requirement (KTD2; parked in the backlog, callumalpass/tasknotes#2774).
 
 **Docs and backlog**
 
