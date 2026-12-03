@@ -594,7 +594,9 @@ A blocker's completion is followed by one update event per dependent. On
 TaskNotes' API update path, the one the Gantt writes through, this is new in
 5.1; TaskNotes' own status edits already did it on 5.0.5. The controller runs
 a full recompute per event, the latest
-winning, so a blocker with K dependents costs K+1 full-index reads. The view
+winning, so a blocker with K dependents costs K+1 full-index reads when the
+completion comes from outside the Gantt, and K when it is the Gantt's own
+write, whose echo is dropped before any recompute. The view
 still hears about it once (unit-pinned). Take this up when completing a
 blocker in the perf vault shows a measured wall-clock cost that matters; the
 unit read count cannot serve as that trigger, since it is K+1 by
