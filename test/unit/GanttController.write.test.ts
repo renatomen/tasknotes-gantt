@@ -792,8 +792,9 @@ describe('GanttController.mutate — echo control', () => {
 
   it('suppresses the echo and notifies once when the write also fires an update per dependent carrying its correlationId', async () => {
     // TaskNotes 5.1 follows a completion with one update per dependent, emitted
-    // inside the same write, so every event carries the write's correlationId.
-    // Only the first match is the echo; the dependents still recompute.
+    // inside the same write while it is still pending, so every event carries
+    // the write's correlationId. Only the first match is the echo; the
+    // dependents still recompute.
     const dependents = ['dep-1.md', 'dep-2.md', 'dep-3.md'];
     const withBlocker = (status: string): SourceTask[] => [
       task({ path: 'blocker.md', status }),
@@ -822,16 +823,21 @@ describe('GanttController.mutate — echo control', () => {
     });
     const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-    await controller.mutate('blocker.md', { status: 'done' });
-    src.tasks = withBlocker('done');
-    src.fire({ correlationId: 'cid-1' });
-    await settle();
-    expect(seenAtNotify).toHaveLength(0);
-    for (const _dependent of dependents) {
+    let notifiedAfterBlockerEvent = -1;
+    jest.spyOn(src, 'mutate').mockImplementationOnce(async () => {
+      src.tasks = withBlocker('done');
       src.fire({ correlationId: 'cid-1' });
       await settle();
-    }
+      notifiedAfterBlockerEvent = seenAtNotify.length;
+      for (const _dependent of dependents) {
+        src.fire({ correlationId: 'cid-1' });
+        await settle();
+      }
+    });
 
+    await controller.mutate('blocker.md', { status: 'done' });
+
+    expect(notifiedAfterBlockerEvent).toBe(0);
     expect(await Promise.all(seenAtNotify)).toEqual(['done']);
   });
 
