@@ -837,6 +837,7 @@ describe('GanttController.mutate — echo control', () => {
     });
 
     await controller.mutate('blocker.md', { status: 'done' });
+    await settle();
 
     expect(notifiedAfterEachEvent).toEqual([0, 1, 1, 1]);
     expect(await Promise.all(seenAtNotify)).toEqual(['done']);
