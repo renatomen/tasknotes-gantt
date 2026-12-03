@@ -611,8 +611,9 @@ so the blocker's and the dependent's events are both consumed as echoes.
 Usually this only delays the refresh: every successful TaskNotes 5.1.1
 update emits its own `task.updated`, and the second write's update, whose id
 is already used, recomputes the snapshot. It stays stale until the next
-change only when the blocker has exactly one dependent and the second write
-fails after lending its id, since a failed write emits no update. This is
+change only when every dependent's event borrows the id of a pending write
+that then fails, since a failed write emits no update: with one dependent, a
+single failing write is enough. This is
 not a regression: on TaskNotes 5.0.5 a Gantt write never recomputed at all.
 Pinned by the characterization test "leaves the completion unseen until the
 next change when the lone dependent update carries the correlationId of a
