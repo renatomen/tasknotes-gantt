@@ -841,54 +841,6 @@ describe('GanttController.mutate — echo control', () => {
     expect(await Promise.all(seenAtNotify)).toEqual(['done']);
   });
 
-  it('leaves the completion unseen until the next change when the lone dependent update carries the correlationId of a second write that then fails (known limitation)', async () => {
-    // TaskNotes stamps a dependent update with whichever write context sits on
-    // top of its shared stack, so a write in flight during the completion can
-    // lend the dependent event its id. A second write that succeeds repairs the
-    // snapshot with its own update; one that fails emits none.
-    const blockerWith = (status: string): SourceTask[] => [
-      task({ path: 'blocker.md', status }),
-      task({ path: 'dependent.md', status: 'open' }),
-      task({ path: 'other.md', status: 'open' }),
-    ];
-    const src = new WritableFakeSource({
-      tasks: blockerWith('open'),
-      deps: {
-        'dependent.md': [{ predecessorPath: 'blocker.md', reltype: 'FINISHTOSTART', gap: null }],
-      },
-    });
-    let n = 0;
-    const controller = makeController(src, undefined, { newCorrelationId: () => `cid-${++n}` });
-    await controller.init();
-    const onChange = jest.fn();
-    controller.onChange(onChange);
-    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
-    const blockerStatus = async (): Promise<string | null | undefined> =>
-      (await controller.getInstances()).find((i) => i.sourcePath === 'blocker.md')?.status;
-
-    await controller.mutate('blocker.md', { status: 'done' });
-    src.tasks = blockerWith('done');
-    src.fire({ correlationId: 'cid-1' });
-    await settle();
-    jest.spyOn(src, 'mutate').mockImplementationOnce(async () => {
-      src.fire({ correlationId: 'cid-2' });
-      throw new Error('write failed');
-    });
-    await expect(controller.mutate('other.md', { status: 'open' })).rejects.toThrow('write failed');
-    await settle();
-
-    expect(onChange).not.toHaveBeenCalled();
-    expect(await blockerStatus()).toBe('open');
-
-    // The next outside edit repairs the snapshot, which also proves both events
-    // above reached the controller rather than being dropped undelivered.
-    src.fire({});
-    await settle();
-
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(await blockerStatus()).toBe('done');
-  });
-
   it('processes an external event during an in-flight window (keyed on correlationId, not source)', async () => {
     const src = new WritableFakeSource({ tasks: [task({ path: 'a.md' })] });
     let n = 0;

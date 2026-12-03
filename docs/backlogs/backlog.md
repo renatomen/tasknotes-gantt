@@ -615,19 +615,18 @@ change only when every dependent's event borrows the id of a pending write
 that then fails, since a failed write emits no update: with one dependent, a
 single failing write is enough. This is
 not a regression: on TaskNotes 5.0.5 a Gantt write never recomputed at all.
-Pinned by the characterization test "leaves the completion unseen until the
-next change when the lone dependent update carries the correlationId of a
-second write that then fails" in `test/unit/GanttController.write.test.ts`.
 The maintainer accepted parking it on 2026-12-03 (peer review of the 5.1.1
 baseline PR; filed then as P1, narrowed to P3 once a later review showed the
 second write's own update repairs the snapshot) and filed it upstream as
 [callumalpass/tasknotes#2774](https://github.com/callumalpass/tasknotes/issues/2774).
-The test fakes TaskNotes' events, so an upstream fix does not turn it red;
-only a Gantt-side change does, and it should then be inverted to expect the
-notification. Take it up when TaskNotes ships a fix for #2774 (re-check
-which events carry which context on that release, then delete the test if
-the sequence can no longer occur), or when a user reports a stale timeline
-after a failed edit. Source:
+No unit test pins it: a controller test can only replay a hand-written event
+sequence, which cannot notice TaskNotes changing how it attributes events,
+and the controller behaviours involved (first-match echo removal, a failed
+write clearing its id, outside edits recomputing) are each pinned by the
+echo-control tests in `test/unit/GanttController.write.test.ts`. Take it up
+when TaskNotes ships a fix for #2774 (re-check which events carry which
+context on that release), or when a user reports a stale timeline after a
+failed edit. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (KTD2).
 
 ### ⭐ NEXT FEATURE — Availability: authoring (P2g) + hour granularity
