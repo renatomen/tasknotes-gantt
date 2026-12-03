@@ -835,7 +835,7 @@ describe('GanttController.mutate — echo control', () => {
     expect(await Promise.all(seenAtNotify)).toEqual(['done']);
   });
 
-  it('consumes both events as echoes, leaving the completion unseen, when the lone dependent update carries a second in-flight write\'s correlationId and that write echoes nothing (known limitation)', async () => {
+  it('consumes both events as echoes, leaving the completion unseen until the next change, when the lone dependent update carries a second in-flight write\'s correlationId and that write echoes nothing (known limitation)', async () => {
     // TaskNotes stamps a dependent update with whichever write context sits on
     // top of its shared stack, so a write that overlaps the completion can lend
     // the dependent event its id. Each id cancels one event, so both events are
@@ -857,6 +857,8 @@ describe('GanttController.mutate — echo control', () => {
     const onChange = jest.fn();
     controller.onChange(onChange);
     const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+    const blockerStatus = async (): Promise<string | null | undefined> =>
+      (await controller.getInstances()).find((i) => i.sourcePath === 'blocker.md')?.status;
 
     await controller.mutate('blocker.md', { status: 'done' });
     await controller.mutate('other.md', { status: 'open' });
@@ -867,8 +869,15 @@ describe('GanttController.mutate — echo control', () => {
     await settle();
 
     expect(onChange).not.toHaveBeenCalled();
-    const blocker = (await controller.getInstances()).find((i) => i.sourcePath === 'blocker.md');
-    expect(blocker?.status).toBe('open');
+    expect(await blockerStatus()).toBe('open');
+
+    // The next outside edit repairs the snapshot, which also proves both events
+    // above reached the controller rather than being dropped undelivered.
+    src.fire({});
+    await settle();
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(await blockerStatus()).toBe('done');
   });
 
   it('processes an external event during an in-flight window (keyed on correlationId, not source)', async () => {
