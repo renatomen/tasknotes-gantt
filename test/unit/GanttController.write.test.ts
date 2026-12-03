@@ -790,6 +790,46 @@ describe('GanttController.mutate — echo control', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('suppresses the echo and notifies once when the write also fires an update per dependent carrying its correlationId', async () => {
+    // TaskNotes 5.1 follows a completion with one update per dependent, emitted
+    // inside the same write, so every event carries the write's correlationId.
+    // Only the first match is the echo; the dependents still recompute.
+    const dependents = ['dep-1.md', 'dep-2.md', 'dep-3.md'];
+    const withBlocker = (status: string): SourceTask[] => [
+      task({ path: 'blocker.md', status }),
+      ...dependents.map((path) => task({ path, status: 'open' })),
+    ];
+    const src = new WritableFakeSource({
+      tasks: withBlocker('open'),
+      deps: Object.fromEntries(
+        dependents.map((path) => [
+          path,
+          [{ predecessorPath: 'blocker.md', reltype: 'FINISHTOSTART' as const, gap: null }],
+        ]),
+      ),
+    });
+    let n = 0;
+    const controller = makeController(src, undefined, { newCorrelationId: () => `cid-${++n}` });
+    await controller.init();
+    const onChange = jest.fn();
+    controller.onChange(onChange);
+    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+    await controller.mutate('blocker.md', { status: 'done' });
+    src.tasks = withBlocker('done');
+    src.fire({ correlationId: 'cid-1' });
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
+    for (const _dependent of dependents) {
+      src.fire({ correlationId: 'cid-1' });
+      await settle();
+    }
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const blocker = (await controller.getInstances()).find((i) => i.sourcePath === 'blocker.md');
+    expect(blocker?.status).toBe('done');
+  });
+
   it('processes an external event during an in-flight window (keyed on correlationId, not source)', async () => {
     const src = new WritableFakeSource({ tasks: [task({ path: 'a.md' })] });
     let n = 0;

@@ -799,6 +799,75 @@ describe('GanttController — onChange refresh + idempotent backstop', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  describe('a blocker completion followed by one update per dependent (TaskNotes 5.1)', () => {
+    const DEPENDENTS = ['dep-1.md', 'dep-2.md', 'dep-3.md'];
+
+    function blockerAndDependents(blockerStatus: string): SourceTask[] {
+      return [
+        task({ path: 'blocker.md', status: blockerStatus }),
+        ...DEPENDENTS.map((path) => task({ path, status: 'open' })),
+      ];
+    }
+
+    async function subscribedToBlockerAndDependents(): Promise<{
+      tn: FakeSource;
+      controller: GanttController;
+    }> {
+      const tn = new FakeSource({
+        tasks: blockerAndDependents('open'),
+        deps: Object.fromEntries(
+          DEPENDENTS.map((path) => [
+            path,
+            [{ predecessorPath: 'blocker.md', reltype: 'FINISHTOSTART' as const, gap: null }],
+          ]),
+        ),
+      });
+      tn.enableSubscribe();
+      const controller = makeController({
+        createTaskNotesSource: async () => tn,
+        createBasesSource: () => new FakeSource({}),
+      });
+      await controller.init();
+      return { tn, controller };
+    }
+
+    async function blockerStatus(controller: GanttController): Promise<string | null> {
+      const instances = await controller.getInstances();
+      return instances.find((instance) => instance.sourcePath === 'blocker.md')?.status ?? null;
+    }
+
+    it('notifies once, with the blocker completed, when every event fires before any recompute settles', async () => {
+      const { tn, controller } = await subscribedToBlockerAndDependents();
+      const listener = jest.fn();
+      controller.onChange(listener);
+
+      tn.tasks = blockerAndDependents('done');
+      tn.fireChange();
+      DEPENDENTS.forEach(() => tn.fireChange());
+      await flushAsync();
+
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(await blockerStatus(controller)).toBe('done');
+    });
+
+    it('notifies once in total when the blocker event and each dependent event settle in turn', async () => {
+      const { tn, controller } = await subscribedToBlockerAndDependents();
+      const listener = jest.fn();
+      controller.onChange(listener);
+
+      tn.tasks = blockerAndDependents('done');
+      tn.fireChange();
+      await flushAsync();
+      for (const _dependent of DEPENDENTS) {
+        tn.fireChange();
+        await flushAsync();
+      }
+
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(await blockerStatus(controller)).toBe('done');
+    });
+  });
+
   it('does NOT notify on repeated refreshSource when data + capability are unchanged (#161 in-place loop fix)', async () => {
     const tn = new FakeSource({ tasks: [task({ path: 'a.md' })] });
     const controller = makeController({
