@@ -584,8 +584,10 @@ This predates TaskNotes 5.1. Source:
 
 ### P3 — Coalesce recomputes during a TaskNotes event burst (2026-12-03)
 
-TaskNotes 5.1 follows a blocker's completion with one update event per
-dependent, and the controller runs a full recompute per event, the latest
+A blocker's completion is followed by one update event per dependent. On
+TaskNotes' API update path, the one the Gantt writes through, this is new in
+5.1; TaskNotes' own status edits already did it on 5.0.5. The controller runs
+a full recompute per event, the latest
 winning, so a blocker with K dependents costs K+1 full-index reads. The view
 still hears about it once (unit-pinned). Take this up when completing a
 blocker in the perf vault shows a measured wall-clock cost that matters; the
