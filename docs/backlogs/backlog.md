@@ -594,9 +594,7 @@ TaskNotes' API update path, the one the Gantt writes through, this is new in
 a full recompute per event, the latest winning, so a blocker with K
 dependents costs K+1 full recomputes when the completion comes from outside
 the Gantt, and K when it is the Gantt's own write, whose echo is dropped
-before any recompute. Each recompute re-reads the whole task list, and can
-read it more than once depending on which calendar families the view shows.
-The view still hears about it at most once (unit-pinned). Take this up when
+before any recompute. The view still hears about it at most once (unit-pinned). Take this up when
 completing a blocker in the perf vault shows a measured wall-clock cost that
 matters; a unit test's read count cannot serve as that trigger, since it is
 fixed by construction. Source:

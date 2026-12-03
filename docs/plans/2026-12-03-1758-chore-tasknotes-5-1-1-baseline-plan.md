@@ -66,7 +66,7 @@ The docs and the e2e pin name TaskNotes 5.0.5 as the verified version. TaskNotes
 
 #### Deferred to Follow-Up Work
 
-- Coalesce recomputes during an event burst. Today each event fires its own full recompute, and the latest one wins (`recomputeSeq` in `src/controller/GanttController.ts`), so a blocker with K dependents costs K+1 full recomputes, each re-reading the task list, when the completion comes from outside the Gantt, and K when it is the Gantt's own write, whose echo is dropped before any recompute. Parked as a backlog entry (R6, U3). Take it up when completing a blocker in the perf vault shows a measured wall-clock cost that matters.
+- Coalesce recomputes during an event burst. Today each event fires its own full recompute, and the latest one wins (`recomputeSeq` in `src/controller/GanttController.ts`), so a blocker with K dependents costs K+1 full recomputes when the completion comes from outside the Gantt, and K when it is the Gantt's own write, whose echo is dropped before any recompute. Parked as a backlog entry (R6, U3). Take it up when completing a blocker in the perf vault shows a measured wall-clock cost that matters.
 
 ### Sources
 
