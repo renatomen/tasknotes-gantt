@@ -590,10 +590,9 @@ concern for its own PR. Source:
 1,000 occurrence days of a recurring series in the derivation window and
 drops older ones. A long-running daily series whose window holds more than
 1,000 days therefore shows no occurrences on its earliest days in the Gantt,
-while TaskNotes' calendar still shows them. So the docs sentence under
-`#verified-tasknotes-version` that recurring days match TaskNotes' calendar
-is too broad for such a series; correct it together with the cap. The cap
-predates the 5.1.1 baseline. Raised in peer review of that PR; the
+while TaskNotes' calendar still shows them. The docs under
+`#verified-tasknotes-version` state this limit; update that sentence if the
+cap changes. The cap predates the 5.1.1 baseline. Raised in peer review of that PR; the
 maintainer ruled on 2026-12-04 that it is a separate concern for its own PR.
 Source: `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
 
