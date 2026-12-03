@@ -157,10 +157,11 @@ view, resets on reopen, and is never written to the view's settings.
 ## Verified TaskNotes version { #verified-tasknotes-version }
 
 The Gantt is **verified against stock TaskNotes 5.1.1**. With no TaskNotes
-vault time zone set, recurring days match the TaskNotes 5.1.1 calendar under the
-same show-recurring, show-completed, and show-skipped toggles, except that the
-Gantt keeps only the latest 1,000 occurrence days of a series, so a very
-long-running series can show fewer early days than TaskNotes. Reading, editing,
+vault time zone set, recurring days follow the TaskNotes 5.1.1 calendar's rules
+under the same show-recurring, show-completed, and show-skipped toggles. One
+known difference: the Gantt keeps only the latest 1,000 occurrence days of a
+series, so a very long-running series can show fewer early days than
+TaskNotes. Reading, editing,
 and dependencies keep working on TaskNotes 4.11 through 4.x; the Gantt's only
 hard version check is TaskNotes' general compatibility gate.
 

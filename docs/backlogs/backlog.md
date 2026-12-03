@@ -596,6 +596,20 @@ cap changes. The cap predates the 5.1.1 baseline. Raised in peer review of that 
 maintainer ruled on 2026-12-04 that it is a separate concern for its own PR.
 Source: `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
 
+### P2 — A filtered-out occurrence note may still mark its parent's day (2026-12-04)
+
+Raised in peer review of the 5.1.1 baseline PR, not yet verified against
+source: with a Base filter that keeps a weekly series but excludes one of its
+materialized occurrence notes, TaskNotes' calendar suppresses the parent's
+projected occurrence on that day (the child note exists) and then omits the
+child (it fails the filter), so it shows nothing; the Gantt reads the full
+TaskNotes task list and still marks that day on the parent. Confirm against
+TaskNotes 5.1.1's calendar projection and the Gantt's recurring source
+before fixing; if confirmed, list it with the known differences under
+`#verified-tasknotes-version`. The maintainer ruled on 2026-12-04 that it is
+a separate concern for its own PR. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
+
 ### P2 — A Gantt drag of a completion-anchored recurring task keeps its recorded instances (2026-12-03)
 
 Gantt drags write through `api.tasks.update`, which TaskNotes routes to
