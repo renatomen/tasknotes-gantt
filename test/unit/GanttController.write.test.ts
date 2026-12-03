@@ -824,13 +824,15 @@ describe('GanttController.mutate — echo control', () => {
     const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
     let notifiedAfterBlockerEvent = -1;
-    jest.spyOn(src, 'mutate').mockImplementationOnce(async () => {
+    jest.spyOn(src, 'mutate').mockImplementationOnce(async (_path, _patch, context) => {
+      // Stamp the events with whatever the controller forwarded, as TaskNotes does.
+      const correlationId = context?.correlationId;
       src.tasks = withBlocker('done');
-      src.fire({ correlationId: 'cid-1' });
+      src.fire({ correlationId });
       await settle();
       notifiedAfterBlockerEvent = seenAtNotify.length;
       for (const _dependent of dependents) {
-        src.fire({ correlationId: 'cid-1' });
+        src.fire({ correlationId });
         await settle();
       }
     });
