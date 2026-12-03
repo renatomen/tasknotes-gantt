@@ -790,7 +790,7 @@ describe('GanttController.mutate — echo control', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('suppresses only the echo and notifies once, on the first dependent update, when the write also fires an update per dependent carrying its correlationId', async () => {
+  it('suppresses the echo and notifies once, on the first dependent update, when the write also fires an update per dependent carrying its correlationId', async () => {
     // TaskNotes 5.1 follows a completion with one update per dependent, emitted
     // inside the same write while it is still pending, so every event carries
     // the write's correlationId. Only the first match is the echo; the
