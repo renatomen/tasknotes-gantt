@@ -579,10 +579,10 @@ copy here. Source:
 ### P2 — A Gantt drag of a completion-anchored recurring task keeps its recorded instances (2026-12-03)
 
 Gantt drags write through `api.tasks.update`, which TaskNotes routes to
-`updateTask`. That path bypasses `updateProperty`'s reschedule-clear rule
-(TaskNotes #2691), so a completion-anchored recurring task keeps recorded
-instances that changing its scheduled date inside TaskNotes would clear.
-This predates TaskNotes 5.1. Source:
+`updateTask`. That path does not apply `updateProperty`'s reschedule-clear
+rule (TaskNotes #2691), so a completion-anchored recurring task keeps
+recorded instances that a scheduled-date change through `updateProperty`
+would clear. This predates TaskNotes 5.1. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Scope Boundaries).
 
@@ -591,10 +591,9 @@ This predates TaskNotes 5.1. Source:
 A blocker's completion is followed by one update event per dependent. On
 TaskNotes' API update path, the one the Gantt writes through, this is new in
 5.1; TaskNotes' own status edits already did it on 5.0.5. The controller runs
-a full recompute per event, the latest winning, so a blocker with K
-dependents costs K+1 full recomputes when the completion comes from outside
-the Gantt, and K when it is the Gantt's own write, whose echo is dropped
-before any recompute. The view still hears about it at most once (unit-pinned). Take this up when
+a full recompute for every subscribed event it does not drop as an echo, the
+latest winning, so a completion with many dependents costs many recomputes.
+The view still hears about it at most once (unit-pinned). Take this up when
 completing a blocker in the perf vault shows a measured wall-clock cost that
 matters; a unit test's read count cannot serve as that trigger, since it is
 fixed by construction. Source:
@@ -612,8 +611,7 @@ as an echo, so a blocker's completion and its dependents' updates can all be
 consumed as echoes and the snapshot stays stale until the next change. This
 can happen when every write succeeds; which interleavings trigger it is
 TaskNotes' attribution behaviour, tracked upstream rather than enumerated
-here. This is not a regression: on TaskNotes 5.0.5 a Gantt write never
-recomputed at all. The maintainer accepted parking it on 2026-12-03 (peer
+here. The maintainer accepted parking it on 2026-12-03 (peer
 review of the 5.1.1 baseline PR) and filed it upstream as
 [callumalpass/tasknotes#2774](https://github.com/callumalpass/tasknotes/issues/2774).
 Filed as P1, then narrowed to P3 on the belief that only a failing write
