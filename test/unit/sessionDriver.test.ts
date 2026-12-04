@@ -111,10 +111,11 @@ describe('stopDecision', () => {
     expect(stopDecision(observed({ timedOut: true, sessionExited: true }), LIMITS)).toBe('iteration-timeout');
   });
 
-  it('stops with no-new-handoff when the file at the named path predates the iteration', () => {
-    const stale = readIterationHandoff({ text: handoffText(VALID_FIELDS), mtimeMs: ITERATION_START - 1 }, ITERATION_START);
+  it('stops with no-new-handoff when the session wrote a file at the named path without the ce-handoff/v1 schema', () => {
+    const { schema: _schema, ...withoutSchema } = VALID_FIELDS;
+    const notHandoff = readIterationHandoff({ text: handoffText(withoutSchema), mtimeMs: ITERATION_START + 1 }, ITERATION_START);
 
-    expect(stopDecision(observed({ handoff: stale }), LIMITS)).toBe('no-new-handoff');
+    expect(stopDecision(observed({ handoff: notHandoff }), LIMITS)).toBe('no-new-handoff');
   });
 
   it('stops with iteration-cap when the eighth iteration says continue under the default cap', () => {
