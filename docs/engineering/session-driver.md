@@ -61,7 +61,7 @@ Checked in this order after each session:
 | `iteration-timeout` | 13 | the session did not complete within `--timeout-minutes`: stalled, waiting on a prompt, or still working |
 | `remote-unreadable` | 14 | `git ls-remote origin refs/heads/main` failed, timed out after 60 s, or printed nothing |
 | `session-failed` | 15 | the session's process ended before it completed |
-| `no-new-handoff` | 16 | nothing with `schema: ce-handoff/v1` was written at the named path during the session |
+| `no-new-handoff` | 16 | the session completed a turn after writing the named path, but what it wrote has no `schema: ce-handoff/v1`; a session that writes nothing there keeps the driver waiting until `iteration-timeout` |
 | `invalid-handoff` | 17 | `driver_next` or `compound` is missing or malformed |
 | `done` | 0 | the hand-over says `done` |
 | `needs-maintainer` | 10 | the hand-over says `needs-maintainer` |

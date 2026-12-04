@@ -436,6 +436,7 @@ async function runIterations(run) {
 }
 
 function finish(log, reason, openSession) {
+  if (!(reason in STOP_EXIT_CODES)) throw new Error(`no exit code for stop reason ${reason}`);
   log({ event: 'stop', reason, exitCode: STOP_EXIT_CODES[reason], leftOpen: openSession });
   return STOP_EXIT_CODES[reason];
 }

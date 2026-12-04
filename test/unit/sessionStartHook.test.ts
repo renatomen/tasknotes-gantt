@@ -534,6 +534,8 @@ describe('driver sessions', () => {
     expect(output).toContain('written LAST');
     expect(output).toContain('judge whether ce-compound applies');
     expect(output).toContain('do not start another driver');
+    expect(output).toContain('job whose prompt starts with HEARTBEAT before writing the hand-over');
+    expect(output).toContain('a session left open must not act on its own');
   });
 
   it('hands a compacted driver session over and stops, delivering nothing', () => {

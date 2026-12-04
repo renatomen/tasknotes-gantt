@@ -293,7 +293,9 @@ function driverSection(driver) {
     'Before writing it, judge whether ce-compound applies: when you are about to merge, run it and',
     'land the learning in this PR; when you hand over mid-unit, record the candidate as deferred.',
     'The driver closes this session once a turn ends after the hand-over is written, so write it',
-    'only when you are done, and do not start another driver.',
+    'only when you are done, and do not start another driver. Run CronList and CronDelete every',
+    'job whose prompt starts with HEARTBEAT before writing the hand-over: after it, the driver or',
+    'the maintainer decides what happens next, and a session left open must not act on its own.',
     ...driverHandoffInstructions(driver),
   ];
 }

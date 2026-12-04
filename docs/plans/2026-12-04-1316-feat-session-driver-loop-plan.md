@@ -121,7 +121,7 @@ The maintainer wants unattended multi-hour runs, but today every run needs a per
   | wall-clock limit hit before the session completed | stop: `iteration-timeout` |
   | the remote `origin/main` read failed, timed out or printed nothing | stop: `remote-unreadable` |
   | the session's process ended before it completed | stop: `session-failed` |
-  | no handoff written during the iteration | stop: `no-new-handoff` |
+  | the file at the named path is not a `ce-handoff/v1` handoff (a session that writes nothing there runs to `iteration-timeout`) | stop: `no-new-handoff` |
   | `driver_next` or `compound` missing or malformed | stop: `invalid-handoff` |
   | `driver_next: done` | stop: `done` |
   | `driver_next: needs-maintainer` | stop: `needs-maintainer` |
