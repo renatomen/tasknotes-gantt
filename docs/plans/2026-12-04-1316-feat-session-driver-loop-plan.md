@@ -13,7 +13,7 @@ origin: docs/handoffs/2026-12-04-tasknotes-5-1-1-merged.md
 ## Goal Capsule
 
 - **Objective:** The maintainer can start an unattended run that lasts hours, in which each fresh session delivers one reviewed, merged PR and hands over, and which stops by itself when the work is done or needs the maintainer. No session continues delivery in a compacted context without the maintainer's say, and an interactive session that compacts asks the maintainer instead of refusing.
-- **Means:** A repo driver script that starts a fresh `claude -p` session from the newest handoff each iteration (KTD1–KTD5), a wrap-up hook and a PreCompact snapshot that hand over before compaction (KTD6–KTD11), and a compaction contract split by the driver's unattended mark (KTD5).
+- **Means:** A repo driver script that starts a fresh `claude -p` session from the previous iteration's handoff, at a path the driver names, each iteration (KTD1–KTD5), a wrap-up hook and a PreCompact snapshot that hand over before compaction (KTD6–KTD11), and a compaction contract split by the driver's unattended mark (KTD5).
 - **Authority:** The maintainer's rulings of 2026-12-04 recorded in the origin handover, then this plan, then `AGENTS.md`, then `docs/engineering/practices.md`. On Claude Code behavior, the official docs decide first (`hooks.md`, `headless.md`, `tools-reference.md`, `scheduled-tasks.md`, `model-config.md` under https://code.claude.com/docs/en/), then behavior measured on this machine.
 - **Execution profile:** Four PRs, each squash-merged on green with both review receipts, one PR per session:
   1. PR 1: this plan with the two origin handover commits (docs only).
@@ -109,7 +109,7 @@ The maintainer wants unattended multi-hour runs, but today every run needs a per
 ### Key Technical Decisions
 
 - KTD1. **The driver is one Node script, `scripts/session-driver.mjs`, that exports its pure functions and runs only when invoked directly.** This mirrors `scripts/session-start-context.mjs`. Node, not bash, because a bash-syntax hook silently does nothing under a PowerShell-only install (backlog P3, PR #484). The script is built rather than reused: `ralph-loop` keeps one growing context, and the `loop` and `schedule` skills run inside a session or in the cloud.
-- KTD2. **The first iteration takes an explicit handoff path; each later one selects the newest handoff written during the previous iteration.** A handoff is a `docs/handoffs/*.md` file whose frontmatter has `schema: ce-handoff/v1`; whether its `driver_next` is valid is KTD3's question, not selection's. The newest is the one with the latest modification time after the iteration started. Selection keys on frontmatter, not filenames, because `docs/handoffs/` also holds peer reports, `.stderr` files and PreCompact snapshots.
+- KTD2. **The driver names, in each iteration's prompt, the exact path the session writes its handoff to; the next iteration reads that path and nothing else.** The first iteration takes an explicit input handoff path. The output path is `docs/handoffs/<YYYY-MM-DD-HHMM>-driver-<run-id>-i<N>.md`, unique per run and iteration. A file there counts as the iteration's handoff only when it was modified after the iteration started and its frontmatter has `schema: ce-handoff/v1`; whether its `driver_next` is valid is KTD3's question, not selection's. Naming the path, rather than taking the newest handoff in the folder, means a handoff written meanwhile by another session in the same checkout can never stop or steer the run.
 - KTD3. **The stop decision is one pure function over the iteration's observed facts.** It returns `continue` or a named stop reason:
 
   | Observed | Decision |
@@ -137,10 +137,10 @@ The maintainer wants unattended multi-hour runs, but today every run needs a per
 - KTD8. **The wrap-up message is injected once per session.** A marker file named by `session_id` under the OS temp directory records that it fired. A message on every later tool call would spend the context it exists to save.
 - KTD9. **The falsifying check for R7 is a calibration probe, `scripts/context-usage-calibration.mjs`, run against this machine's real transcripts.** It reads every `compact_boundary` entry and does two checks:
   - It pairs each `compactMetadata.preTokens` with the KTD6 usage sum of the last main-chain assistant entry before it, and fails when any pair differs by more than 5% or no pair exists.
-  - It reports each compaction's version, `precomputed` flag and `preTokens`, and fails when any compaction on the installed Claude Code version fired below the configured threshold.
+  - It reports each compaction's version, `precomputed` flag and `preTokens`, and fails when any compaction on the installed Claude Code version fired below the configured threshold, or when the installed version has no recorded compaction at all. An unsampled version is unmeasured, not safe: after an upgrade, U2 waits until one ordinary long session on the new version has compacted.
   Its pure core is unit-tested on a fixture, and its real output goes in PR 3's body. A fixture alone proves only that the parser agrees with itself; the oracle is the harness's own `preTokens`.
 - KTD10. **The PreCompact hook writes `docs/handoffs/<YYYY-MM-DD-HHMM>-precompact-<session-prefix>.md` and prints one line naming that path.** The file holds the trigger, branch, HEAD, `git status -sb` and the receipt check's output, under frontmatter `kind: precompact-snapshot`. It carries no `schema: ce-handoff/v1`, so the driver never selects it. The docs say a PreCompact hook's stdout becomes instructions for the compaction summary, so printing the path carries it into the compacted context. The hook always exits 0, because a nonzero exit blocks compaction (Scope Boundaries).
-- KTD11. **The new hooks are registered in `.claude/settings.json` with the SessionStart hook's command form, `node "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/scripts/<name>.mjs"`.** That form is already proven through the real settings file by `test/unit/sessionStartHook.test.ts`. PostToolUse uses the `*` matcher.
+- KTD11. **The new hooks are registered in `.claude/settings.json` with the SessionStart hook's command form, `node "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/scripts/<name>.mjs"`.** That form is already proven through the real settings file by `test/unit/sessionStartHook.test.ts`. PostToolUse uses the `*` matcher. The form is bash syntax: under a PowerShell-only install `${VAR:-$(...)}` does not expand and the new hooks, like the SessionStart hook, silently do nothing. That gap is the open backlog entry on the SessionStart command form, and its fix covers every hook registered this way at once; this plan neither fixes nor widens the class beyond adding two members to it, and U2's PR names both in that entry.
 - KTD12. **PR 1 also carries the origin handover commits `330b83c3` and `0e341e2b`.** Cohesion reason: the handover is this plan's origin document, both commits are docs-only, and a separate PR for them would only repeat the review gate.
 
 ### High-Level Technical Design
@@ -160,7 +160,7 @@ flowchart TD
     compacted --> handoff
     work --> handoff
   end
-  session --> observe["observe: timeout flag, exit code, JSON result,<br/>newest handoff, origin/main"]
+  session --> observe["observe: timeout flag, exit code, JSON result,<br/>handoff at the named path, remote origin/main"]
   observe --> decide{stop decision KTD3}
   decide -- continue --> launch
   decide -- stop reason --> done([run log + exit code])
@@ -170,7 +170,8 @@ The session-start contract each session receives (KTD5):
 
 | Compacted? | Unattended? | Contract |
 |---|---|---|
-| no | either | delivery contract, unchanged |
+| no | no | delivery contract, unchanged |
+| no | yes | the delivery steps without the heartbeat: arm no cron (none can fire, KTD4), wait on every in-flight round as a background command, write the `driver_next` handoff before ending a turn with nothing running (U1) |
 | yes | yes | sweep heartbeats, read state, write the `driver_next` handoff, stop (U1) |
 | yes | no | sweep heartbeats, read state, continue if the maintainer explicitly asked, otherwise ask; the delivery steps apply only after an explicit request (U3) |
 
@@ -208,7 +209,7 @@ Waits on: PR 1 (the plan PR), merge order only.
 
 **Files:**
 - `scripts/session-driver.mjs` (new)
-- `scripts/session-start-context.mjs` (the unattended predicate, KTD5, and the unattended compacted contract's handoff instruction)
+- `scripts/session-start-context.mjs` (the unattended predicate, KTD5; the unattended compacted contract's handoff instruction; the unattended uncompacted contract without the heartbeat)
 - `test/unit/sessionDriver.test.ts` (new)
 - `test/unit/sessionStartHook.test.ts` (predicate and unattended-contract cases)
 - `docs/engineering/session-driver.md` (new: how to start a run, the flags, the stop reasons, how to read the log)
@@ -216,13 +217,14 @@ Waits on: PR 1 (the plan PR), merge order only.
 
 **Approach:**
 1. Pure functions: frontmatter parsing of `driver_next` and `schema`, handoff selection (KTD2), the stop decision (KTD3) and the child invocation's argument list and environment (KTD4), each taking its inputs as data.
-2. The direct-run shell around them reads the remote `origin/main` (KTD3), launches the child, enforces the wall-clock limit by killing the child's PID only, reads the JSON result, appends one line per iteration to a run log under `docs/handoffs/` (untracked, beside the handoffs it names) and exits with a code per stop reason.
+2. The direct-run shell around them reads the remote `origin/main` (KTD3), launches the child, enforces the wall-clock limit by killing the child's process tree (`taskkill /T /F /PID <child>` on Windows, the child's process group elsewhere) and nothing outside it, so a background peer wrapper the session started cannot stamp a receipt after the driver has reported `iteration-timeout`, reads the JSON result, appends one line per iteration to a run log under `docs/handoffs/` (untracked, beside the handoffs it names) and exits with a code per stop reason.
 3. The prompt the driver passes names the handoff path and tells the session four things:
    - The run is unattended, and no heartbeat fires between turns.
    - Every wait (CI, the hosted review, a peer round) runs as a background command with an explicit timeout, which the run waits on before handing back a turn.
-   - Before it ends any turn with no background command still running, it writes a `ce-handoff/v1` handoff carrying `driver_next` to `docs/handoffs/`.
+   - Before it ends any turn with no background command still running, it writes a `ce-handoff/v1` handoff carrying `driver_next` to the exact path the prompt names (KTD2).
    - A review timeout or a missing verdict means `needs-maintainer`, never a receipt.
 4. The unattended compacted contract keeps today's sweep and state read, and says to write the `driver_next` handoff before stopping, because the driver prompt's own instruction may not survive the compaction summary (R10).
+5. The unattended uncompacted contract (the session-start table) drops the heartbeat arming from the delivery contract, since `CronCreate` cannot fire with cron disabled, and replaces it with waiting on each in-flight round as a background command (R13). The hook's output is fixed at session start and cannot know the iteration's output path, so the contract refers to "the handoff path your prompt names" and the driver's prompt supplies it.
 
 **Execution note:** Test-first for the pure functions and the contract selection. The direct-run shell gets one smoke run, not unit tests: its only logic is the calls into the tested core.
 
@@ -239,8 +241,11 @@ Waits on: PR 1 (the plan PR), merge order only.
 - No handoff modified after the iteration start yields `no-new-handoff`, even when an older handoff exists.
 - `continue` on the eighth iteration with the default cap yields `iteration-cap`.
 - `origin/main` unchanged across three `continue` iterations yields `no-progress`; unchanged across two yields `continue`. The decision compares the remote readings the driver took, never a local ref.
-- Selection ignores a newer `*-peer-r3-report.md`, a `.stderr` file and a `kind: precompact-snapshot` file, and picks the handoff.
-- Selection between two handoffs written in the iteration picks the later modification time.
+- Selection reads only the named output path: a newer `ce-handoff/v1` file with `driver_next: done` elsewhere in `docs/handoffs/` is ignored, and the iteration's `continue` handoff decides.
+- A file at the named path that was not modified after the iteration started, or has no `schema: ce-handoff/v1`, yields `no-new-handoff`.
+- Output paths are unique across iterations and runs.
+- On timeout, the kill command targets the child's PID with the tree flag, and no other PID.
+- Uncompacted and unattended: the contract names no `CronCreate`, keeps the delivery steps, and tells the session to wait on rounds as background commands.
 - Frontmatter with no closing delimiter, or a file that is not frontmatter at all, is not a handoff.
 - The argument list carries `-p`, `--output-format json`, `--permission-mode auto` and `--permission-prompts none`, and neither `bypassPermissions` nor `--dangerously-skip-permissions`.
 - The child environment carries `TNG_UNATTENDED=1`, `BASH_DEFAULT_TIMEOUT_MS=3600000`, `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000` and `CLAUDE_CODE_DISABLE_CRON=1`.
@@ -267,6 +272,7 @@ Waits on: PR 2, needed before this group starts (it uses the U1 predicate).
 - `scripts/context-wrapup-hook.mjs` (new: the PostToolUse hook, KTD7, KTD8)
 - `scripts/precompact-snapshot.mjs` (new: KTD10)
 - `.claude/settings.json` (register both hooks, KTD11)
+- `docs/backlogs/backlog.md` (name the two new hooks in the open command-form entry, KTD11)
 - `test/unit/contextUsage.test.ts` (new)
 - `test/unit/contextWrapupHook.test.ts` (new)
 - `test/unit/precompactSnapshot.test.ts` (new)
@@ -288,7 +294,8 @@ Waits on: PR 2, needed before this group starts (it uses the U1 predicate).
 - A half-written last line is skipped, not parsed as a reading.
 - The calibration core pairs each boundary with the last main-chain usage before it, and reports a 6% divergence as a failure and 2% as a pass.
 - The calibration core reports a failure when the fixture has no boundary.
-- The calibration core fails on a precomputed compaction at 170,000 tokens on the installed version, and passes when that compaction is on an older version.
+- The calibration core fails on a precomputed compaction at 170,000 tokens on the installed version, and passes when that compaction is on an older version and the installed version has a compaction above the threshold.
+- The calibration core fails when the installed version has no compaction in the corpus, even when every older pair agrees.
 - The threshold is 180,000 with no override, and `TNG_WRAPUP_TOKENS=150000` makes it 150,000.
 - Below the threshold the hook emits nothing.
 - The first crossing emits `additionalContext` with `hookEventName: PostToolUse`; the second call for the same `session_id` emits nothing.
@@ -320,7 +327,7 @@ Waits on: PR 2, needed before this group starts (it uses the U1 predicate). No o
 1. Update the tests first and watch them fail.
 2. Add the interactive compacted variant, selected by the U1 predicate (KTD5); the unattended variant stays as U1 left it. The interactive variant:
    - keeps the HEARTBEAT sweep and the state read;
-   - replaces "delivery work stops here" with: continue when the maintainer's latest message explicitly asks for it, otherwise ask whether to continue or hand over;
+   - replaces "delivery work stops here" with: continue once the maintainer has explicitly asked to after the compaction, a request that holds for the rest of the session however many messages follow it, otherwise ask whether to continue or hand over;
    - says a heartbeat-fired turn before such a request hands over and stops;
    - carries `deliverySteps` and the peer-wrapper failure-mode text under a heading that applies them only after an explicit request, together with arming one fresh heartbeat, because the hook's output is fixed at session start and a compaction summary is the context this rule distrusts.
 3. Make the same rule change in `AGENTS.md` and `practices.md`, each citing the maintainer's ruling of 2026-12-04. The practices change is a principle change; the ruling is its authority.
@@ -334,6 +341,7 @@ Waits on: PR 2, needed before this group starts (it uses the U1 predicate). No o
 - Compacted and interactive: the contract sweeps every HEARTBEAT job before anything else.
 - Compacted and interactive: the contract no longer says delivery work stops, and tells the agent to ask unless the maintainer explicitly asked to continue.
 - Compacted and interactive: a heartbeat-fired turn before an explicit request hands over and stops.
+- Compacted and interactive: the contract states that an explicit request covers the rest of the session, not only the next message.
 - Compacted and interactive: the push, merge, receipt-recording and peer-wrapper steps appear only under the heading that applies them after an explicit request, and still require both receipts per head before any push.
 - Those delivery steps appear in the interactive compacted contract and in the delivery contract, and in no other.
 - Not compacted: the delivery contract is unchanged for both marks.
