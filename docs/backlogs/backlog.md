@@ -721,7 +721,9 @@ completed outside the Gantt, then its dependents updated) fire
 arguments. TaskNotes calls it as `(eventName, payload)`, and an external
 completion arrives as `task.updated` with no mutation context. So a
 controller that discarded `task.updated` events carrying no correlation
-context would still pass these cases while missing every outside edit. Have
+context would still pass these cases while missing every outside edit whose
+only refresh signal is that event, such as a completion (an outside
+reschedule also fires `task.scheduled.changed`, which still refreshes). Have
 `fireChange` forward an event name and payload, and fire the burst cases'
 events as `task.updated` without a `correlationId`, when that case is next
 touched. Raised in the final peer review (round 15) of the 5.1.1 baseline PR
