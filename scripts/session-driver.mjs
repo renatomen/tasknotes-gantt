@@ -9,20 +9,17 @@
  * The driver closes a session only when it asked to continue; on any other
  * outcome it leaves the session open and reports, so the maintainer lands in a
  * live chat with its full context.
- *
- * Everything that decides is exported and pure; the direct-run shell below only
- * launches, polls and kills.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, appendFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, appendFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
-import { projectRoot } from './session-start-context.mjs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { COMPOUND_FORMS, DRIVER_NEXT_VALUES, HANDOFF_DIR, HANDOFF_SCHEMA, projectRoot } from './session-start-context.mjs';
 
-export const DRIVER_NEXT_VALUES = ['continue', 'needs-maintainer', 'done'];
-export const HANDOFF_SCHEMA = 'ce-handoff/v1';
+export { COMPOUND_FORMS, DRIVER_NEXT_VALUES, HANDOFF_SCHEMA };
 export const SETTINGS_PATH = '.claude/session-driver.settings.json';
-const HANDOFF_DIR = 'docs/handoffs';
+const CONTINUE = 'continue';
 
 /** `done` alone means the work finished; every other stop has its own code so a caller can tell them apart. */
 export const STOP_EXIT_CODES = {
@@ -42,15 +39,14 @@ export const USAGE_EXIT_CODE = 2;
 /**
  * Inherited from a launching Claude Code session, these make the child a
  * sub-session of it: transcript saving off, the wrong entrypoint, and so no
- * entry in the maintainer's `/resume` list. Measured in the spike.
+ * entry in the maintainer's `/resume` list.
  */
 const INHERITED_SESSION_VARIABLE = /^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_AGENT_SDK|CLAUDE_PID$|CLAUDE_EFFORT$)/;
 
 /**
  * The argument line reaches the new console through PowerShell's Start-Process,
  * which passes it to the program as written: a double quote would end an
- * argument early, and the others mean something to a command shell that may
- * sit in between.
+ * argument early.
  */
 const UNSAFE_ON_ARGUMENT_LINE = /["%&|<>^\r\n]/;
 
@@ -73,19 +69,15 @@ function unquoted(value) {
   return quoted ? quoted[2] : value;
 }
 
+const COMPOUND_JUDGMENT = new RegExp(String.raw`^(${Object.keys(COMPOUND_FORMS).join('|')})\s+(\S.*)$`);
+
 /** The ending session's judgment on ce-compound: `ran <path>`, `skipped <reason>` or `deferred <candidate>`. */
 export function parseCompound(value) {
-  const match = /^(ran|skipped|deferred)\s+(\S.*)$/.exec(value ?? '');
+  const match = COMPOUND_JUDGMENT.exec(value ?? '');
   return match ? { kind: match[1], detail: match[2] } : null;
 }
 
-/**
- * The driver reads exactly the path it named for the iteration, so a hand-over
- * written meanwhile by another session in the same checkout can never stop or
- * steer the run.
- *
- * @param {{ text: string, mtimeMs: number } | null} file
- */
+/** @param {{ text: string, mtimeMs: number } | null} file */
 export function readIterationHandoff(file, iterationStartMs) {
   if (!file || file.mtimeMs <= iterationStartMs) return { status: 'none' };
   const fields = parseFrontmatter(file.text);
@@ -93,11 +85,6 @@ export function readIterationHandoff(file, iterationStartMs) {
   return { status: 'handoff', driverNext: fields.driver_next, compound: parseCompound(fields.compound) };
 }
 
-/**
- * A session can write its hand-over before its last action; the spike caught
- * one doing exactly that. So the iteration is complete only once a turn ended
- * after the hand-over was written, which the Stop hook records.
- */
 export function iterationComplete({ iterationStartMs, handoffMtimeMs, turnEndedMtimeMs }) {
   if (handoffMtimeMs == null || turnEndedMtimeMs == null) return false;
   return handoffMtimeMs > iterationStartMs && turnEndedMtimeMs > handoffMtimeMs;
@@ -117,8 +104,8 @@ function unchangedAcross(history, iterations) {
 }
 
 /**
- * Rows are checked in order. `remoteHistory` holds the remote main read before
- * the first iteration and after each one, because a merge does not move the
+ * `remoteHistory` holds the remote main read before the first iteration and
+ * after each one, because a merge does not move the
  * local ref and a stale one would stop a productive run.
  */
 export function stopDecision(observed, { maxIterations, noProgressWindow }) {
@@ -128,13 +115,12 @@ export function stopDecision(observed, { maxIterations, noProgressWindow }) {
   if (observed.sessionExited) return 'session-failed';
   if (handoff.status !== 'handoff') return 'no-new-handoff';
   if (!DRIVER_NEXT_VALUES.includes(handoff.driverNext) || !handoff.compound) return 'invalid-handoff';
-  if (handoff.driverNext !== 'continue') return handoff.driverNext;
+  if (handoff.driverNext !== CONTINUE) return handoff.driverNext;
   if (observed.iteration >= maxIterations) return 'iteration-cap';
   if (unchangedAcross(observed.remoteHistory, noProgressWindow)) return 'no-progress';
-  return 'continue';
+  return CONTINUE;
 }
 
-/** The same string goes to `--name` and `--remote-control`: proven to pin the name on mobile, in `/resume` and in the terminal title. */
 export function sessionName(runName, iteration) {
   return `${runName}-${String(iteration).padStart(2, '0')}`;
 }
@@ -147,13 +133,17 @@ export function runNameFromWork(work) {
   return words.slice(0, RUN_NAME_WORDS).join('-') || 'driver-run';
 }
 
+export function runLogPath({ runStamp, runName }) {
+  return `${HANDOFF_DIR}/${runStamp}-${runName}.driver-log.jsonl`;
+}
+
 export function iterationPaths({ runStamp, runName, iteration, markerDir }) {
   const session = sessionName(runName, iteration);
   return {
     session,
     handoff: `${HANDOFF_DIR}/${runStamp}-${session}.md`,
     turnMarker: join(markerDir, `${runStamp}-${session}.turn-ended`),
-    runLog: `${HANDOFF_DIR}/${runStamp}-${runName}.driver-log.jsonl`,
+    runLog: runLogPath({ runStamp, runName }),
   };
 }
 
@@ -183,14 +173,19 @@ export function argumentLine(args) {
     .join(' ');
 }
 
+function spokenList(items) {
+  return `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`;
+}
+
 export function sessionPrompt({ sessionName: name, inputHandoffPath, outputHandoffPath }) {
+  const compoundForms = Object.entries(COMPOUND_FORMS).map(([kind, detail]) => `${kind} ${detail.toUpperCase()}`);
   return [
     `Unattended driver session ${name}.`,
     `Read the file at ${inputHandoffPath} and continue the work it describes.`,
     'Do not load the ce-handoff skill.',
     `When you stop, write your hand-over LAST, to ${outputHandoffPath}, with frontmatter`,
-    'schema: ce-handoff/v1, driver_next: continue, needs-maintainer or done, and',
-    'compound: ran PATH, skipped REASON or deferred CANDIDATE.',
+    `schema: ${HANDOFF_SCHEMA}, driver_next: ${spokenList(DRIVER_NEXT_VALUES)}, and`,
+    `compound: ${spokenList(compoundForms)}.`,
     'Nobody answers questions here: when you need the maintainer, say so in that hand-over with driver_next: needs-maintainer.',
   ].join(' ');
 }
@@ -234,7 +229,8 @@ function readFlags(argv) {
     const target = VALUE_FLAGS[flag];
     if (!target || index + 1 >= argv.length) throw new Error(`unknown flag or missing value: ${flag}`);
     const [key, convert] = target;
-    options[key] = convert(argv[(index += 1)]);
+    index += 1;
+    options[key] = convert(argv[index]);
   }
   return options;
 }
@@ -259,10 +255,10 @@ export function parseDriverArguments(argv) {
  * @returns {ProcessRow[]}
  */
 export function descendantsOf(table, rootPid) {
-  const tree = table.filter((process) => process.pid === rootPid);
+  const tree = table.filter((row) => row.pid === rootPid);
   for (let index = 0; index < tree.length; index += 1) {
-    for (const process of table) {
-      if (process.ppid === tree[index].pid && !tree.includes(process)) tree.push(process);
+    for (const row of table) {
+      if (row.ppid === tree[index].pid && !tree.includes(row)) tree.push(row);
     }
   }
   return tree;
@@ -279,16 +275,10 @@ export function survivingProcesses(before, after) {
   return before.filter((closed) => after.some((running) => running.pid === closed.pid && running.created === closed.created));
 }
 
-// ---------------------------------------------------------------------------
-// Direct-run shell: launches, polls and kills. Proven by a smoke run.
-// ---------------------------------------------------------------------------
-
 const POLL_MS = 2000;
 const SETTLE_AFTER_KILL_MS = 3000;
 const REMOTE_READ_TIMEOUT_MS = 60_000;
-const HIDDEN = { windowsHide: true, encoding: 'utf8' };
-
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const QUIET_SPAWN = { windowsHide: true, encoding: 'utf8' };
 
 function runStampNow(date = new Date()) {
   const two = (value) => String(value).padStart(2, '0');
@@ -296,7 +286,7 @@ function runStampNow(date = new Date()) {
 }
 
 function readRemoteMain(root) {
-  const result = spawnSync('git', ['ls-remote', 'origin', 'refs/heads/main'], { ...HIDDEN, cwd: root, timeout: REMOTE_READ_TIMEOUT_MS });
+  const result = spawnSync('git', ['ls-remote', 'origin', 'refs/heads/main'], { ...QUIET_SPAWN, cwd: root, timeout: REMOTE_READ_TIMEOUT_MS });
   return remoteReading({ status: result.status, stdout: result.stdout, timedOut: result.error?.code === 'ETIMEDOUT' });
 }
 
@@ -323,7 +313,7 @@ function isAlive(pid) {
 }
 
 function powershell(script, env = process.env) {
-  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { ...HIDDEN, env });
+  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { ...QUIET_SPAWN, env });
   if (result.status !== 0) throw new Error(`powershell failed: ${result.stderr || result.error?.message}`);
   return result.stdout.trim();
 }
@@ -344,7 +334,7 @@ function processTable() {
 }
 
 function killTree(pid) {
-  spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)], HIDDEN);
+  spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)], QUIET_SPAWN);
 }
 
 /** taskkill reports "not supported" for some descendants that are gone moments later, so survivors are read after a settle. */
@@ -353,8 +343,8 @@ async function closeSession(pid) {
   killTree(pid);
   await sleep(SETTLE_AFTER_KILL_MS);
   let survivors = survivingProcesses(tree, processTable());
-  for (const survivor of survivors) killTree(survivor.pid);
   if (survivors.length > 0) {
+    for (const survivor of survivors) killTree(survivor.pid);
     await sleep(SETTLE_AFTER_KILL_MS);
     survivors = survivingProcesses(tree, processTable());
   }
@@ -381,14 +371,15 @@ function logger(root, runLog) {
   };
 }
 
-function firstInput(root, config, runStamp) {
+function firstInput({ root, config, runStamp }) {
   if (config.handoff) return config.handoff;
   const path = `${HANDOFF_DIR}/${runStamp}-${sessionName(config.runName, 0)}.md`;
   writeFileSync(resolve(root, path), assignedWorkHandoff({ work: config.assign, created: new Date().toISOString() }));
   return path;
 }
 
-async function runIteration({ root, config, runStamp, iteration, input, markerDir, log }) {
+async function runIteration({ run, iteration, input }) {
+  const { root, config, runStamp, markerDir, log } = run;
   const paths = iterationPaths({ runStamp, runName: config.runName, iteration, markerDir });
   rmSync(paths.turnMarker, { force: true });
   const env = childEnvironment(process.env, { handoffPath: paths.handoff, turnMarkerPath: paths.turnMarker });
@@ -404,21 +395,20 @@ async function drive(config) {
   if (process.platform !== 'win32') throw new Error('the driver opens each session in a new Windows console window; this platform is not supported');
   const root = projectRoot();
   const runStamp = config.runStamp ?? runStampNow();
-  const markerDir = join(tmpdir(), 'tng-session-driver');
-  mkdirSync(markerDir, { recursive: true });
-  const log = logger(root, iterationPaths({ runStamp, runName: config.runName, iteration: 0, markerDir }).runLog);
+  const log = logger(root, runLogPath({ runStamp, runName: config.runName }));
+  const run = { root, config, runStamp, markerDir: join(tmpdir(), 'tng-session-driver'), log };
   const remoteHistory = [readRemoteMain(root)];
   log({ event: 'start', runName: config.runName, remoteMain: remoteHistory[0], config });
   if (remoteHistory[0] == null) return finish(log, 'remote-unreadable', null);
-  let input = firstInput(root, config, runStamp);
+  let input = firstInput(run);
   for (let iteration = 1; ; iteration += 1) {
-    const ran = await runIteration({ root, config, runStamp, iteration, input, markerDir, log });
+    const ran = await runIteration({ run, iteration, input });
     const remoteMain = readRemoteMain(root);
     remoteHistory.push(remoteMain);
     const handoff = readIterationHandoff(readFileWithTime(resolve(root, ran.paths.handoff)), ran.startMs);
     const decision = stopDecision({ ...ran, remoteMain, remoteHistory, handoff, iteration }, config);
     log({ event: 'iteration', iteration, session: ran.paths.session, timedOut: ran.timedOut, sessionExited: ran.sessionExited, handoff, remoteMain, decision, seconds: Math.round((Date.now() - ran.startMs) / 1000) });
-    if (decision !== 'continue') return finish(log, decision, ran.paths.session);
+    if (decision !== CONTINUE) return finish(log, decision, ran.paths.session);
     const close = await closeSession(ran.pid);
     log({ event: 'close', session: ran.paths.session, ...close });
     if (close.survivors.length > 0) return finish(log, 'orphan-processes', null);
@@ -438,8 +428,7 @@ function detach(config, argv) {
   const args = [process.argv[1], ...argv.filter((arg) => arg !== '--detach'), '--run-stamp', runStamp];
   const child = spawn(process.execPath, args, { cwd: root, detached: true, stdio: 'ignore', windowsHide: true });
   child.unref();
-  const { runLog } = iterationPaths({ runStamp, runName: config.runName, iteration: 0, markerDir: tmpdir() });
-  console.log(`session driver started detached: pid ${child.pid}, run log ${runLog}`);
+  console.log(`session driver started detached: pid ${child.pid}, run log ${runLogPath({ runStamp, runName: config.runName })}`);
 }
 
 async function main(argv) {

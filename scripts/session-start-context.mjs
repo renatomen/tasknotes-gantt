@@ -243,10 +243,15 @@ const PEER_WRAPPER_FAILURE_MODE = [
   '',
 ];
 
+export const HANDOFF_SCHEMA = 'ce-handoff/v1';
+export const HANDOFF_DIR = 'docs/handoffs';
+export const DRIVER_NEXT_VALUES = ['continue', 'needs-maintainer', 'done'];
+/** Each kind of ce-compound judgment a hand-over records, with what follows the kind. */
+export const COMPOUND_FORMS = { ran: 'path', skipped: 'reason', deferred: 'candidate' };
+
 /**
  * The session driver marks every session it starts. No hook field tells a
- * driver session from a chat, so the mark is the only signal; a malformed one
- * gets the stricter, unattended contract.
+ * driver session from a chat, so the mark is the only signal.
  */
 export function isUnattended(env = process.env) {
   const mark = env.TNG_UNATTENDED;
@@ -258,20 +263,21 @@ export function driverSession(env = process.env) {
   return isUnattended(env) ? { handoffPath: env.TNG_HANDOFF_PATH || null } : null;
 }
 
-function driverHandover(driver) {
+function driverHandoffInstructions(driver) {
   if (!driver.handoffPath) {
     return [
       'TNG_HANDOFF_PATH is not set, so no driver named where your hand-over goes: write it under',
-      'docs/handoffs/ with schema: ce-handoff/v1 and driver_next: needs-maintainer, and stop.',
+      `${HANDOFF_DIR}/ with schema: ${HANDOFF_SCHEMA} and driver_next: needs-maintainer, and stop.`,
       '',
     ];
   }
+  const compoundForms = Object.entries(COMPOUND_FORMS).map(([kind, detail]) => `${kind} <${detail}>`);
   return [
     `Your hand-over goes to ${driver.handoffPath}, written LAST, after every other action of`,
     'this session, with this frontmatter:',
-    '    schema: ce-handoff/v1',
-    '    driver_next: continue | needs-maintainer | done',
-    '    compound: ran <path> | skipped <reason> | deferred <candidate>',
+    `    schema: ${HANDOFF_SCHEMA}`,
+    `    driver_next: ${DRIVER_NEXT_VALUES.join(' | ')}`,
+    `    compound: ${compoundForms.join(' | ')}`,
     'continue: a fresh session picks the work up from it. done: the assigned work is complete.',
     'needs-maintainer: only the maintainer can unblock it. A missing or malformed field stops the run.',
     '',
@@ -288,7 +294,7 @@ function driverSection(driver) {
     'land the learning in this PR; when you hand over mid-unit, record the candidate as deferred.',
     'The driver closes this session once a turn ends after the hand-over is written, so write it',
     'only when you are done, and do not start another driver.',
-    ...driverHandover(driver),
+    ...driverHandoffInstructions(driver),
   ];
 }
 
@@ -304,7 +310,7 @@ function compactedEnding(driver) {
     "and then: stop this session's own in-flight background commands (a peer round, a CI wait),",
     'so none stamps a receipt or takes another turn after the hand-over. A compacted session lands',
     'nothing, so its compound field is deferred or skipped. Write the hand-over, and stop.',
-    ...driverHandover(driver),
+    ...driverHandoffInstructions(driver),
   ];
 }
 
