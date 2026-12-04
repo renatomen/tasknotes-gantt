@@ -712,6 +712,23 @@ ruled on 2026-12-04 that findings of this kind are recorded, not fixed, in
 that PR. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (U2).
 
+### P2 — Give the external burst fixture's events a name and payload (2026-12-04)
+
+In `test/unit/GanttController.test.ts`, the external burst cases (the
+`a blocker completion followed by one update per dependent` block: a blocker
+completed outside the Gantt, then its dependents updated) fire
+`FakeSource.fireChange()`, which calls the subscribed handler with no
+arguments. TaskNotes calls it as `(eventName, payload)`, and an external
+completion arrives as `task.updated` with no mutation context. So a
+controller that discarded `task.updated` events carrying no correlation
+context would still pass these cases while missing every outside edit. Have
+`fireChange` forward an event name and payload, and fire the burst cases'
+events as `task.updated` without a `correlationId`, when that case is next
+touched. Raised in the final peer review (round 15) of the 5.1.1 baseline PR
+and recorded in that PR's body; the maintainer confirmed on 2026-12-04 that
+it goes in the backlog. Source:
+`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (U2).
+
 ### ⭐ NEXT FEATURE — Availability: authoring (P2g) + hour granularity
 The **day-level half shipped 2026-07-22 (#308)**: availability blocks now drive shading, conflicts, and the
 real Gantt chart at day granularity via the shared `src/controller/calendar/workingDays.ts` seam ([[P2i]]
