@@ -68,6 +68,7 @@ Checked in this order after each session:
 | `iteration-cap` | 11 | the cap was reached |
 | `no-progress` | 12 | the remote `main` was unchanged across the last `--no-progress-window` sessions |
 | `orphan-processes` | 18 | after closing a session, a process of its tree was still running |
+| `driver-error` | 19 | the driver itself failed, for example PowerShell or `claude.exe` could not be started; the `error` line before `stop` names the cause, and a session it launched may still be open |
 
 Usage errors exit 2.
 

@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
+  DRIVER_NEXT_VALUES,
   STOP_EXIT_CODES,
   assignedWorkHandoff,
   childEnvironment,
@@ -122,12 +123,24 @@ describe('stopDecision', () => {
     expect(stopDecision(observed({ iteration: 7 }), LIMITS)).toBe('continue');
   });
 
+  it('honours a session that ends the run on the iteration the cap or the no-progress window would stop', () => {
+    const done = writtenAfterStart({ ...VALID_FIELDS, driver_next: 'done' });
+    const needsMaintainer = writtenAfterStart({ ...VALID_FIELDS, driver_next: 'needs-maintainer' });
+
+    expect(stopDecision(observed({ iteration: 8, handoff: done }), LIMITS)).toBe('done');
+    expect(stopDecision(observed({ iteration: 3, remoteMain: MAIN_A, remoteHistory: [MAIN_A, MAIN_A, MAIN_A, MAIN_A], handoff: needsMaintainer }), LIMITS)).toBe('needs-maintainer');
+  });
+
   it('stops with no-progress when the remote main is unchanged across three iterations, not two', () => {
     const threeUnchanged = observed({ iteration: 3, remoteMain: MAIN_A, remoteHistory: [MAIN_A, MAIN_A, MAIN_A, MAIN_A] });
     const twoUnchanged = observed({ iteration: 3, remoteMain: MAIN_A, remoteHistory: [MAIN_B, MAIN_A, MAIN_A, MAIN_A] });
 
     expect(stopDecision(threeUnchanged, LIMITS)).toBe('no-progress');
     expect(stopDecision(twoUnchanged, LIMITS)).toBe('continue');
+  });
+
+  it('never calls no-progress before the window has filled, however early the remote stood still', () => {
+    expect(stopDecision(observed({ iteration: 1, remoteMain: MAIN_A, remoteHistory: [MAIN_A, MAIN_A] }), LIMITS)).toBe('continue');
   });
 
   it('stops with remote-unreadable before reading the handoff when the remote read failed', () => {
@@ -153,8 +166,7 @@ describe('remoteReading', () => {
 });
 
 describe('readIterationHandoff', () => {
-  it('reads only the file it is handed, so a newer done handoff elsewhere cannot steer the run', () => {
-    // The driver reads one path and nothing else; selection never looks at a folder.
+  it('parses driver_next and the compound judgment from the hand-over it is handed', () => {
     const named = writtenAfterStart(VALID_FIELDS);
 
     expect(named).toEqual({ status: 'handoff', driverNext: 'continue', compound: { kind: 'skipped', detail: 'no new learning' } });
@@ -324,20 +336,31 @@ describe('parseDriverArguments', () => {
   it('refuses a cap the two-digit session number cannot carry', () => {
     expect(() => parseDriverArguments(['--assign', 'x', '--max-iterations', '100'])).toThrow(/1 to 99/);
   });
+
+  it('refuses an iteration limit that is not a positive number, so the wall-clock stop cannot be lost', () => {
+    expect(() => parseDriverArguments(['--assign', 'x', '--timeout-minutes', '4h'])).toThrow(/--timeout-minutes/);
+    expect(() => parseDriverArguments(['--assign', 'x', '--timeout-minutes', '0'])).toThrow(/--timeout-minutes/);
+  });
 });
 
 describe('process tree checks', () => {
   const table = [
-    { pid: 1, ppid: 0, name: 'explorer.exe', created: 't0' },
-    { pid: 10, ppid: 1, name: 'cmd.exe', created: 't1' },
-    { pid: 11, ppid: 10, name: 'claude.exe', created: 't2' },
-    { pid: 12, ppid: 11, name: 'bash.exe', created: 't3' },
-    { pid: 13, ppid: 12, name: 'codex.exe', created: 't4' },
-    { pid: 20, ppid: 1, name: 'node.exe', created: 't5' },
+    { pid: 1, ppid: 0, name: 'explorer.exe', created: 100 },
+    { pid: 10, ppid: 1, name: 'cmd.exe', created: 101 },
+    { pid: 11, ppid: 10, name: 'claude.exe', created: 102 },
+    { pid: 12, ppid: 11, name: 'bash.exe', created: 103 },
+    { pid: 13, ppid: 12, name: 'codex.exe', created: 104 },
+    { pid: 20, ppid: 1, name: 'node.exe', created: 105 },
   ];
 
   it('collects the launched window and everything below it, and nothing beside it', () => {
     expect(descendantsOf(table, 10).map((process) => process.pid).sort()).toEqual([10, 11, 12, 13]);
+  });
+
+  it('does not adopt an older process whose dead parent left a PID a session process now holds', () => {
+    const olderStranger = { pid: 30, ppid: 12, name: 'claude.exe', created: 50 };
+
+    expect(descendantsOf([...table, olderStranger], 10).map((process) => process.pid)).not.toContain(30);
   });
 
   it('reports a process of the closed tree that is still running', () => {
@@ -349,7 +372,7 @@ describe('process tree checks', () => {
 
   it('does not mistake a new process that reused a closed PID for a survivor', () => {
     const before = descendantsOf(table, 10);
-    const after = [{ pid: 13, ppid: 1, name: 'notepad.exe', created: 't9' }];
+    const after = [{ pid: 13, ppid: 1, name: 'notepad.exe', created: 900 }];
 
     expect(survivingProcesses(before, after)).toEqual([]);
   });
@@ -362,6 +385,13 @@ describe('STOP_EXIT_CODES', () => {
     expect(STOP_EXIT_CODES.done).toBe(0);
     expect(codes.filter(([, code]) => code === 0).map(([reason]) => reason)).toEqual(['done']);
     expect(new Set(codes.map(([, code]) => code)).size).toBe(codes.length);
+  });
+
+  it('has a code for every driver_next that ends a run, so a new value cannot exit as success', () => {
+    const endings = DRIVER_NEXT_VALUES.filter((value: string) => value !== 'continue');
+
+    expect(endings.length).toBeGreaterThan(0);
+    expect(endings.filter((value: string) => !(value in STOP_EXIT_CODES))).toEqual([]);
   });
 });
 
@@ -398,7 +428,7 @@ describe('the turn-ended Stop hook, through the real settings file', () => {
   afterEach(() => rmSync(markerDir, { recursive: true, force: true }));
 
   it('writes the marker the driver named when a turn ends, silently', () => {
-    const marker = join(markerDir, 'r15-01.turn-ended');
+    const marker = join(markerDir, 'tng-session-driver', 'r15-01.turn-ended');
 
     const output = runStopHook({ TNG_TURN_MARKER: marker });
 

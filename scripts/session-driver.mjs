@@ -33,6 +33,7 @@ export const STOP_EXIT_CODES = {
   'no-new-handoff': 16,
   'invalid-handoff': 17,
   'orphan-processes': 18,
+  'driver-error': 19,
 };
 export const USAGE_EXIT_CODE = 2;
 
@@ -247,9 +248,12 @@ export function parseDriverArguments(argv) {
   return { ...options, runName };
 }
 
-/** @typedef {{ pid: number, ppid: number, name: string, created: string }} ProcessRow */
+/** @typedef {{ pid: number, ppid: number, name: string, created: number }} ProcessRow */
 
 /**
+ * Windows keeps a dead parent's PID on its children and hands that PID out
+ * again, so a child counts only when it is no older than its parent.
+ *
  * @param {ProcessRow[]} table
  * @param {number} rootPid
  * @returns {ProcessRow[]}
@@ -257,8 +261,9 @@ export function parseDriverArguments(argv) {
 export function descendantsOf(table, rootPid) {
   const tree = table.filter((row) => row.pid === rootPid);
   for (let index = 0; index < tree.length; index += 1) {
+    const parent = tree[index];
     for (const row of table) {
-      if (row.ppid === tree[index].pid && !tree.includes(row)) tree.push(row);
+      if (row.ppid === parent.pid && row.created >= parent.created && !tree.includes(row)) tree.push(row);
     }
   }
   return tree;
@@ -329,8 +334,9 @@ function launchSession({ root, args, env }) {
 }
 
 function processTable() {
-  const json = powershell('Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CreationDate | ConvertTo-Json -Compress');
-  return JSON.parse(json).map((row) => ({ pid: row.ProcessId, ppid: row.ParentProcessId, name: row.Name, created: String(row.CreationDate) }));
+  const created = "@{n='Created';e={if ($_.CreationDate) { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } else { 0 }}}";
+  const json = powershell(`Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,${created} | ConvertTo-Json -Compress`);
+  return JSON.parse(json).map((row) => ({ pid: row.ProcessId, ppid: row.ParentProcessId, name: row.Name, created: row.Created }));
 }
 
 function killTree(pid) {
@@ -397,6 +403,16 @@ async function drive(config) {
   const runStamp = config.runStamp ?? runStampNow();
   const log = logger(root, runLogPath({ runStamp, runName: config.runName }));
   const run = { root, config, runStamp, markerDir: join(tmpdir(), 'tng-session-driver'), log };
+  try {
+    return await runIterations(run);
+  } catch (error) {
+    log({ event: 'error', message: error.message });
+    return finish(log, 'driver-error', null);
+  }
+}
+
+async function runIterations(run) {
+  const { root, config, log } = run;
   const remoteHistory = [readRemoteMain(root)];
   log({ event: 'start', runName: config.runName, remoteMain: remoteHistory[0], config });
   if (remoteHistory[0] == null) return finish(log, 'remote-unreadable', null);
@@ -448,7 +464,13 @@ async function main(argv) {
 
 const isDirectRun = process.argv[1]?.endsWith('session-driver.mjs');
 if (isDirectRun) {
-  main(process.argv.slice(2)).then((code) => {
-    process.exitCode = code;
-  });
+  main(process.argv.slice(2)).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error) => {
+      console.error(`session-driver: ${error.message}`);
+      process.exitCode = STOP_EXIT_CODES['driver-error'];
+    },
+  );
 }
