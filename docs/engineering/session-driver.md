@@ -58,7 +58,7 @@ Checked in this order after each session:
 
 | Reason | Exit code | When |
 |---|---|---|
-| `iteration-timeout` | 13 | the session did not complete within `--timeout-minutes`: stalled, waiting on a prompt, or still working |
+| `iteration-timeout` | 13 | the session did not complete within `--timeout-minutes`: stalled, waiting on a prompt, or still working. It stays open and may still be delivering, its HEARTBEAT jobs included: take it over, or have it run CronDelete on them before you start other work on the branch |
 | `remote-unreadable` | 14 | `git ls-remote origin refs/heads/main` failed, timed out after 60 s, or printed nothing |
 | `session-failed` | 15 | the session's process ended before it completed |
 | `no-new-handoff` | 16 | the session completed a turn after writing the named path, but what it wrote has no `schema: ce-handoff/v1`; a session that writes nothing there keeps the driver waiting until `iteration-timeout` |

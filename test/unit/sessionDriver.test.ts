@@ -111,11 +111,10 @@ describe('stopDecision', () => {
     expect(stopDecision(observed({ timedOut: true, sessionExited: true }), LIMITS)).toBe('iteration-timeout');
   });
 
-  it('stops with no-new-handoff when nothing was written at the named path during the iteration', () => {
+  it('stops with no-new-handoff when the file at the named path predates the iteration', () => {
     const stale = readIterationHandoff({ text: handoffText(VALID_FIELDS), mtimeMs: ITERATION_START - 1 }, ITERATION_START);
 
     expect(stopDecision(observed({ handoff: stale }), LIMITS)).toBe('no-new-handoff');
-    expect(stopDecision(observed({ handoff: readIterationHandoff(null, ITERATION_START) }), LIMITS)).toBe('no-new-handoff');
   });
 
   it('stops with iteration-cap when the eighth iteration says continue under the default cap', () => {
