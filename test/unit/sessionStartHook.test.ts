@@ -563,9 +563,13 @@ describe('driver sessions', () => {
     }
   });
 
-  it('adds no driver section to an interactive session, compacted or not', () => {
+  it('gives an interactive session none of the driver instructions, compacted or not', () => {
     for (const source of ['startup', 'compact']) {
-      expect(runHookAs(source, { TNG_HANDOFF_PATH: HANDOFF })).not.toContain('DRIVER SESSION');
+      const output = runHookAs(source, { TNG_HANDOFF_PATH: HANDOFF });
+
+      expect(output).not.toContain('DRIVER SESSION');
+      expect(output).not.toContain(HANDOFF);
+      expect(output).not.toContain('driver_next');
     }
   });
 });

@@ -11,7 +11,7 @@
  * live chat with its full context.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync, appendFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -421,12 +421,12 @@ async function runIterations(run) {
   let input = firstInput(run);
   for (let iteration = 1; ; iteration += 1) {
     const ran = await runIteration({ run, iteration, input });
+    const handoff = readIterationHandoff(readFileWithTime(resolve(root, ran.paths.handoff)), ran.startMs);
     const remoteMain = readRemoteMain(root);
     remoteHistory.push(remoteMain);
-    const handoff = readIterationHandoff(readFileWithTime(resolve(root, ran.paths.handoff)), ran.startMs);
     const decision = stopDecision({ ...ran, remoteMain, remoteHistory, handoff, iteration }, config);
     log({ event: 'iteration', iteration, session: ran.paths.session, timedOut: ran.timedOut, sessionExited: ran.sessionExited, handoff, remoteMain, decision, seconds: Math.round((Date.now() - ran.startMs) / 1000) });
-    if (decision !== CONTINUE) return finish(log, decision, ran.paths.session);
+    if (decision !== CONTINUE) return finish(log, decision, ran.sessionExited ? null : ran.paths.session);
     const close = await closeSession(ran.pid);
     run.openSession = null;
     log({ event: 'close', session: ran.paths.session, ...close });
@@ -456,6 +456,10 @@ async function main(argv) {
     config = parseDriverArguments(argv);
   } catch (error) {
     console.error(`session-driver: ${error.message}`);
+    return USAGE_EXIT_CODE;
+  }
+  if (config.handoff && !existsSync(resolve(projectRoot(), config.handoff))) {
+    console.error(`session-driver: no hand-over at ${config.handoff}`);
     return USAGE_EXIT_CODE;
   }
   if (config.detach) {
