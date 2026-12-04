@@ -339,18 +339,19 @@ function processTable() {
   return JSON.parse(json).map((row) => ({ pid: row.ProcessId, ppid: row.ParentProcessId, name: row.Name, created: row.Created }));
 }
 
-function killTree(pid) {
-  spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)], QUIET_SPAWN);
+/** Each process by its own PID, never `/T`: taskkill's tree walk does not know which parent links are stale. */
+function killProcesses(rows) {
+  spawnSync('taskkill', ['/F', ...rows.flatMap((row) => ['/PID', String(row.pid)])], QUIET_SPAWN);
 }
 
 /** taskkill reports "not supported" for some descendants that are gone moments later, so survivors are read after a settle. */
 async function closeSession(pid) {
   const tree = descendantsOf(processTable(), pid);
-  killTree(pid);
+  killProcesses(tree);
   await sleep(SETTLE_AFTER_KILL_MS);
   let survivors = survivingProcesses(tree, processTable());
   if (survivors.length > 0) {
-    for (const survivor of survivors) killTree(survivor.pid);
+    killProcesses(survivors);
     await sleep(SETTLE_AFTER_KILL_MS);
     survivors = survivingProcesses(tree, processTable());
   }
@@ -392,6 +393,7 @@ async function runIteration({ run, iteration, input }) {
   const prompt = sessionPrompt({ sessionName: paths.session, inputHandoffPath: input, outputHandoffPath: paths.handoff });
   const startMs = Date.now();
   const pid = launchSession({ root, args: claudeArguments({ sessionName: paths.session, prompt, settingsPath: SETTINGS_PATH }), env });
+  run.openSession = paths.session;
   log({ event: 'launch', iteration, session: paths.session, pid, input, handoff: paths.handoff });
   const waited = await awaitIteration({ pid, startMs, handoffPath: resolve(root, paths.handoff), turnMarker: paths.turnMarker, timeoutMs: config.timeoutMinutes * 60_000 });
   return { paths, pid, startMs, ...waited };
@@ -402,12 +404,12 @@ async function drive(config) {
   const root = projectRoot();
   const runStamp = config.runStamp ?? runStampNow();
   const log = logger(root, runLogPath({ runStamp, runName: config.runName }));
-  const run = { root, config, runStamp, markerDir: join(tmpdir(), 'tng-session-driver'), log };
+  const run = { root, config, runStamp, markerDir: join(tmpdir(), 'tng-session-driver'), log, openSession: null };
   try {
     return await runIterations(run);
   } catch (error) {
     log({ event: 'error', message: error.message });
-    return finish(log, 'driver-error', null);
+    return finish(log, 'driver-error', run.openSession);
   }
 }
 
@@ -426,6 +428,7 @@ async function runIterations(run) {
     log({ event: 'iteration', iteration, session: ran.paths.session, timedOut: ran.timedOut, sessionExited: ran.sessionExited, handoff, remoteMain, decision, seconds: Math.round((Date.now() - ran.startMs) / 1000) });
     if (decision !== CONTINUE) return finish(log, decision, ran.paths.session);
     const close = await closeSession(ran.pid);
+    run.openSession = null;
     log({ event: 'close', session: ran.paths.session, ...close });
     if (close.survivors.length > 0) return finish(log, 'orphan-processes', null);
     input = ran.paths.handoff;
