@@ -243,12 +243,85 @@ const PEER_WRAPPER_FAILURE_MODE = [
   '',
 ];
 
+export const HANDOFF_SCHEMA = 'ce-handoff/v1';
+export const HANDOFF_DIR = 'docs/handoffs';
+export const DRIVER_NEXT_VALUES = ['continue', 'needs-maintainer', 'done'];
+/** Each kind of ce-compound judgment a hand-over records, with what follows the kind. */
+export const COMPOUND_FORMS = { ran: 'path', skipped: 'reason', deferred: 'candidate' };
+
+/**
+ * The session driver marks every session it starts. No hook field tells a
+ * driver session from a chat, so the mark is the only signal.
+ */
+export function isUnattended(env = process.env) {
+  const mark = env.TNG_UNATTENDED;
+  return Boolean(mark) && mark !== '0';
+}
+
+/** The hand-over path reaches a compacted session from the environment, because the driver's prompt may not survive the compaction summary. */
+export function driverSession(env = process.env) {
+  return isUnattended(env) ? { handoffPath: env.TNG_HANDOFF_PATH || null } : null;
+}
+
+function driverHandoffInstructions(driver) {
+  if (!driver.handoffPath) {
+    return [
+      'TNG_HANDOFF_PATH is not set, so no driver named where your hand-over goes: write it under',
+      `${HANDOFF_DIR}/ with schema: ${HANDOFF_SCHEMA} and driver_next: needs-maintainer, and stop.`,
+      '',
+    ];
+  }
+  const compoundForms = Object.entries(COMPOUND_FORMS).map(([kind, detail]) => `${kind} <${detail}>`);
+  return [
+    `Your hand-over goes to ${driver.handoffPath}, written LAST, after every other action of`,
+    'this session, with this frontmatter:',
+    `    schema: ${HANDOFF_SCHEMA}`,
+    `    driver_next: ${DRIVER_NEXT_VALUES.join(' | ')}`,
+    `    compound: ${compoundForms.join(' | ')}`,
+    'continue: a fresh session picks the work up from it. done: the assigned work is complete.',
+    'needs-maintainer: only the maintainer can unblock it. A missing or malformed field stops the run.',
+    '',
+  ];
+}
+
+function driverSection(driver) {
+  return [
+    'DRIVER SESSION: a session driver started this session, and nobody is at the terminal.',
+    'Nobody answers a question or a permission prompt here, and a denied call stays denied: when',
+    'you need the maintainer, say so in the hand-over with driver_next: needs-maintainer. The',
+    'hand-over the contract above asks for after a merge, or at any other stop, is the one below.',
+    'Before writing it, judge whether ce-compound applies: when you are about to merge, run it and',
+    'land the learning in this PR; when you hand over mid-unit, record the candidate as deferred.',
+    'The driver closes this session once a turn ends after the hand-over is written, so write it',
+    'only when you are done, and do not start another driver. Run CronList and CronDelete every',
+    'job whose prompt starts with HEARTBEAT before writing the hand-over: after it, the driver or',
+    'the maintainer decides what happens next, and a session left open must not act on its own.',
+    ...driverHandoffInstructions(driver),
+  ];
+}
+
+function compactedEnding(driver) {
+  if (!driver) {
+    return [
+      'and then: report where things stand in ONE line, persist what a fresh session needs',
+      '(git, the plan on main, the backlog, agent memory), and stop.',
+      '',
+    ];
+  }
+  return [
+    "and then: stop this session's own in-flight background commands (a peer round, a CI wait),",
+    'so none stamps a receipt or takes another turn after the hand-over. A compacted session lands',
+    'nothing, so its compound field is deferred or skipped. Write the hand-over, and stop.',
+    ...driverHandoffInstructions(driver),
+  ];
+}
+
 /**
  * A compacted session gets a different contract, not the same one with a warning
  * on top: it still sweeps a heartbeat armed before the compaction, because that
  * one would go on pushing and merging from a context the charter has stopped.
  */
-function compactedContract(root) {
+function compactedContract(root, driver) {
   return [
     "CONTEXT WAS COMPACTED. This session's transcript carries a compaction, which is why this",
     'appears even on a resume or a fork rather than only on the compaction itself. The',
@@ -265,13 +338,11 @@ function compactedContract(root) {
     '',
     `Read state to find the checkpoint, from the project root this session started in, ${root}:`,
     ...readSteps(root),
-    'and then: report where things stand in ONE line, persist what a fresh session needs',
-    '(git, the plan on main, the backlog, agent memory), and stop.',
-    '',
+    ...compactedEnding(driver),
   ].join('\n');
 }
 
-function deliveryContract(root) {
+function deliveryContract(root, driver) {
   return [
     'HEARTBEAT CONTRACT (session-start hook, non-negotiable):',
     '',
@@ -301,12 +372,14 @@ function deliveryContract(root) {
     'Do not begin another work product in this session.',
     '',
     ...PEER_WRAPPER_FAILURE_MODE,
+    ...(driver ? driverSection(driver) : []),
   ].join('\n');
 }
 
-export function heartbeatContract(root, compacted = false) {
-  return compacted ? compactedContract(root) : deliveryContract(root);
+/** @param {{ handoffPath: string | null } | null} [driver] what `driverSession` read, or null for an interactive session */
+export function heartbeatContract(root, compacted = false, driver = null) {
+  return compacted ? compactedContract(root, driver) : deliveryContract(root, driver);
 }
 
 const isDirectRun = process.argv[1]?.endsWith('session-start-context.mjs');
-if (isDirectRun) process.stdout.write(heartbeatContract(projectRoot(), sessionCompacted(sessionEvent())));
+if (isDirectRun) process.stdout.write(heartbeatContract(projectRoot(), sessionCompacted(sessionEvent()), driverSession()));
