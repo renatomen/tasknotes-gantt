@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import {
   SCAN_CHUNK_BYTES,
+  driverSession,
   heartbeatContract,
+  isUnattended,
   projectRoot,
   receiptCheckCommand,
   sessionEvent,
@@ -479,6 +481,91 @@ describe('SessionStart heartbeat hook', () => {
 
       expect(output).toContain('HEARTBEAT CONTRACT');
       expect(output).not.toContain('CONTEXT WAS COMPACTED');
+    }
+  });
+});
+
+describe('driver sessions', () => {
+  const HANDOFF = 'docs/handoffs/2026-12-04-180501-r15-02.md';
+  const DELIVERY_COMMANDS = ['git push', 'gh pr merge', 'record ce-code-review', 'cross-model-peer-review.sh'];
+
+  function runHookAs(source: string, env: ShellEnvironment): string {
+    return execFileSync('bash', ['-c', sessionStartCommand()], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT, TNG_UNATTENDED: undefined, TNG_HANDOFF_PATH: undefined, ...env },
+      input: JSON.stringify({ source }),
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+  }
+
+  const DRIVER = { TNG_UNATTENDED: '1', TNG_HANDOFF_PATH: HANDOFF };
+
+  it('reads an unset or empty mark, or 0, as interactive, and any other value as unattended', () => {
+    expect(isUnattended({})).toBe(false);
+    expect(isUnattended({ TNG_UNATTENDED: '' })).toBe(false);
+    expect(isUnattended({ TNG_UNATTENDED: '0' })).toBe(false);
+    expect(isUnattended({ TNG_UNATTENDED: '1' })).toBe(true);
+    expect(isUnattended({ TNG_UNATTENDED: 'yes' })).toBe(true);
+  });
+
+  it('carries the named hand-over path for an unattended session only', () => {
+    expect(driverSession({ TNG_HANDOFF_PATH: HANDOFF })).toBeNull();
+    expect(driverSession(DRIVER)).toEqual({ handoffPath: HANDOFF });
+    expect(driverSession({ TNG_UNATTENDED: '1' })).toEqual({ handoffPath: null });
+  });
+
+  it('keeps the heartbeat and the delivery steps in an uncompacted driver session, whose crons fire like any chat', () => {
+    const output = runHookAs('startup', DRIVER);
+
+    expect(output).toContain('HEARTBEAT CONTRACT');
+    expect(output).toContain('CronCreate');
+    for (const delivery of DELIVERY_COMMANDS) expect(output).toContain(delivery);
+  });
+
+  it('tells an uncompacted driver session where its hand-over goes, what it carries, and to write it last', () => {
+    const output = runHookAs('startup', DRIVER);
+
+    expect(output).toContain('DRIVER SESSION');
+    expect(output).toContain(HANDOFF);
+    for (const field of ['schema: ce-handoff/v1', 'driver_next: continue | needs-maintainer | done', 'compound: ran <path> | skipped <reason> | deferred <candidate>']) {
+      expect(output).toContain(field);
+    }
+    expect(output).toContain('written LAST');
+    expect(output).toContain('judge whether ce-compound applies');
+    expect(output).toContain('do not start another driver');
+  });
+
+  it('hands a compacted driver session over and stops, delivering nothing', () => {
+    const output = runHookAs('compact', DRIVER);
+
+    expect(output).toContain('CONTEXT WAS COMPACTED');
+    expect(output).toContain('CronDelete every job whose prompt starts with HEARTBEAT, then arm nothing');
+    expect(output).not.toContain('CronCreate');
+    for (const delivery of DELIVERY_COMMANDS) expect(output).not.toContain(delivery);
+    expect(output).toContain(HANDOFF);
+    expect(output).toContain('driver_next');
+  });
+
+  it('stops a compacted driver session’s own background commands before it writes the hand-over', () => {
+    const output = runHookAs('compact', DRIVER);
+
+    const stopBackground = positionOf(output, "stop this session's own in-flight background commands");
+    expect(stopBackground).toBeLessThan(positionOf(output, HANDOFF));
+  });
+
+  it('sends a marked session with no named path to the maintainer, compacted or not', () => {
+    for (const source of ['startup', 'compact']) {
+      const output = runHookAs(source, { TNG_UNATTENDED: '1' });
+
+      expect(output).toContain('TNG_HANDOFF_PATH is not set');
+      expect(output).toContain('driver_next: needs-maintainer');
+    }
+  });
+
+  it('adds no driver section to an interactive session, compacted or not', () => {
+    for (const source of ['startup', 'compact']) {
+      expect(runHookAs(source, { TNG_HANDOFF_PATH: HANDOFF })).not.toContain('DRIVER SESSION');
     }
   });
 });

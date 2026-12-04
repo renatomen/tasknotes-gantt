@@ -13,6 +13,7 @@
     "build": "vite build",
     "dev": "vite build --watch",
     "install:vault": "node scripts/install-to-vault.mjs",
+    "driver": "node scripts/session-driver.mjs",
     "test": "jest --passWithNoTests",
     "test:timezones": "node scripts/test-timezones.mjs",
     "test:coverage": "jest --coverage --passWithNoTests",

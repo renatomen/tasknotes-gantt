@@ -1,0 +1,414 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import {
+  STOP_EXIT_CODES,
+  assignedWorkHandoff,
+  childEnvironment,
+  claudeArguments,
+  descendantsOf,
+  iterationComplete,
+  iterationPaths,
+  argumentLine,
+  parseDriverArguments,
+  readIterationHandoff,
+  remoteReading,
+  runNameFromWork,
+  sessionName,
+  sessionPrompt,
+  stopDecision,
+  survivingProcesses,
+} from '../../scripts/session-driver.mjs';
+
+/**
+ * The driver runs visible interactive sessions one after another and decides,
+ * from what it observed of each, whether to start the next. Everything that
+ * decides is a pure function exercised here; the shell around it only launches,
+ * polls and kills, and is proven by a smoke run.
+ */
+const ROOT = resolve('.');
+const ITERATION_START = 1_000_000;
+const LIMITS = { maxIterations: 8, noProgressWindow: 3 };
+const MAIN_A = 'a'.repeat(40);
+const MAIN_B = 'b'.repeat(40);
+const MAIN_C = 'c'.repeat(40);
+
+jest.setTimeout(30_000);
+
+function handoffText(fields: Record<string, string>): string {
+  const lines = Object.entries(fields).map(([key, value]) => `${key}: ${value}`);
+  return ['---', ...lines, '---', '', '# Hand-over', '', 'What happened.'].join('\n');
+}
+
+const VALID_FIELDS = { schema: 'ce-handoff/v1', driver_next: 'continue', compound: 'skipped no new learning' };
+
+function writtenAfterStart(fields: Record<string, string>) {
+  return readIterationHandoff({ text: handoffText(fields), mtimeMs: ITERATION_START + 1 }, ITERATION_START);
+}
+
+function observed(overrides: Record<string, unknown> = {}) {
+  return {
+    timedOut: false,
+    sessionExited: false,
+    remoteMain: MAIN_B,
+    remoteHistory: [MAIN_A, MAIN_B],
+    handoff: writtenAfterStart(VALID_FIELDS),
+    iteration: 1,
+    ...overrides,
+  };
+}
+
+describe('stopDecision', () => {
+  it('stops with done when the handoff says done', () => {
+    const handoff = writtenAfterStart({ ...VALID_FIELDS, driver_next: 'done' });
+
+    expect(stopDecision(observed({ handoff }), LIMITS)).toBe('done');
+  });
+
+  it('stops with needs-maintainer when the handoff asks for the maintainer', () => {
+    const handoff = writtenAfterStart({ ...VALID_FIELDS, driver_next: 'needs-maintainer' });
+
+    expect(stopDecision(observed({ handoff }), LIMITS)).toBe('needs-maintainer');
+  });
+
+  it('continues on a continue handoff under the cap, with the remote main moved', () => {
+    expect(stopDecision(observed(), LIMITS)).toBe('continue');
+  });
+
+  it.each([['absent'], [''], ['maybe']])('calls a driver_next of %p invalid-handoff, not no-new-handoff', (value) => {
+    const fields: Record<string, string> = { schema: 'ce-handoff/v1', compound: 'skipped nothing learned' };
+    if (value !== 'absent') fields.driver_next = value;
+
+    expect(stopDecision(observed({ handoff: writtenAfterStart(fields) }), LIMITS)).toBe('invalid-handoff');
+  });
+
+  it.each([['absent'], [''], ['maybe something'], ['ran'], ['skipped']])(
+    'calls a compound field of %p invalid-handoff, since the judgment is mandatory',
+    (value) => {
+      const fields: Record<string, string> = { schema: 'ce-handoff/v1', driver_next: 'continue' };
+      if (value !== 'absent') fields.compound = value;
+
+      expect(stopDecision(observed({ handoff: writtenAfterStart(fields) }), LIMITS)).toBe('invalid-handoff');
+    },
+  );
+
+  it.each([['ran docs/solutions/tooling-decisions/x.md'], ['skipped routine fix'], ['deferred the stop-hook ordering lesson']])(
+    'accepts the compound judgment %p',
+    (value) => {
+      const handoff = writtenAfterStart({ ...VALID_FIELDS, compound: value });
+
+      expect(stopDecision(observed({ handoff }), LIMITS)).toBe('continue');
+    },
+  );
+
+  it('calls a session whose process ended before it completed session-failed, even with a continue handoff', () => {
+    expect(stopDecision(observed({ sessionExited: true }), LIMITS)).toBe('session-failed');
+  });
+
+  it('calls a session that never completed within the limit iteration-timeout, before anything it wrote', () => {
+    expect(stopDecision(observed({ timedOut: true, sessionExited: true }), LIMITS)).toBe('iteration-timeout');
+  });
+
+  it('stops with no-new-handoff when nothing was written at the named path during the iteration', () => {
+    const stale = readIterationHandoff({ text: handoffText(VALID_FIELDS), mtimeMs: ITERATION_START - 1 }, ITERATION_START);
+
+    expect(stopDecision(observed({ handoff: stale }), LIMITS)).toBe('no-new-handoff');
+    expect(stopDecision(observed({ handoff: readIterationHandoff(null, ITERATION_START) }), LIMITS)).toBe('no-new-handoff');
+  });
+
+  it('stops with iteration-cap when the eighth iteration says continue under the default cap', () => {
+    expect(stopDecision(observed({ iteration: 8, remoteHistory: [MAIN_A, MAIN_B, MAIN_C] }), LIMITS)).toBe('iteration-cap');
+    expect(stopDecision(observed({ iteration: 7 }), LIMITS)).toBe('continue');
+  });
+
+  it('stops with no-progress when the remote main is unchanged across three iterations, not two', () => {
+    const threeUnchanged = observed({ iteration: 3, remoteMain: MAIN_A, remoteHistory: [MAIN_A, MAIN_A, MAIN_A, MAIN_A] });
+    const twoUnchanged = observed({ iteration: 3, remoteMain: MAIN_A, remoteHistory: [MAIN_B, MAIN_A, MAIN_A, MAIN_A] });
+
+    expect(stopDecision(threeUnchanged, LIMITS)).toBe('no-progress');
+    expect(stopDecision(twoUnchanged, LIMITS)).toBe('continue');
+  });
+
+  it('stops with remote-unreadable before reading the handoff when the remote read failed', () => {
+    const handoff = writtenAfterStart({ ...VALID_FIELDS, driver_next: 'done' });
+
+    expect(stopDecision(observed({ remoteMain: null, handoff }), LIMITS)).toBe('remote-unreadable');
+  });
+});
+
+describe('remoteReading', () => {
+  it('reads the commit the remote main points at', () => {
+    expect(remoteReading({ status: 0, stdout: `${MAIN_A}\trefs/heads/main\n` })).toBe(MAIN_A);
+  });
+
+  it('treats an empty answer as unreadable, which is what ls-remote prints for a missing ref', () => {
+    expect(remoteReading({ status: 0, stdout: '' })).toBeNull();
+  });
+
+  it('treats a failed or timed-out read as unreadable', () => {
+    expect(remoteReading({ status: 128, stdout: '' })).toBeNull();
+    expect(remoteReading({ status: null, stdout: `${MAIN_A}\trefs/heads/main\n`, timedOut: true })).toBeNull();
+  });
+});
+
+describe('readIterationHandoff', () => {
+  it('reads only the file it is handed, so a newer done handoff elsewhere cannot steer the run', () => {
+    // The driver reads one path and nothing else; selection never looks at a folder.
+    const named = writtenAfterStart(VALID_FIELDS);
+
+    expect(named).toEqual({ status: 'handoff', driverNext: 'continue', compound: { kind: 'skipped', detail: 'no new learning' } });
+  });
+
+  it('is not a handoff without the ce-handoff/v1 schema', () => {
+    expect(writtenAfterStart({ driver_next: 'done', compound: 'skipped x' }).status).toBe('not-handoff');
+  });
+
+  it('is not a handoff when the frontmatter never closes, or there is no frontmatter at all', () => {
+    const unclosed = '---\nschema: ce-handoff/v1\ndriver_next: done\n\nbody';
+
+    expect(readIterationHandoff({ text: unclosed, mtimeMs: ITERATION_START + 1 }, ITERATION_START).status).toBe('not-handoff');
+    expect(readIterationHandoff({ text: '# just notes', mtimeMs: ITERATION_START + 1 }, ITERATION_START).status).toBe('not-handoff');
+  });
+
+  it('reads quoted frontmatter values and CRLF line endings', () => {
+    const text = '---\r\nschema: "ce-handoff/v1"\r\ndriver_next: \'done\'\r\ncompound: skipped docs only\r\n---\r\nbody';
+
+    expect(readIterationHandoff({ text, mtimeMs: ITERATION_START + 1 }, ITERATION_START)).toMatchObject({ status: 'handoff', driverNext: 'done' });
+  });
+});
+
+describe('iterationComplete', () => {
+  it('waits while the session has not ended a turn since it wrote the handoff', () => {
+    // Measured in the spike: a session wrote its handoff before its last action.
+    expect(iterationComplete({ iterationStartMs: 10, handoffMtimeMs: 50, turnEndedMtimeMs: 40 })).toBe(false);
+  });
+
+  it('completes once a turn ended after the handoff was written', () => {
+    expect(iterationComplete({ iterationStartMs: 10, handoffMtimeMs: 50, turnEndedMtimeMs: 60 })).toBe(true);
+  });
+
+  it('never completes on the handoff alone, or on a turn end alone', () => {
+    expect(iterationComplete({ iterationStartMs: 10, handoffMtimeMs: 50, turnEndedMtimeMs: null })).toBe(false);
+    expect(iterationComplete({ iterationStartMs: 10, handoffMtimeMs: null, turnEndedMtimeMs: 60 })).toBe(false);
+  });
+
+  it('ignores a handoff left at the path from before the iteration started', () => {
+    expect(iterationComplete({ iterationStartMs: 10, handoffMtimeMs: 5, turnEndedMtimeMs: 60 })).toBe(false);
+  });
+});
+
+describe('session naming and paths', () => {
+  it('names an iteration with the run name and a two-digit iteration number', () => {
+    expect(sessionName('driver-spike-repo', 3)).toBe('driver-spike-repo-03');
+    expect(sessionName('r15-backlog', 12)).toBe('r15-backlog-12');
+  });
+
+  it('derives a run name from assigned work as a short lowercase slug', () => {
+    expect(runNameFromWork('Write the r15 backlog entry (see the 5.1.1 handover)!')).toBe('write-the-r15-backlog-entry-see');
+    expect(runNameFromWork('docs/plans/2026-12-04-1316-feat-session-driver-loop-plan.md')).toBe('2026-12-04-1316-feat-session');
+  });
+
+  it('gives each iteration and each run its own handoff, marker and log paths', () => {
+    const first = iterationPaths({ runStamp: '2026-12-04-180501', runName: 'r15', iteration: 1, markerDir: '/tmp/m' });
+    const second = iterationPaths({ runStamp: '2026-12-04-180501', runName: 'r15', iteration: 2, markerDir: '/tmp/m' });
+    const otherRun = iterationPaths({ runStamp: '2026-12-04-180502', runName: 'r15', iteration: 1, markerDir: '/tmp/m' });
+
+    expect(first.handoff).toBe('docs/handoffs/2026-12-04-180501-r15-01.md');
+    expect(new Set([first.handoff, second.handoff, otherRun.handoff]).size).toBe(3);
+    expect(new Set([first.turnMarker, second.turnMarker, otherRun.turnMarker]).size).toBe(3);
+    expect(first.runLog).toBe(second.runLog);
+    expect(first.runLog).not.toBe(otherRun.runLog);
+  });
+});
+
+describe('the child session launch', () => {
+  const env = childEnvironment(
+    {
+      PATH: 'C:/bin',
+      CLAUDECODE: '1',
+      CLAUDE_CODE_ENTRYPOINT: 'claude-vscode',
+      CLAUDE_CODE_SESSION_ID: 'parent',
+      CLAUDE_CODE_CHILD_SESSION: '1',
+      CLAUDE_AGENT_SDK_VERSION: '1.0',
+      CLAUDE_PID: '42',
+      CLAUDE_EFFORT: 'high',
+      CLAUDE_PROJECT_DIR_HINT: 'kept',
+      CLAUDE_PIDS: 'kept',
+    },
+    { handoffPath: 'docs/handoffs/x-01.md', turnMarkerPath: '/tmp/m/x-01.turn-ended' },
+  );
+
+  it('strips every variable that would make the child a sub-session of the launching one', () => {
+    for (const inherited of ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_AGENT_SDK_VERSION', 'CLAUDE_PID', 'CLAUDE_EFFORT']) {
+      expect(env).not.toHaveProperty(inherited);
+    }
+    expect(env).toMatchObject({ PATH: 'C:/bin', CLAUDE_PROJECT_DIR_HINT: 'kept', CLAUDE_PIDS: 'kept' });
+  });
+
+  it('marks the child unattended and names its handoff and turn-ended marker', () => {
+    expect(env).toMatchObject({
+      TNG_UNATTENDED: '1',
+      TNG_HANDOFF_PATH: 'docs/handoffs/x-01.md',
+      TNG_TURN_MARKER: '/tmp/m/x-01.turn-ended',
+    });
+  });
+
+  it('pins one name on both the session and its Remote Control entry, in a mode that never prompts', () => {
+    const args = claudeArguments({ sessionName: 'r15-02', prompt: 'go', settingsPath: '.claude/session-driver.settings.json' });
+
+    expect(args).toEqual(['--name', 'r15-02', '--remote-control', 'r15-02', '--permission-mode', 'dontAsk', '--settings', '.claude/session-driver.settings.json', 'go']);
+    expect(args.join(' ')).not.toMatch(/bypassPermissions|dangerously-skip-permissions|(^| )-p( |$)|--print/);
+  });
+
+  it('quotes the arguments that carry spaces into one argument line', () => {
+    expect(argumentLine(['--name', 'r15-02', 'read the file'])).toBe('--name r15-02 "read the file"');
+  });
+
+  it.each([['"'], ['%'], ['&'], ['|'], ['<'], ['>'], ['^'], ['\n']])('refuses an argument carrying the line-breaking character %p', (character) => {
+    expect(() => argumentLine([`a${character}b`])).toThrow(/cannot pass/);
+  });
+
+  it('builds a prompt that passes onto the argument line unchanged', () => {
+    const prompt = sessionPrompt({ sessionName: 'r15-02', inputHandoffPath: 'docs/handoffs/in.md', outputHandoffPath: 'docs/handoffs/out.md' });
+
+    expect(() => argumentLine([prompt])).not.toThrow();
+  });
+
+  it('tells the session where its work comes from and where its handover goes, without loading the handoff skill', () => {
+    const prompt = sessionPrompt({ sessionName: 'r15-02', inputHandoffPath: 'docs/handoffs/in.md', outputHandoffPath: 'docs/handoffs/out.md' });
+
+    expect(prompt).toContain('docs/handoffs/in.md');
+    expect(prompt).toContain('docs/handoffs/out.md');
+    expect(prompt).toContain('Do not load the ce-handoff skill');
+    for (const field of ['schema: ce-handoff/v1', 'driver_next', 'compound']) expect(prompt).toContain(field);
+  });
+});
+
+describe('assignedWorkHandoff', () => {
+  it('writes assigned work into a first handoff the driver itself can start from', () => {
+    const text = assignedWorkHandoff({ work: 'Write the r15 backlog entry', created: '2026-12-04T18:00:00.000Z' });
+
+    expect(text).toContain('Write the r15 backlog entry');
+    expect(readIterationHandoff({ text, mtimeMs: 2 }, 1).status).not.toBe('not-handoff');
+  });
+});
+
+describe('parseDriverArguments', () => {
+  it('takes either a handoff or assigned work, never both or neither', () => {
+    expect(() => parseDriverArguments([])).toThrow(/--handoff or --assign/);
+    expect(() => parseDriverArguments(['--handoff', 'a.md', '--assign', 'work'])).toThrow(/--handoff or --assign/);
+  });
+
+  it('accepts a handoff a session outside any driver wrote, which carries no driver_next', () => {
+    expect(parseDriverArguments(['--handoff', 'docs/handoffs/chat.md'])).toMatchObject({ handoff: 'docs/handoffs/chat.md', assign: null });
+  });
+
+  it('defaults to a cap of 8, a no-progress window of 3 and a four-hour iteration limit', () => {
+    expect(parseDriverArguments(['--assign', 'Do the work'])).toMatchObject({
+      assign: 'Do the work',
+      runName: 'do-the-work',
+      maxIterations: 8,
+      noProgressWindow: 3,
+      timeoutMinutes: 240,
+      detach: false,
+    });
+  });
+
+  it('takes the run name, the limits and the detach flag from flags', () => {
+    const config = parseDriverArguments(['--assign', 'x', '--name', 'r15', '--max-iterations', '2', '--no-progress-window', '1', '--timeout-minutes', '30', '--detach']);
+
+    expect(config).toMatchObject({ runName: 'r15', maxIterations: 2, noProgressWindow: 1, timeoutMinutes: 30, detach: true });
+  });
+
+  it('refuses a cap the two-digit session number cannot carry', () => {
+    expect(() => parseDriverArguments(['--assign', 'x', '--max-iterations', '100'])).toThrow(/1 to 99/);
+  });
+});
+
+describe('process tree checks', () => {
+  const table = [
+    { pid: 1, ppid: 0, name: 'explorer.exe', created: 't0' },
+    { pid: 10, ppid: 1, name: 'cmd.exe', created: 't1' },
+    { pid: 11, ppid: 10, name: 'claude.exe', created: 't2' },
+    { pid: 12, ppid: 11, name: 'bash.exe', created: 't3' },
+    { pid: 13, ppid: 12, name: 'codex.exe', created: 't4' },
+    { pid: 20, ppid: 1, name: 'node.exe', created: 't5' },
+  ];
+
+  it('collects the launched window and everything below it, and nothing beside it', () => {
+    expect(descendantsOf(table, 10).map((process) => process.pid).sort()).toEqual([10, 11, 12, 13]);
+  });
+
+  it('reports a process of the closed tree that is still running', () => {
+    const before = descendantsOf(table, 10);
+    const after = [table[0], { ...table[4], ppid: 999 }, table[5]];
+
+    expect(survivingProcesses(before, after).map((process) => process.pid)).toEqual([13]);
+  });
+
+  it('does not mistake a new process that reused a closed PID for a survivor', () => {
+    const before = descendantsOf(table, 10);
+    const after = [{ pid: 13, ppid: 1, name: 'notepad.exe', created: 't9' }];
+
+    expect(survivingProcesses(before, after)).toEqual([]);
+  });
+});
+
+describe('STOP_EXIT_CODES', () => {
+  it('exits 0 only for done, and with a distinct code for every other stop reason', () => {
+    const codes = Object.entries(STOP_EXIT_CODES);
+
+    expect(STOP_EXIT_CODES.done).toBe(0);
+    expect(codes.filter(([, code]) => code === 0).map(([reason]) => reason)).toEqual(['done']);
+    expect(new Set(codes.map(([, code]) => code)).size).toBe(codes.length);
+  });
+});
+
+describe('the turn-ended Stop hook, through the real settings file', () => {
+  interface CommandHook {
+    type: string;
+    command: string;
+  }
+  interface Settings {
+    hooks: Record<string, { matcher?: string; hooks: CommandHook[] }[]>;
+  }
+
+  function stopCommand(): string {
+    const settings = JSON.parse(readFileSync(join(ROOT, '.claude', 'settings.json'), 'utf8')) as Settings;
+    const commands = (settings.hooks.Stop ?? []).flatMap((group) => group.hooks).map((hook) => hook.command);
+    expect(commands).toHaveLength(1);
+    return commands[0];
+  }
+
+  function runStopHook(env: Record<string, string | undefined>): string {
+    return execFileSync('bash', ['-c', stopCommand()], {
+      cwd: join(ROOT, 'src'),
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT, ...env },
+      input: JSON.stringify({ hook_event_name: 'Stop', session_id: 's', stop_hook_active: false }),
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+  }
+
+  let markerDir: string;
+  beforeEach(() => {
+    markerDir = mkdtempSync(join(tmpdir(), 'turn-ended-'));
+  });
+  afterEach(() => rmSync(markerDir, { recursive: true, force: true }));
+
+  it('writes the marker the driver named when a turn ends, silently', () => {
+    const marker = join(markerDir, 'r15-01.turn-ended');
+
+    const output = runStopHook({ TNG_TURN_MARKER: marker });
+
+    expect(existsSync(marker)).toBe(true);
+    expect(output).toBe('');
+  });
+
+  it('exits cleanly and silently in a session the driver did not start', () => {
+    const output = runStopHook({ TNG_TURN_MARKER: undefined });
+
+    expect(output).toBe('');
+  });
+});
