@@ -298,8 +298,10 @@ function driverHandoffInstructions(driver) {
 function driverSection(driver) {
   return [
     'DRIVER SESSION: a session driver started this session, and nobody is at the terminal.',
-    'Nobody answers a question or a permission prompt here, and a denied call stays denied: when',
-    'you need the maintainer, say so in the hand-over with driver_next: needs-maintainer. The',
+    'Nobody answers a question here. The session runs in auto mode: a call its classifier blocks',
+    'comes back with the reason, so adapt; the maintainer can answer a permission prompt over Remote',
+    'Control. When only the maintainer can unblock you, say so in the hand-over with',
+    'driver_next: needs-maintainer. The',
     'hand-over the contract above asks for after a merge, or at any other stop, is the one below.',
     '',
     'ROUTE THE TASK FIRST: before you execute or delegate any of the work,',
