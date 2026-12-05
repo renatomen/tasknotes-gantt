@@ -84,7 +84,7 @@ export function parseCompound(value) {
 }
 
 const ROUTE_CHOICE = kindThenDetail(ROUTE_FORMS);
-const SKILL_THEN_DETAIL = /^(\S+)\s+(\S.*)$/;
+const SKILL_THEN_DETAIL = /^([^\s+]+(?:\+[^\s+]+)*)\s+(\S.*)$/;
 
 export function parseRoute(value) {
   const choice = ROUTE_CHOICE.exec(value ?? '');

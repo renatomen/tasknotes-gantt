@@ -95,7 +95,7 @@ describe('stopDecision', () => {
     },
   );
 
-  it.each([['absent'], [''], ['maybe ce-work why'], ['canonical'], ['canonical ce-work'], ['adapted ce-debug'], ['plain']])(
+  it.each([['absent'], [''], ['maybe ce-work why'], ['canonical'], ['canonical ce-work'], ['adapted ce-debug'], ['plain'], ['canonical + the task is small'], ['adapted ce-debug+ no repro'], ['canonical +atdd-build why']])(
     'calls a route of %p invalid-handoff, since which skill the session entered through, and why, is mandatory',
     (value) => {
       const fields: Record<string, string> = { schema: 'ce-handoff/v1', driver_next: 'continue', compound: 'skipped nothing learned' };

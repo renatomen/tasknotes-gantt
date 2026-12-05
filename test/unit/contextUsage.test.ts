@@ -1,5 +1,5 @@
 import { contextUsageOf, wrapupThreshold } from '../../scripts/context-usage.mjs';
-import { boundaryRows, calibrationReport, calibrationVerdict } from '../../scripts/context-usage-calibration.mjs';
+import { boundaryRows, calibrationReport, calibrationVerdict, transcriptLines } from '../../scripts/context-usage-calibration.mjs';
 
 /**
  * Whether a wrap-up hook can fire ahead of compaction is decided on real
@@ -119,6 +119,14 @@ describe('boundaryRows', () => {
   });
 });
 
+describe('transcriptLines', () => {
+  it('decodes a transcript line by line, keeping multibyte text and a last line with no newline', () => {
+    const bytes = Buffer.from('{"a":"é"}\n{"b":1}\n{"c":2}', 'utf8');
+
+    expect([...transcriptLines(bytes)]).toEqual(['{"a":"é"}', '{"b":1}', '{"c":2}']);
+  });
+});
+
 describe('calibrationVerdict', () => {
   it('fails a pair whose reading differs from preTokens by 6%, and passes one that differs by 2%', () => {
     const sixPercent = compactionAfter([150_000, 188_000], { version: OLDER, preTokens: 200_000 });
@@ -143,6 +151,19 @@ describe('calibrationVerdict', () => {
     const olderPaired = compactionAfter([185_000, 190_000], { version: OLDER, preTokens: 191_000 });
 
     expect(failureKinds([subagent, olderPaired])).toEqual(['unsampled']);
+  });
+
+  it('fails an automatic compaction on the installed version at or below the threshold, though both readings reached it', () => {
+    const early = compactionAfter([180_000, 180_000], { preTokens: 179_000 });
+
+    expect(failureKinds([early, INSTALLED_SAMPLE])).toEqual(['early-compaction']);
+  });
+
+  it('fails an automatic compaction on the installed version that records no preTokens to compare with', () => {
+    const uncounted = [assistant(185_000), assistant(190_000), JSON.stringify({ type: 'system', subtype: 'compact_boundary', isSidechain: false, version: INSTALLED, compactMetadata: { trigger: 'auto' } })];
+    const olderPaired = compactionAfter([185_000, 190_000], { version: OLDER, preTokens: 191_000 });
+
+    expect(failureKinds([uncounted, olderPaired])).toEqual(['early-compaction']);
   });
 
   it('fails when only the last reading crossed the threshold, since the hook may lag that one', () => {

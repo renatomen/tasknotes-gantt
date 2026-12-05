@@ -20,7 +20,7 @@ origin: docs/handoffs/2026-12-04-tasknotes-5-1-1-merged.md
   2. PR 2: U1.
   3. PR 3: U2 and U4.
   4. PR 4: U3.
-  5. PR 5: U5, once U2's probe passes.
+  5. PR 5: U5, whose hooks are built once U2's probe passes after U5's re-plan.
   The r15 backlog entry (the handover's priority 2) lands as its own small docs PR after PR 2 merges. It sits outside this plan's units and is the first natural job for a real driver run.
 - **Stop conditions:**
   - U2's calibration probe fails (KTD9): the usage sum cannot be read, or a compaction on the installed Claude Code version fired below the wrap-up threshold. Re-plan the threshold rule before U5 builds the hooks.
@@ -407,9 +407,7 @@ Waits on: PR 2, needed before this group starts (it uses the U1 predicate). Merg
 
 ### PR 5: hand over before compaction
 
-Waits on, both needed before this group starts:
-- PR 3 (it uses U2's reader and threshold);
-- a passing run of U2's probe on the installed Claude Code version, after the re-plan below.
+Waits on: PR 3, needed before this group starts (it uses U2's reader and threshold). The hook code inside it waits on a passing run of U2's probe on the installed Claude Code version, which U5's first step re-plans and re-runs.
 
 ### U5. Wrap-up hook and PreCompact snapshot
 

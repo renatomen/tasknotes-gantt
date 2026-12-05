@@ -29,12 +29,23 @@ function parsedEntry(line) {
   }
 }
 
+/** Decoded one line at a time: a whole transcript can outgrow the longest string Node can hold. */
+export function* transcriptLines(bytes) {
+  let start = 0;
+  while (start < bytes.length) {
+    const newline = bytes.indexOf(0x0a, start);
+    const end = newline === -1 ? bytes.length : newline;
+    yield bytes.toString('utf8', start, end);
+    start = end + 1;
+  }
+}
+
 /**
  * One row per compaction in one transcript, with the last two main-chain
  * readings since the previous compaction. The hook may see the transcript one
  * entry late, so the second-to-last reading is the latest it surely saw.
  *
- * @param {string[]} lines
+ * @param {Iterable<string>} lines
  */
 export function boundaryRows(lines) {
   const rows = [];
@@ -87,7 +98,8 @@ export function calibrationVerdict(rows, { installedVersion, threshold }) {
   const sampled = mainChain.filter((row) => row.trigger === 'auto' && row.version === installedVersion);
   if (sampled.length === 0) failures.push({ kind: 'unsampled', installedVersion });
   for (const row of sampled) {
-    if (row.secondLastReading == null || row.secondLastReading < threshold) failures.push({ kind: 'below-threshold', row });
+    if (row.preTokens == null || row.preTokens <= threshold) failures.push({ kind: 'early-compaction', row });
+    else if (row.secondLastReading == null || row.secondLastReading < threshold) failures.push({ kind: 'below-threshold', row });
   }
   return { passed: failures.length === 0, failures, rows };
 }
@@ -105,6 +117,8 @@ function describeFailure(failure, threshold) {
       return `no automatic compaction is recorded on the installed version ${failure.installedVersion}`;
     case 'divergence':
       return `${row.version} ${row.trigger}: reading ${row.lastReading} differs from preTokens ${row.preTokens} by ${formatPercent(failure.divergence)}`;
+    case 'early-compaction':
+      return `${row.version} ${row.trigger}: preTokens ${row.preTokens} is not above the threshold ${threshold}`;
     case 'below-threshold':
       return `${row.version} ${row.trigger}: second-to-last reading ${row.secondLastReading} is below the threshold ${threshold} (preTokens ${row.preTokens})`;
   }
@@ -149,7 +163,7 @@ function main(argv) {
   const settings = { installedVersion: installedClaudeVersion(), threshold: wrapupThreshold() };
   const rows = transcriptFiles(projectsDir).flatMap((file) => {
     const bytes = readFileSync(file);
-    return bytes.includes('compact_boundary') ? boundaryRows(bytes.toString('utf8').split('\n')) : [];
+    return bytes.includes('compact_boundary') ? boundaryRows(transcriptLines(bytes)) : [];
   });
   const verdict = calibrationVerdict(rows, settings);
   console.log(calibrationReport(verdict, settings));
