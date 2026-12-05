@@ -207,12 +207,14 @@ export function sessionPrompt({ sessionName: name, inputHandoffPath, outputHando
     `Read the file at ${inputHandoffPath} and continue the work it describes.`,
     'Do not load the ce-handoff skill.',
     'Before you execute or delegate any of that work, pick the compound-engineering skill that fits it,',
-    'plus the ATDD skills where tests are involved, and invoke it through the Skill tool as your first action,',
-    'as written or adapted for this task; leave that workflow only when it would harm the task.',
+    'plus the ATDD skills where tests are involved (msec:atdd-build, msec:atdd-review), and',
+    'invoke it through the Skill tool as the first action of the task, after the heartbeat setup',
+    'the session-start contract asks for, as written or adapted for this task;',
+    'leave that workflow only when it would harm the task.',
     `When you stop, write your hand-over LAST, to ${outputHandoffPath}, with frontmatter`,
     `schema: ${HANDOFF_SCHEMA}, driver_next: ${spokenList(DRIVER_NEXT_VALUES)},`,
     `compound: ${spokenList(spokenForms(COMPOUND_FORMS, capitalized))}, and`,
-    `route: ${spokenList(spokenForms(ROUTE_FORMS, capitalized))}.`,
+    `route: ${spokenList(spokenForms(ROUTE_FORMS, capitalized))} (join several skills with +).`,
     'Nobody answers questions here: when you need the maintainer, say so in that hand-over with driver_next: needs-maintainer.',
   ].join(' ');
 }

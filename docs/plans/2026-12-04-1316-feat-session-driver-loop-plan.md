@@ -45,14 +45,14 @@ The maintainer wants unattended multi-hour runs, but today every run needs a per
 **Driver**
 
 - R1. Each iteration starts a fresh, interactive Claude Code session in its own console window, whose prompt names one handoff file directly, never `/ce-handoff resume`, which stops for confirmation. The first iteration starts from a handoff file, or from work the maintainer assigns, which the driver writes into a first handoff itself.
-- R2. Every handoff a driver session writes carries `driver_next: continue | needs-maintainer | done` and `compound: ran <path> | skipped <reason> | deferred <candidate>`, the ending session's judgment on ce-compound, in its frontmatter.
+- R2. Every handoff a driver session writes carries `driver_next: continue | needs-maintainer | done` and `compound: ran <path> | skipped <reason> | deferred <candidate>`, the ending session's judgment on ce-compound, in its frontmatter, together with R15's `route`.
 - R3. The driver stops when any stop condition in KTD3 holds, and the stop decision is a pure function covered by unit tests.
 - R4. The driver marks its sessions as unattended, so hooks can tell them from interactive sessions.
 - R5. The driver never runs a session with permission checks bypassed; an unattended session denies a call that would prompt instead of waiting on it.
 - R6. The driver records each iteration's outcome and the final stop reason where the maintainer reads them: a run log and the driver's exit code.
 - R13. An unattended session waits on CI, the hosted review and peer-review rounds through the heartbeat contract any interactive session follows, and the driver closes it only after a turn has ended after its handoff.
 - R14. Every driver session can be watched and steered like any chat: it runs in its own window under the name `<run>-NN`, pinned on both `--name` and `--remote-control`, and the driver leaves it open on every stop except `continue`.
-- R15. Before a driver session executes or delegates any task, it picks the compound-engineering skill or command that fits the goal (`ce-work`, `ce-debug`, `ce-plan`, `ce-code-review` and others), plus the ATDD skills where tests are involved. It invokes that skill as its first action, run as written or adapted for the task, and leaves that workflow only when the workflow would harm the task. Its handoff records the choice and the reason in a `route` field, and a missing or malformed `route` stops the run.
+- R15. Before a driver session executes or delegates any task, it picks the compound-engineering skill or command that fits the goal (`ce-work`, `ce-debug`, `ce-plan`, `ce-code-review` and others), plus the ATDD skills where tests are involved. It invokes that skill as the first action of the task, right after the heartbeat setup, run as written or adapted for the task, and leaves that workflow only when the workflow would harm the task. Its handoff records the choice and the reason in a `route` field, and a missing or malformed `route` stops the run.
 
 **Hand over before compaction**
 
@@ -152,7 +152,7 @@ The maintainer wants unattended multi-hour runs, but today every run needs a per
 - KTD11. **The new hooks are registered in `.claude/settings.json` with the SessionStart hook's command form, `node "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/scripts/<name>.mjs"`.** That form is already proven through the real settings file by `test/unit/sessionStartHook.test.ts`. PostToolUse uses the `*` matcher. The form is bash syntax: under a PowerShell-only install `${VAR:-$(...)}` does not expand and the new hooks, like the SessionStart hook, silently do nothing. That gap is the open backlog entry on the SessionStart command form, and its fix covers every hook registered this way at once; this plan neither fixes nor widens the class beyond adding two members to it, and U5's PR names both in that entry.
 - KTD12. **PR 1 also carries the origin handover commits `330b83c3` and `0e341e2b`.** Cohesion reason: the handover is this plan's origin document, both commits are docs-only, and a separate PR for them would only repeat the review gate.
 - KTD13. **The routing step lives in the driver's prompt and in the driver section of the session-start contract, and the handoff's `route` field makes it checkable.**
-  - **Why the session invokes the skill, not the driver.** A slash command runs only when it is the prompt itself, and text inside a handoff is only read. Only the session reads the work, so the driver cannot pick the skill. The prompt therefore tells the session to invoke the fitting skill through its Skill tool as its first action. The `Skill` tool is already on the driver allowlist (KTD4).
+  - **Why the session invokes the skill, not the driver.** A slash command runs only when it is the prompt itself, and text inside a handoff is only read. Only the session reads the work, so the driver cannot pick the skill. The prompt therefore tells the session to invoke the fitting skill through its Skill tool as the first action of the task. The `Skill` tool is already on the driver allowlist (KTD4).
   - **The field's three forms:**
     - `canonical <skill> <reason>`: the skill runs as written;
     - `adapted <skill> <adaptation and reason>`: the skill runs with stated adaptations for this task;
@@ -189,7 +189,7 @@ The session-start contract each session receives (KTD5):
 | Compacted? | Unattended? | Contract |
 |---|---|---|
 | no | no | delivery contract, unchanged |
-| no | yes | the delivery contract, heartbeat included (an interactive session's crons fire while it is idle), plus the driver section: where the handoff goes, its three fields, written last, after the ce-compound judgment (U1) |
+| no | yes | the delivery contract, heartbeat included (an interactive session's crons fire while it is idle), plus the driver section: where the handoff goes, its fields, written last, after the ce-compound judgment (U1), and the routing step (U4) |
 | yes | yes | sweep heartbeats, read state, write the `driver_next` handoff, stop (U1) |
 | yes | no | sweep heartbeats, read state, continue if the maintainer explicitly asked, otherwise ask; the delivery steps apply only after an explicit request (U3) |
 
@@ -343,7 +343,7 @@ Waits on: PR 2, needed before this group starts (U4 changes U1's prompt, contrac
 **Approach:**
 1. Add the field's forms beside `COMPOUND_FORMS`, where the driver and the hook already share the handoff vocabulary (KTD13).
 2. The driver reads `route` with `driver_next` and `compound`. A missing or malformed one is `invalid-handoff`.
-3. The prompt tells the session to pick the fitting skill before it executes or delegates anything, to invoke it through its Skill tool as its first action, and to record the choice and the reason in `route`.
+3. The prompt tells the session to pick the fitting skill before it executes or delegates anything, to invoke it through its Skill tool as the first action of the task, and to record the choice and the reason in `route`.
 4. The driver section of the uncompacted unattended contract carries the same step, because the prompt can be lost to a compaction while the hook output returns with every session start. The handoff instructions that both unattended contracts share name the field.
 
 **Execution note:** Test-first: the stop-decision and contract cases fail before the code changes.
@@ -354,10 +354,10 @@ Waits on: PR 2, needed before this group starts (U4 changes U1's prompt, contrac
 - A `route` that is absent, empty, of an unknown kind, or `canonical` or `adapted` without both a skill and a reason, or `plain` without a reason, yields `invalid-handoff`.
 - `canonical ce-work <reason>`, `adapted ce-debug+atdd-build <adaptation and reason>` and `plain <reason>` pass.
 - `readIterationHandoff` returns the parsed route beside `driver_next` and `compound`.
-- The prompt tells the session to invoke the fitting skill as its first action, names the field and its three forms, and still passes onto the argument line unchanged.
+- The prompt tells the session to invoke the fitting skill as the first action of the task, names the field and its three forms, and still passes onto the argument line unchanged.
 - Uncompacted and unattended: the driver section carries the routing step and the field. Compacted and unattended: the handoff instructions name the field. No mark: no routing step.
 
-**Verification:** The unit tests pass. The first real driver run after this PR shows the session's first action is a Skill call, and the PR that records that run quotes its `route`.
+**Verification:** The unit tests pass. The first real driver run after this PR shows the session's first task action, after the heartbeat setup, is a Skill call, and the PR that records that run quotes its `route`.
 
 ### PR 4: the compaction rule
 

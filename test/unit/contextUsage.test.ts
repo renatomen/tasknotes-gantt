@@ -25,11 +25,19 @@ function assistant(total: number, { sidechain = false } = {}): string {
   return JSON.stringify({ type: 'assistant', isSidechain: sidechain, message: { usage: usageOf(total) } });
 }
 
-function boundary({ version = INSTALLED, trigger = 'auto', preTokens, sidechain = false }: { version?: string; trigger?: string; preTokens: number; sidechain?: boolean }): string {
-  return JSON.stringify({ type: 'system', subtype: 'compact_boundary', isSidechain: sidechain, version, compactMetadata: { trigger, preTokens, precomputed: true } });
+interface Compaction {
+  version?: string;
+  trigger?: string;
+  preTokens: number;
+  sidechain?: boolean;
+  precomputed?: boolean;
 }
 
-function compactionAfter(readings: number[], compaction: { version?: string; trigger?: string; preTokens: number }): string[] {
+function boundary({ version = INSTALLED, trigger = 'auto', preTokens, sidechain = false, precomputed = true }: Compaction): string {
+  return JSON.stringify({ type: 'system', subtype: 'compact_boundary', isSidechain: sidechain, version, compactMetadata: { trigger, preTokens, precomputed } });
+}
+
+function compactionAfter(readings: number[], compaction: Compaction): string[] {
   return [...readings.map((total) => assistant(total)), boundary(compaction)];
 }
 
@@ -71,6 +79,15 @@ describe('wrapupThreshold', () => {
     expect(wrapupThreshold({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '100000' })).toBe(45_000);
     expect(wrapupThreshold({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '100000', TNG_WRAPUP_TOKENS: '150000' })).toBe(150_000);
   });
+
+  it('never rises above 180,000 for a larger auto-compact window', () => {
+    expect(wrapupThreshold({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '1000000' })).toBe(180_000);
+  });
+
+  it('ignores a TNG_WRAPUP_TOKENS that is not a positive count', () => {
+    expect(wrapupThreshold({ TNG_WRAPUP_TOKENS: '-5' })).toBe(180_000);
+    expect(wrapupThreshold({ TNG_WRAPUP_TOKENS: 'abc' })).toBe(180_000);
+  });
 });
 
 describe('boundaryRows', () => {
@@ -81,6 +98,12 @@ describe('boundaryRows', () => {
       expect.objectContaining({ version: OLDER, trigger: 'auto', preTokens: 171_000, lastReading: 170_000, secondLastReading: 150_000 }),
       expect.objectContaining({ version: INSTALLED, trigger: 'auto', preTokens: 192_000, lastReading: 190_000, secondLastReading: 60_000 }),
     ]);
+  });
+
+  it('starts each compaction’s readings afresh, never carrying one over from before the previous compaction', () => {
+    const [, row] = boundaryRows([...compactionAfter([150_000, 170_000], { preTokens: 171_000 }), ...compactionAfter([60_000], { preTokens: 61_000 })]);
+
+    expect(row).toMatchObject({ lastReading: 60_000, secondLastReading: null });
   });
 
   it('ignores a later sidechain reading in favor of the main-chain one', () => {
@@ -103,6 +126,10 @@ describe('calibrationVerdict', () => {
 
     expect(failureKinds([sixPercent, INSTALLED_SAMPLE])).toEqual(['divergence']);
     expect(failureKinds([twoPercent, INSTALLED_SAMPLE])).toEqual([]);
+  });
+
+  it('fails a corpus with no compaction at all, as unpaired and unsampled', () => {
+    expect(failureKinds([[assistant(150_000)]])).toEqual(['no-pair', 'unsampled']);
   });
 
   it('fails when no compaction could be paired with a reading at all', () => {
@@ -155,5 +182,19 @@ describe('calibrationReport', () => {
 
     expect(report).toContain(`FAILED: no automatic compaction is recorded on the installed version ${INSTALLED}`);
     expect(report.at(-1)).toBe('VERDICT: FAIL');
+  });
+
+  it('lists every compaction in version order, with its readings, divergence and whether it was precomputed', () => {
+    const installed = compactionAfter([185_000, 190_000], { preTokens: 191_000 });
+    const olderUnpaired = [boundary({ version: OLDER, preTokens: 171_000, precomputed: false })];
+    const settings = { installedVersion: INSTALLED, threshold: THRESHOLD };
+
+    const report = calibrationReport(verdictOf([installed, olderUnpaired]), settings).split('\n');
+
+    const header = report.indexOf('version | trigger | precomputed | preTokens | last reading | second-to-last | divergence | subagent');
+    expect(report.slice(header + 1, header + 3)).toEqual([
+      `${OLDER} | auto | false | 171000 |  |  | - | false`,
+      `${INSTALLED} | auto | true | 191000 | 190000 | 185000 | 0.5% | false`,
+    ]);
   });
 });

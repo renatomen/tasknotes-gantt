@@ -332,8 +332,10 @@ describe('the child session launch', () => {
     const prompt = sessionPrompt({ sessionName: 'r15-02', inputHandoffPath: 'docs/handoffs/in.md', outputHandoffPath: 'docs/handoffs/out.md' });
 
     expect(prompt).toContain('pick the compound-engineering skill that fits it');
-    expect(prompt).toContain('invoke it through the Skill tool as your first action');
+    expect(prompt).toContain('plus the ATDD skills where tests are involved');
+    expect(prompt).toContain('invoke it through the Skill tool as the first action of the task, after the heartbeat setup');
     expect(prompt).toContain('only when it would harm the task');
+    expect(prompt).toContain('join several skills with +');
     for (const form of ['route: canonical SKILL REASON', 'adapted SKILL ADAPTATION-AND-REASON', 'plain REASON']) expect(prompt).toContain(form);
   });
 });

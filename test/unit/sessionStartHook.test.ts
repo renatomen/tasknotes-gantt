@@ -501,6 +501,7 @@ describe('driver sessions', () => {
 
   const DRIVER = { TNG_UNATTENDED: '1', TNG_HANDOFF_PATH: HANDOFF };
   const ROUTE_STEP = 'ROUTE THE TASK FIRST';
+  const ROUTE_BODY = 'pick the compound-engineering skill that fits it';
   const ROUTE_FIELD = 'route: canonical <skill> <reason> | adapted <skill> <adaptation and reason> | plain <reason>';
 
   it('reads an unset or empty mark, or 0, as interactive, and any other value as unattended', () => {
@@ -545,6 +546,7 @@ describe('driver sessions', () => {
 
     expect(output).toContain('pick the compound-engineering skill that fits it');
     expect(output).toContain('invoke it through the Skill tool as the first action of the task');
+    expect(output).toContain('join several skills with +');
     expect(output).toContain(ROUTE_FIELD);
     expect(positionOf(output, 'CronCreate')).toBeLessThan(positionOf(output, ROUTE_STEP));
     expect(positionOf(output, ROUTE_STEP)).toBeLessThan(positionOf(output, 'judge whether ce-compound applies'));
@@ -560,7 +562,9 @@ describe('driver sessions', () => {
     expect(output).toContain(HANDOFF);
     expect(output).toContain('driver_next');
     expect(output).toContain(ROUTE_FIELD);
+    expect(output).toContain('otherwise plain, saying the compaction lost it');
     expect(output).not.toContain(ROUTE_STEP);
+    expect(output).not.toContain(ROUTE_BODY);
   });
 
   it('stops a compacted driver session’s own background commands before it writes the hand-over', () => {
@@ -587,6 +591,7 @@ describe('driver sessions', () => {
       expect(output).not.toContain(HANDOFF);
       expect(output).not.toContain('driver_next');
       expect(output).not.toContain(ROUTE_STEP);
+      expect(output).not.toContain(ROUTE_BODY);
       expect(output).not.toContain(ROUTE_FIELD);
     }
   });
