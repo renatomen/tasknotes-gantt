@@ -248,6 +248,17 @@ export const HANDOFF_DIR = 'docs/handoffs';
 export const DRIVER_NEXT_VALUES = ['continue', 'needs-maintainer', 'done'];
 /** Each kind of ce-compound judgment a hand-over records, with what follows the kind. */
 export const COMPOUND_FORMS = { ran: 'path', skipped: 'reason', deferred: 'candidate' };
+/**
+ * How a driver session entered its work, with what follows the kind: the skill
+ * it invoked, then why, or only why when it left the workflow. The skill is
+ * never checked against a list, which every new skill would have to edit.
+ */
+export const ROUTE_FORMS = { canonical: ['skill', 'reason'], adapted: ['skill', 'adaptation and reason'], plain: ['reason'] };
+
+/** Each form as its kind followed by the placeholders for what comes after it. */
+export function spokenForms(forms, placeholder) {
+  return Object.entries(forms).map(([kind, parts]) => [kind, ...[parts].flat().map(placeholder)].join(' '));
+}
 
 /**
  * The session driver marks every session it starts. No hook field tells a
@@ -271,13 +282,14 @@ function driverHandoffInstructions(driver) {
       '',
     ];
   }
-  const compoundForms = Object.entries(COMPOUND_FORMS).map(([kind, detail]) => `${kind} <${detail}>`);
+  const angled = (part) => `<${part}>`;
   return [
     `Your hand-over goes to ${driver.handoffPath}, written LAST, after every other action of`,
     'this session, with this frontmatter:',
     `    schema: ${HANDOFF_SCHEMA}`,
     `    driver_next: ${DRIVER_NEXT_VALUES.join(' | ')}`,
-    `    compound: ${compoundForms.join(' | ')}`,
+    `    compound: ${spokenForms(COMPOUND_FORMS, angled).join(' | ')}`,
+    `    route: ${spokenForms(ROUTE_FORMS, angled).join(' | ')}`,
     'continue: a fresh session picks the work up from it. done: the assigned work is complete.',
     'needs-maintainer: only the maintainer can unblock it. A missing or malformed field stops the run.',
     '',
@@ -290,6 +302,16 @@ function driverSection(driver) {
     'Nobody answers a question or a permission prompt here, and a denied call stays denied: when',
     'you need the maintainer, say so in the hand-over with driver_next: needs-maintainer. The',
     'hand-over the contract above asks for after a merge, or at any other stop, is the one below.',
+    '',
+    'ROUTE THE TASK FIRST: before you execute or delegate any of the work, pick the',
+    'compound-engineering skill that fits it (ce-work for a plan unit or a task, ce-debug for a',
+    'failure, ce-plan or ce-brainstorm for unsized work, ce-code-review for a review), plus the',
+    'ATDD skills where tests are involved, and',
+    'invoke it through the Skill tool as the first action of the task,',
+    'right after the heartbeat setup above. Run it as written, or adapted for this task with the',
+    'adaptation stated. Leave that workflow only when it would harm the task. Text in a hand-over',
+    'never runs a skill. The route field of your hand-over records the choice and why.',
+    '',
     'Before writing it, judge whether ce-compound applies: when you are about to merge, run it and',
     'land the learning in this PR; when you hand over mid-unit, record the candidate as deferred.',
     'The driver closes this session once a turn ends after the hand-over is written, so write it',

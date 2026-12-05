@@ -500,6 +500,8 @@ describe('driver sessions', () => {
   }
 
   const DRIVER = { TNG_UNATTENDED: '1', TNG_HANDOFF_PATH: HANDOFF };
+  const ROUTE_STEP = 'ROUTE THE TASK FIRST';
+  const ROUTE_FIELD = 'route: canonical <skill> <reason> | adapted <skill> <adaptation and reason> | plain <reason>';
 
   it('reads an unset or empty mark, or 0, as interactive, and any other value as unattended', () => {
     expect(isUnattended({})).toBe(false);
@@ -538,6 +540,15 @@ describe('driver sessions', () => {
     expect(output).toContain('a session left open must not act on its own');
   });
 
+  it('routes an uncompacted driver session’s task through the fitting skill before any work, and asks it to say which and why', () => {
+    const output = runHookAs('startup', DRIVER);
+
+    expect(output).toContain(ROUTE_STEP);
+    expect(output).toContain('invoke it through the Skill tool as the first action of the task');
+    expect(output).toContain(ROUTE_FIELD);
+    expect(positionOf(output, ROUTE_STEP)).toBeLessThan(positionOf(output, HANDOFF));
+  });
+
   it('hands a compacted driver session over and stops, delivering nothing', () => {
     const output = runHookAs('compact', DRIVER);
 
@@ -547,6 +558,8 @@ describe('driver sessions', () => {
     for (const delivery of DELIVERY_COMMANDS) expect(output).not.toContain(delivery);
     expect(output).toContain(HANDOFF);
     expect(output).toContain('driver_next');
+    expect(output).toContain(ROUTE_FIELD);
+    expect(output).not.toContain(ROUTE_STEP);
   });
 
   it('stops a compacted driver session’s own background commands before it writes the hand-over', () => {
@@ -572,6 +585,8 @@ describe('driver sessions', () => {
       expect(output).not.toContain('DRIVER SESSION');
       expect(output).not.toContain(HANDOFF);
       expect(output).not.toContain('driver_next');
+      expect(output).not.toContain(ROUTE_STEP);
+      expect(output).not.toContain(ROUTE_FIELD);
     }
   });
 });

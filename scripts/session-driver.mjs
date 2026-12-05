@@ -15,9 +15,9 @@ import { appendFileSync, existsSync, readFileSync, rmSync, statSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { COMPOUND_FORMS, DRIVER_NEXT_VALUES, HANDOFF_DIR, HANDOFF_SCHEMA, projectRoot } from './session-start-context.mjs';
+import { COMPOUND_FORMS, DRIVER_NEXT_VALUES, HANDOFF_DIR, HANDOFF_SCHEMA, ROUTE_FORMS, projectRoot, spokenForms } from './session-start-context.mjs';
 
-export { COMPOUND_FORMS, DRIVER_NEXT_VALUES, HANDOFF_SCHEMA };
+export { COMPOUND_FORMS, DRIVER_NEXT_VALUES, HANDOFF_SCHEMA, ROUTE_FORMS };
 export const SETTINGS_PATH = '.claude/session-driver.settings.json';
 const CONTINUE = 'continue';
 
@@ -78,12 +78,25 @@ export function parseCompound(value) {
   return match ? { kind: match[1], detail: match[2] } : null;
 }
 
+const ROUTE_CHOICE = new RegExp(String.raw`^(${Object.keys(ROUTE_FORMS).join('|')})\s+(\S.*)$`);
+const SKILL_THEN_DETAIL = /^(\S+)\s+(\S.*)$/;
+
+/** How the session entered its work: `canonical <skill> <reason>`, `adapted <skill> <adaptation and reason>` or `plain <reason>`. */
+export function parseRoute(value) {
+  const choice = ROUTE_CHOICE.exec(value ?? '');
+  if (!choice) return null;
+  const [, kind, rest] = choice;
+  if (ROUTE_FORMS[kind].length === 1) return { kind, skill: null, detail: rest };
+  const named = SKILL_THEN_DETAIL.exec(rest);
+  return named ? { kind, skill: named[1], detail: named[2] } : null;
+}
+
 /** @param {{ text: string, mtimeMs: number } | null} file */
 export function readIterationHandoff(file, iterationStartMs) {
   if (!file || file.mtimeMs <= iterationStartMs) return { status: 'none' };
   const fields = parseFrontmatter(file.text);
   if (!fields || fields.schema !== HANDOFF_SCHEMA) return { status: 'not-handoff' };
-  return { status: 'handoff', driverNext: fields.driver_next, compound: parseCompound(fields.compound) };
+  return { status: 'handoff', driverNext: fields.driver_next, compound: parseCompound(fields.compound), route: parseRoute(fields.route) };
 }
 
 export function iterationComplete({ iterationStartMs, handoffMtimeMs, turnEndedMtimeMs }) {
@@ -115,7 +128,7 @@ export function stopDecision(observed, { maxIterations, noProgressWindow }) {
   if (observed.remoteMain == null) return 'remote-unreadable';
   if (observed.sessionExited) return 'session-failed';
   if (handoff.status !== 'handoff') return 'no-new-handoff';
-  if (!DRIVER_NEXT_VALUES.includes(handoff.driverNext) || !handoff.compound) return 'invalid-handoff';
+  if (!DRIVER_NEXT_VALUES.includes(handoff.driverNext) || !handoff.compound || !handoff.route) return 'invalid-handoff';
   if (handoff.driverNext !== CONTINUE) return handoff.driverNext;
   if (observed.iteration >= maxIterations) return 'iteration-cap';
   if (unchangedAcross(observed.remoteHistory, noProgressWindow)) return 'no-progress';
@@ -178,15 +191,23 @@ function spokenList(items) {
   return `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`;
 }
 
+/** Placeholders in capitals, because angle brackets cannot cross the argument line. */
+function capitalized(part) {
+  return part.toUpperCase().replaceAll(' ', '-');
+}
+
 export function sessionPrompt({ sessionName: name, inputHandoffPath, outputHandoffPath }) {
-  const compoundForms = Object.entries(COMPOUND_FORMS).map(([kind, detail]) => `${kind} ${detail.toUpperCase()}`);
   return [
     `Unattended driver session ${name}.`,
     `Read the file at ${inputHandoffPath} and continue the work it describes.`,
     'Do not load the ce-handoff skill.',
+    'Before you execute or delegate any of that work, pick the compound-engineering skill that fits it,',
+    'plus the ATDD skills where tests are involved, and invoke it through the Skill tool as your first action,',
+    'as written or adapted for this task; leave that workflow only when it would harm the task.',
     `When you stop, write your hand-over LAST, to ${outputHandoffPath}, with frontmatter`,
-    `schema: ${HANDOFF_SCHEMA}, driver_next: ${spokenList(DRIVER_NEXT_VALUES)}, and`,
-    `compound: ${spokenList(compoundForms)}.`,
+    `schema: ${HANDOFF_SCHEMA}, driver_next: ${spokenList(DRIVER_NEXT_VALUES)},`,
+    `compound: ${spokenList(spokenForms(COMPOUND_FORMS, capitalized))}, and`,
+    `route: ${spokenList(spokenForms(ROUTE_FORMS, capitalized))}.`,
     'Nobody answers questions here: when you need the maintainer, say so in that hand-over with driver_next: needs-maintainer.',
   ].join(' ');
 }

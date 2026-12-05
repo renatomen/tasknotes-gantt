@@ -42,7 +42,8 @@ function handoffText(fields: Record<string, string>): string {
   return ['---', ...lines, '---', '', '# Hand-over', '', 'What happened.'].join('\n');
 }
 
-const VALID_FIELDS = { schema: 'ce-handoff/v1', driver_next: 'continue', compound: 'skipped no new learning' };
+const VALID_ROUTE = 'canonical ce-work the hand-over names a plan unit';
+const VALID_FIELDS = { schema: 'ce-handoff/v1', driver_next: 'continue', compound: 'skipped no new learning', route: VALID_ROUTE };
 
 function writtenAfterStart(fields: Record<string, string>) {
   return readIterationHandoff({ text: handoffText(fields), mtimeMs: ITERATION_START + 1 }, ITERATION_START);
@@ -78,7 +79,7 @@ describe('stopDecision', () => {
   });
 
   it.each([['absent'], [''], ['maybe']])('calls a driver_next of %p invalid-handoff, not no-new-handoff', (value) => {
-    const fields: Record<string, string> = { schema: 'ce-handoff/v1', compound: 'skipped nothing learned' };
+    const fields: Record<string, string> = { schema: 'ce-handoff/v1', compound: 'skipped nothing learned', route: VALID_ROUTE };
     if (value !== 'absent') fields.driver_next = value;
 
     expect(stopDecision(observed({ handoff: writtenAfterStart(fields) }), LIMITS)).toBe('invalid-handoff');
@@ -87,12 +88,32 @@ describe('stopDecision', () => {
   it.each([['absent'], [''], ['maybe something'], ['ran'], ['skipped']])(
     'calls a compound field of %p invalid-handoff, since the judgment is mandatory',
     (value) => {
-      const fields: Record<string, string> = { schema: 'ce-handoff/v1', driver_next: 'continue' };
+      const fields: Record<string, string> = { schema: 'ce-handoff/v1', driver_next: 'continue', route: VALID_ROUTE };
       if (value !== 'absent') fields.compound = value;
 
       expect(stopDecision(observed({ handoff: writtenAfterStart(fields) }), LIMITS)).toBe('invalid-handoff');
     },
   );
+
+  it.each([['absent'], [''], ['maybe ce-work why'], ['canonical'], ['canonical ce-work'], ['adapted ce-debug'], ['plain']])(
+    'calls a route of %p invalid-handoff, since which skill the session entered through, and why, is mandatory',
+    (value) => {
+      const fields: Record<string, string> = { schema: 'ce-handoff/v1', driver_next: 'continue', compound: 'skipped nothing learned' };
+      if (value !== 'absent') fields.route = value;
+
+      expect(stopDecision(observed({ handoff: writtenAfterStart(fields) }), LIMITS)).toBe('invalid-handoff');
+    },
+  );
+
+  it.each([
+    ['canonical ce-work the hand-over names a plan unit'],
+    ['adapted ce-debug+atdd-build no browser repro, the failure is in a script'],
+    ['plain a one-word typo, where the workflow would cost more than the change'],
+  ])('accepts the route %p', (value) => {
+    const handoff = writtenAfterStart({ ...VALID_FIELDS, route: value });
+
+    expect(stopDecision(observed({ handoff }), LIMITS)).toBe('continue');
+  });
 
   it.each([['ran docs/solutions/tooling-decisions/x.md'], ['skipped routine fix'], ['deferred the stop-hook ordering lesson']])(
     'accepts the compound judgment %p',
@@ -166,10 +187,21 @@ describe('remoteReading', () => {
 });
 
 describe('readIterationHandoff', () => {
-  it('parses driver_next and the compound judgment from the hand-over it is handed', () => {
-    const named = writtenAfterStart(VALID_FIELDS);
+  it('parses driver_next, the compound judgment and the route from the hand-over it is handed', () => {
+    const named = writtenAfterStart({ ...VALID_FIELDS, route: 'adapted ce-debug+atdd-build no browser repro, the failure is in a script' });
 
-    expect(named).toEqual({ status: 'handoff', driverNext: 'continue', compound: { kind: 'skipped', detail: 'no new learning' } });
+    expect(named).toEqual({
+      status: 'handoff',
+      driverNext: 'continue',
+      compound: { kind: 'skipped', detail: 'no new learning' },
+      route: { kind: 'adapted', skill: 'ce-debug+atdd-build', detail: 'no browser repro, the failure is in a script' },
+    });
+  });
+
+  it('reads a plain route as the reason alone, with no skill', () => {
+    const named = writtenAfterStart({ ...VALID_FIELDS, route: 'plain the workflow would cost more than the change' });
+
+    expect(named).toMatchObject({ route: { kind: 'plain', skill: null, detail: 'the workflow would cost more than the change' } });
   });
 
   it('is not a handoff without the ce-handoff/v1 schema', () => {
@@ -294,6 +326,14 @@ describe('the child session launch', () => {
     expect(prompt).toContain('docs/handoffs/out.md');
     expect(prompt).toContain('Do not load the ce-handoff skill');
     for (const field of ['schema: ce-handoff/v1', 'driver_next', 'compound']) expect(prompt).toContain(field);
+  });
+
+  it('tells the session to enter its work through the fitting skill first, and to record which and why', () => {
+    const prompt = sessionPrompt({ sessionName: 'r15-02', inputHandoffPath: 'docs/handoffs/in.md', outputHandoffPath: 'docs/handoffs/out.md' });
+
+    expect(prompt).toContain('invoke it through the Skill tool as your first action');
+    expect(prompt).toContain('only when it would harm the task');
+    for (const form of ['route: canonical SKILL REASON', 'adapted SKILL ADAPTATION-AND-REASON', 'plain REASON']) expect(prompt).toContain(form);
   });
 });
 
