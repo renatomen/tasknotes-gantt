@@ -10,6 +10,8 @@ origin: docs/handoffs/2026-12-04-tasknotes-5-1-1-merged.md
 
 # Session driver loop - Plan
 
+> **Frozen 2026-12-06 by the maintainer.** U1 (#550) and the probe and routing (#553) are merged and stay. Do not start U3, U5 or any other remaining unit. See `docs/backlogs/backlog.md` § "Session driver: frozen pending reassessment" for the reasons and the reassessment inputs.
+
 ## Goal Capsule
 
 - **Objective:** The maintainer can start an unattended run that lasts hours, in which each fresh session delivers one reviewed, merged PR and hands over, and which stops by itself when the work is done or needs the maintainer. No session continues delivery in a compacted context without the maintainer's say, and an interactive session that compacts asks the maintainer instead of refusing.
