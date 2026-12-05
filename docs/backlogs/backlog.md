@@ -35,10 +35,18 @@ the order: the first-rule PR, then a session-start hook that re-states the rule,
 then an ATDD review of the tests already on main, then this driver enforcement,
 then the session driver's U3. Plan it with ce-plan as a change to the
 session-driver plan (`docs/plans/2026-12-04-1316-feat-session-driver-loop-plan.md`).
-The route check should refuse to **continue** after a test-changing session whose
-route lacks both ATDD skills. It must still accept that session's
-`driver_next: needs-maintainer` stop: when the review skill's server call fails
-after a test is written, the first rule requires exactly that hand-over.
+Inputs for that unit, from Codex peer round 4:
+- Refuse both `continue` and `done` after a test-changing session whose route lacks
+  both ATDD skills. A `done` hand-over arrives after the push or merge, so the
+  driver check is a backstop: the ATDD receipt in the push gate is what prevents
+  the delivery.
+- Accept that session's `driver_next: needs-maintainer` stop. When the review
+  skill's server call fails after a test is written, the first rule requires
+  exactly that hand-over.
+- A compacted session that lost its route from the summary is told to record
+  `plain` (`scripts/session-start-context.mjs`). Tell a compacted session to
+  record the ATDD skills it ran, or read them from the evidence rather than from
+  the route line, so the check does not refuse a session that did use them.
 
 ### P2 — The merge check never re-reads the PR description that carries the ATDD evidence (2026-12-06)
 `docs/engineering/practices.md` (layer 4) has the PR description state each changed
@@ -51,8 +59,17 @@ in `scripts/check-review-receipts.mjs`, which the maintainer approved on 2026-12
 does not close it alone: a push receipt cannot say what the description holds at
 merge. Close it in that unit in one of two ways. The merge step re-reads the
 description for each changed test, or the receipt becomes the evidence of record and
-practices.md drops the description requirement. Source: Codex peer rounds 2 and 3 on
-the first-rule PR. The maintainer accepted the deferral on 2026-12-06.
+the description requirement goes. In the second case, drop it from practices.md and
+from both P0 statements in `AGENTS.md`: the first rule's evidence bullet and the
+Review guidelines bullet. Source: Codex peer rounds 2 to 4 on the first-rule PR. The
+maintainer accepted the deferral on 2026-12-06.
+
+Residual from the same review, a rare trigger: the allowlists name the plugin-scoped
+server (`mcp__plugin_msec_msec-mcp`). A developer who registered the course
+endpoint as a user-scoped `msec-mcp` server gets `mcp__msec-mcp__*` tool names,
+which a driver session under `dontAsk` denies. It then stops at `needs-maintainer`,
+which is safe. The fix is the course's plugin install, as `AGENTS.md` § Agent skills
+gives it.
 
 ### P1 — The cross-model peer gate refuses every change that adds an image (2026-09-20)
 `scripts/cross-model-peer-review.sh:285-287` refuses with exit 14 when the reviewed
