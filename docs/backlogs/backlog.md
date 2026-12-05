@@ -17,6 +17,68 @@ plausibly wanted. Lightweight alternative to opening GitHub issues prematurely (
 
 ## High priority
 
+### P1 — Driver sessions are still told they may leave the ATDD workflow (2026-12-06)
+`AGENTS.md` § The first rule says ATDD has no "it would harm the task" exit. The
+unattended driver still says otherwise:
+- `scripts/session-driver.mjs` `sessionPrompt` tells each session to leave the
+  skill workflow "only when it would harm the task", and the ATDD skills are part
+  of that workflow.
+- `scripts/session-start-context.mjs` repeats that permission in the driver
+  contract.
+- The driver accepts `route: plain <reason>` with `driver_next: continue`.
+
+A session that follows its launch prompt can skip ATDD on a test change and hand
+over as if nothing were wrong. The Codex peer raised this in rounds 1 to 3 of
+the first-rule PR. It is out of that PR's scope, and the maintainer accepted the
+deferral on 2026-12-06 so that PR could land. On 2026-12-05 the maintainer set
+the order: the first-rule PR, then a session-start hook that re-states the rule,
+then an ATDD review of the tests already on main, then this driver enforcement,
+then the session driver's U3. Plan it with ce-plan as a change to the
+session-driver plan (`docs/plans/2026-12-04-1316-feat-session-driver-loop-plan.md`).
+Inputs for that unit, from Codex peer round 4:
+- Refuse both `continue` and `done` after a test-changing session whose route lacks
+  both ATDD skills. A `done` hand-over arrives after the push or merge, so the
+  driver check is a backstop: the ATDD receipt in the push gate is what prevents
+  the delivery.
+- Accept that session's `driver_next: needs-maintainer` stop. When the review
+  skill's server call fails after a test is written, the first rule requires
+  exactly that hand-over.
+- A compacted session that lost its route from the summary is told to record
+  `plain` (`scripts/session-start-context.mjs`). Tell a compacted session to
+  record the ATDD skills it ran, or read them from the evidence rather than from
+  the route line, so the check does not refuse a session that did use them.
+
+### P2 — The merge check never re-reads the PR description that carries the ATDD evidence (2026-12-06)
+`docs/engineering/practices.md` (layer 4) has the PR description state each changed
+test's ATDD build-skill use and review-skill outcome. The heartbeat merge procedure
+in `scripts/session-start-context.mjs` checks the head SHA, CI, threads and receipts,
+never the current description. An author who edits the description after the hosted
+review can remove that evidence, and the merge still goes through. This is a rare
+trigger, a residual under the 2026-12-05 ruling on tooling findings. The ATDD receipt
+in `scripts/check-review-receipts.mjs`, which the maintainer approved on 2026-12-05,
+does not close it alone: a push receipt cannot say what the description holds at
+merge. Close it in that unit in one of two ways. The merge step re-reads the
+description for each changed test, or the receipt becomes the evidence of record and
+the description requirement goes. In the second case, drop it from practices.md and
+from both P0 statements in `AGENTS.md`: the first rule's evidence bullet and the
+Review guidelines bullet. Source: Codex peer rounds 2 to 4 on the first-rule PR. The
+maintainer accepted the deferral on 2026-12-06.
+
+Residual from the same review, a rare trigger: the allowlists name the plugin-scoped
+server (`mcp__plugin_msec_msec-mcp`). A developer who registered the course
+endpoint as a user-scoped `msec-mcp` server gets `mcp__msec-mcp__*` tool names,
+which a driver session under `dontAsk` denies. It then stops at `needs-maintainer`,
+which is safe. The fix is the course's plugin install, as `AGENTS.md` § Agent skills
+gives it.
+
+Residual from Codex peer round 5, a rare trigger: the evidence checks look at test
+files a change adds or changes. A data-driven file such as
+`test/unit/recurringSource.fixtures.test.ts` registers one case per fixture exported
+by `@tasknotes/model`, so a dependency bump can add runnable cases without changing
+any test file. The ATDD review covers the file's specification, not each data
+instance. If generated cases ever need their own evidence, the ATDD receipt can
+count cases rather than files.
+
 ### P1 — The cross-model peer gate refuses every change that adds an image (2026-09-20)
 `scripts/cross-model-peer-review.sh:285-287` refuses with exit 14 when the reviewed
 diff contains `Binary files ... differ`. The intent is right — a PNG's bytes never

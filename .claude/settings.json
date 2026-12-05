@@ -1,4 +1,7 @@
 {
+  "permissions": {
+    "allow": ["mcp__plugin_msec_msec-mcp"]
+  },
   "hooks": {
     "SessionStart": [
       {
