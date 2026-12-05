@@ -13,6 +13,7 @@
       "Bash(npm *)",
       "Bash(npx *)",
       "Bash(node *)",
+      "Bash(python *)",
       "Bash(bash scripts/*)",
       "Bash(mkdir *)",
       "Bash(sleep *)",
