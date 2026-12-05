@@ -298,11 +298,32 @@ describe('the child session launch', () => {
     });
   });
 
-  it('pins one name on both the session and its Remote Control entry, in a mode that never prompts', () => {
-    const args = claudeArguments({ sessionName: 'r15-02', prompt: 'go', settingsPath: '.claude/session-driver.settings.json' });
+  const launch = () => claudeArguments({ sessionName: 'r15-02', prompt: 'go', settingsPath: '.claude/session-driver.settings.json' });
+  const valueOf = (args: string[], flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
 
-    expect(args).toEqual(['--name', 'r15-02', '--remote-control', 'r15-02', '--permission-mode', 'dontAsk', '--settings', '.claude/session-driver.settings.json', 'go']);
+  it('pins one name on both the session and its Remote Control entry', () => {
+    const args = launch();
+
+    expect([valueOf(args, '--name'), valueOf(args, '--remote-control')]).toEqual(['r15-02', 'r15-02']);
+  });
+
+  it('runs the session in auto mode, as the maintainer runs every session, never bypassing permissions or going headless', () => {
+    const args = launch();
+
+    expect(valueOf(args, '--permission-mode')).toBe('auto');
     expect(args.join(' ')).not.toMatch(/bypassPermissions|dangerously-skip-permissions|(^| )-p( |$)|--print/);
+  });
+
+  it('hands the session the driver settings', () => {
+    const args = launch();
+
+    expect(valueOf(args, '--settings')).toBe('.claude/session-driver.settings.json');
+  });
+
+  it('passes the prompt as the last argument, where no option can swallow it', () => {
+    const args = launch();
+
+    expect(args.at(-1)).toBe('go');
   });
 
   it('quotes the arguments that carry spaces into one argument line', () => {
