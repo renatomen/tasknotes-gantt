@@ -298,9 +298,8 @@ function driverHandoffInstructions(driver) {
 function driverSection(driver) {
   return [
     'DRIVER SESSION: a session driver started this session, and nobody is at the terminal.',
-    'Nobody answers a question here. The session runs in auto mode: a call its classifier blocks',
-    'comes back with the reason, so adapt; the maintainer can answer a permission prompt over Remote',
-    'Control. When only the maintainer can unblock you, say so in the hand-over with',
+    'Nobody answers a question here. A blocked or denied call comes back with its reason: adapt.',
+    'When only the maintainer can unblock you, say so in the hand-over with',
     'driver_next: needs-maintainer. The',
     'hand-over the contract above asks for after a merge, or at any other stop, is the one below.',
     '',
