@@ -17,6 +17,35 @@ plausibly wanted. Lightweight alternative to opening GitHub issues prematurely (
 
 ## High priority
 
+### P1 — Driver sessions are still told they may leave the ATDD workflow (2026-12-06)
+`AGENTS.md` § The first rule says ATDD has no "it would harm the task" exit. The
+unattended driver still says otherwise:
+- `scripts/session-driver.mjs` `sessionPrompt` tells each session to leave the
+  skill workflow "only when it would harm the task", and the ATDD skills are part
+  of that workflow.
+- `scripts/session-start-context.mjs` repeats that permission in the driver
+  contract.
+- The driver accepts `route: plain <reason>` with `driver_next: continue`.
+
+A session that follows its launch prompt can skip ATDD on a test change and hand
+over as if nothing were wrong. The Codex peer raised this in rounds 1 and 2 of
+the first-rule PR. It is out of that PR's scope: it is the driver-enforcement
+step of `docs/handoffs/2026-12-05-232559-session-driver-plan-01.md` (Next, step 2),
+which the maintainer ordered after the rule and the session-start hook (step 0b).
+Plan it with ce-plan as a change to the session-driver plan. The route check
+should refuse a test-changing session whose route lacks both ATDD skills.
+
+### P2 — The merge check never re-reads the PR description that carries the ATDD evidence (2026-12-06)
+`docs/engineering/practices.md` (layer 4) has the PR description state each changed
+test's ATDD build-skill use and review-skill outcome. The heartbeat merge procedure
+in `scripts/session-start-context.mjs` checks the head SHA, CI, threads and receipts,
+never the current description. An author who edits the description after the hosted
+review can remove that evidence, and the merge still goes through. This is a rare
+trigger, a residual under the 2026-12-05 ruling on tooling findings. The ATDD receipt
+in `scripts/check-review-receipts.mjs`, which the maintainer approved on 2026-12-05,
+closes it by moving the evidence from the description to the push gate. Source:
+Codex peer round 2 on the first-rule PR.
+
 ### P1 — The cross-model peer gate refuses every change that adds an image (2026-09-20)
 `scripts/cross-model-peer-review.sh:285-287` refuses with exit 14 when the reviewed
 diff contains `Binary files ... differ`. The intent is right — a PNG's bytes never
