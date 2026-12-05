@@ -232,4 +232,16 @@ describe('calibrationReport', () => {
       `${INSTALLED} | auto | true | 191000 | 190000 | 185000 | 0.5% | false`,
     ]);
   });
+
+  it('prints no divergence for a compaction the verdict never pairs: a subagent’s, or one with no numeric preTokens', () => {
+    const subagentAmidMainReadings = [assistant(185_000), boundary({ version: OLDER, preTokens: 50_000, sidechain: true })];
+    const unreadable = [assistant(190_000), JSON.stringify({ type: 'system', subtype: 'compact_boundary', isSidechain: false, version: OLDER, compactMetadata: { trigger: 'auto', preTokens: 'unknown' } })];
+    const uncounted = [assistant(190_000), JSON.stringify({ type: 'system', subtype: 'compact_boundary', isSidechain: false, version: OLDER, compactMetadata: { trigger: 'auto' } })];
+    const settings = { installedVersion: INSTALLED, threshold: THRESHOLD };
+
+    const report = calibrationReport(verdictOf([subagentAmidMainReadings, unreadable, uncounted]), settings).split('\n');
+
+    const olderRows = report.filter((line) => line.startsWith(`${OLDER} |`));
+    expect(olderRows.map((line) => line.split(' | ')[6])).toEqual(['-', '-', '-']);
+  });
 });

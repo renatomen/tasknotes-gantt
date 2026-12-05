@@ -80,6 +80,11 @@ export function boundaryRows(lines) {
   return rows;
 }
 
+/** The one pairing rule: the verdict judges these rows, and the report prints a divergence only for them. */
+function isPaired(row) {
+  return !row.sidechain && row.lastReading != null && Number.isFinite(row.preTokens) && row.preTokens > 0;
+}
+
 function divergenceOf(row) {
   return Math.abs(row.lastReading - row.preTokens) / row.preTokens;
 }
@@ -91,7 +96,7 @@ function divergenceOf(row) {
  */
 export function calibrationVerdict(rows, { installedVersion, threshold }) {
   const mainChain = rows.filter((row) => !row.sidechain);
-  const paired = mainChain.filter((row) => row.lastReading != null && row.preTokens > 0);
+  const paired = mainChain.filter(isPaired);
   const failures = [];
   if (paired.length === 0) failures.push({ kind: 'no-pair' });
   for (const row of paired) {
@@ -137,7 +142,7 @@ export function calibrationReport(verdict, { installedVersion, threshold }) {
     '',
     'version | trigger | precomputed | preTokens | last reading | second-to-last | divergence | subagent',
     ...rows.map((row) =>
-      [row.version, row.trigger, row.precomputed, row.preTokens, row.lastReading, row.secondLastReading, row.lastReading == null ? '-' : formatPercent(divergenceOf(row)), row.sidechain].join(' | '),
+      [row.version, row.trigger, row.precomputed, row.preTokens, row.lastReading, row.secondLastReading, isPaired(row) ? formatPercent(divergenceOf(row)) : '-', row.sidechain].join(' | '),
     ),
     '',
     ...verdict.failures.map((failure) => `FAILED: ${describeFailure(failure, threshold)}`),
