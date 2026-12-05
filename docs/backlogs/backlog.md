@@ -71,6 +71,14 @@ which a driver session under `dontAsk` denies. It then stops at `needs-maintaine
 which is safe. The fix is the course's plugin install, as `AGENTS.md` § Agent skills
 gives it.
 
+Residual from Codex peer round 5, a rare trigger: the evidence checks look at test
+files a change adds or changes. A data-driven file such as
+`test/unit/recurringSource.fixtures.test.ts` registers one case per fixture exported
+by `@tasknotes/model`, so a dependency bump can add runnable cases without changing
+any test file. The ATDD review covers the file's specification, not each data
+instance. If generated cases ever need their own evidence, the ATDD receipt can
+count cases rather than files.
+
 ### P1 — The cross-model peer gate refuses every change that adds an image (2026-09-20)
 `scripts/cross-model-peer-review.sh:285-287` refuses with exit 14 when the reviewed
 diff contains `Binary files ... differ`. The intent is right — a PNG's bytes never
