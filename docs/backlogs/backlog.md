@@ -29,7 +29,8 @@ unattended driver still says otherwise:
 
 A session that follows its launch prompt can skip ATDD on a test change and hand
 over as if nothing were wrong. The Codex peer raised this in rounds 1 to 3 of
-the first-rule PR. It is out of that PR's scope. On 2026-12-05 the maintainer set
+the first-rule PR. It is out of that PR's scope, and the maintainer accepted the
+deferral on 2026-12-06 so that PR could land. On 2026-12-05 the maintainer set
 the order: the first-rule PR, then a session-start hook that re-states the rule,
 then an ATDD review of the tests already on main, then this driver enforcement,
 then the session driver's U3. Plan it with ce-plan as a change to the
@@ -51,7 +52,7 @@ does not close it alone: a push receipt cannot say what the description holds at
 merge. Close it in that unit in one of two ways. The merge step re-reads the
 description for each changed test, or the receipt becomes the evidence of record and
 practices.md drops the description requirement. Source: Codex peer rounds 2 and 3 on
-the first-rule PR.
+the first-rule PR. The maintainer accepted the deferral on 2026-12-06.
 
 ### P1 — The cross-model peer gate refuses every change that adds an image (2026-09-20)
 `scripts/cross-model-peer-review.sh:285-287` refuses with exit 14 when the reviewed
