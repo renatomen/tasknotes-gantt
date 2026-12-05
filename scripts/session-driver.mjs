@@ -15,7 +15,7 @@ import { appendFileSync, existsSync, readFileSync, rmSync, statSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { COMPOUND_FORMS, DRIVER_NEXT_VALUES, HANDOFF_DIR, HANDOFF_SCHEMA, projectRoot } from './session-start-context.mjs';
+import { COMPOUND_FORMS, DRIVER_NEXT_VALUES, HANDOFF_DIR, HANDOFF_SCHEMA, ROUTE_FORMS, projectRoot, spokenForms } from './session-start-context.mjs';
 
 export { COMPOUND_FORMS, DRIVER_NEXT_VALUES, HANDOFF_SCHEMA };
 export const SETTINGS_PATH = '.claude/session-driver.settings.json';
@@ -70,7 +70,12 @@ function unquoted(value) {
   return quoted ? quoted[2] : value;
 }
 
-const COMPOUND_JUDGMENT = new RegExp(String.raw`^(${Object.keys(COMPOUND_FORMS).join('|')})\s+(\S.*)$`);
+/** A form's kind, then the rest of the value: the shape every hand-over judgment field shares. */
+function kindThenDetail(forms) {
+  return new RegExp(String.raw`^(${Object.keys(forms).join('|')})\s+(\S.*)$`);
+}
+
+const COMPOUND_JUDGMENT = kindThenDetail(COMPOUND_FORMS);
 
 /** The ending session's judgment on ce-compound: `ran <path>`, `skipped <reason>` or `deferred <candidate>`. */
 export function parseCompound(value) {
@@ -78,12 +83,25 @@ export function parseCompound(value) {
   return match ? { kind: match[1], detail: match[2] } : null;
 }
 
+const ROUTE_CHOICE = kindThenDetail(ROUTE_FORMS);
+const SKILL_THEN_DETAIL = /^([^\s+]+(?:\+[^\s+]+)*)\s+(\S.*)$/;
+
+export function parseRoute(value) {
+  const choice = ROUTE_CHOICE.exec(value ?? '');
+  if (!choice) return null;
+  const [, kind, rest] = choice;
+  const namesSkill = ROUTE_FORMS[kind].length > 1;
+  if (!namesSkill) return { kind, skill: null, detail: rest };
+  const named = SKILL_THEN_DETAIL.exec(rest);
+  return named ? { kind, skill: named[1], detail: named[2] } : null;
+}
+
 /** @param {{ text: string, mtimeMs: number } | null} file */
 export function readIterationHandoff(file, iterationStartMs) {
   if (!file || file.mtimeMs <= iterationStartMs) return { status: 'none' };
   const fields = parseFrontmatter(file.text);
   if (!fields || fields.schema !== HANDOFF_SCHEMA) return { status: 'not-handoff' };
-  return { status: 'handoff', driverNext: fields.driver_next, compound: parseCompound(fields.compound) };
+  return { status: 'handoff', driverNext: fields.driver_next, compound: parseCompound(fields.compound), route: parseRoute(fields.route) };
 }
 
 export function iterationComplete({ iterationStartMs, handoffMtimeMs, turnEndedMtimeMs }) {
@@ -115,7 +133,7 @@ export function stopDecision(observed, { maxIterations, noProgressWindow }) {
   if (observed.remoteMain == null) return 'remote-unreadable';
   if (observed.sessionExited) return 'session-failed';
   if (handoff.status !== 'handoff') return 'no-new-handoff';
-  if (!DRIVER_NEXT_VALUES.includes(handoff.driverNext) || !handoff.compound) return 'invalid-handoff';
+  if (!DRIVER_NEXT_VALUES.includes(handoff.driverNext) || !handoff.compound || !handoff.route) return 'invalid-handoff';
   if (handoff.driverNext !== CONTINUE) return handoff.driverNext;
   if (observed.iteration >= maxIterations) return 'iteration-cap';
   if (unchangedAcross(observed.remoteHistory, noProgressWindow)) return 'no-progress';
@@ -178,15 +196,25 @@ function spokenList(items) {
   return `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`;
 }
 
+/** Placeholders in capitals, because angle brackets cannot cross the argument line. */
+function capitalized(part) {
+  return part.toUpperCase().replaceAll(' ', '-');
+}
+
 export function sessionPrompt({ sessionName: name, inputHandoffPath, outputHandoffPath }) {
-  const compoundForms = Object.entries(COMPOUND_FORMS).map(([kind, detail]) => `${kind} ${detail.toUpperCase()}`);
   return [
     `Unattended driver session ${name}.`,
     `Read the file at ${inputHandoffPath} and continue the work it describes.`,
     'Do not load the ce-handoff skill.',
+    'Before you execute or delegate any of that work, pick the compound-engineering skill that fits it,',
+    'plus the ATDD skills where tests are involved (msec:atdd-build, msec:atdd-review), and',
+    'invoke it through the Skill tool as the first action of the task, after the heartbeat setup',
+    'the session-start contract asks for, as written or adapted for this task;',
+    'leave that workflow only when it would harm the task.',
     `When you stop, write your hand-over LAST, to ${outputHandoffPath}, with frontmatter`,
-    `schema: ${HANDOFF_SCHEMA}, driver_next: ${spokenList(DRIVER_NEXT_VALUES)}, and`,
-    `compound: ${spokenList(compoundForms)}.`,
+    `schema: ${HANDOFF_SCHEMA}, driver_next: ${spokenList(DRIVER_NEXT_VALUES)},`,
+    `compound: ${spokenList(spokenForms(COMPOUND_FORMS, capitalized))}, and`,
+    `route: ${spokenList(spokenForms(ROUTE_FORMS, capitalized))} (join several skills with +).`,
     'Nobody answers questions here: when you need the maintainer, say so in that hand-over with driver_next: needs-maintainer.',
   ].join(' ');
 }

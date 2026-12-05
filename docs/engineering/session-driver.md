@@ -34,6 +34,12 @@ A session that is about to stop can start the driver on its own hand-over with `
 
 The session-start hook gives a driver session the ordinary delivery contract, heartbeat included (an interactive session's crons fire while it is idle), plus a driver section: where the hand-over goes, what it carries, that it is written last, and that the ce-compound judgment comes first.
 
+## Entering the work through a skill
+
+Before a session executes or delegates any of the work, it picks the compound-engineering skill that fits it: `ce-work` for a plan unit or a task, `ce-debug` for a failure, `ce-plan` or `ce-brainstorm` for unsized work, `ce-code-review` for a review. Where tests are involved, it adds the ATDD skills. It invokes the skill through its Skill tool as the first action of the task, right after the heartbeat setup, either as written or adapted for the task with the adaptation stated; running a skill in a non-interactive mode it offers counts as an adaptation. Where a step of the skill would ask the maintainer, or push or merge outside the delivery contract, the contract wins and the question becomes `driver_next: needs-maintainer`. It leaves that workflow only when the workflow would harm the task. A session whose context was compacted records the route it took before the compaction when its summary carries it, and otherwise writes `plain`, saying the compaction lost it. The maintainer ruled this on 2026-12-05, after a run that started from a plain-text prompt skipped the checks those skills carry.
+
+The prompt and the driver section of the session-start contract both carry this step. The driver cannot choose the skill for the session: only the session reads the work. A slash command also runs only when it is the prompt itself, and text inside a hand-over is only read. The hand-over's `route` field records what the session chose.
+
 ## The hand-over
 
 ```
@@ -41,10 +47,15 @@ The session-start hook gives a driver session the ordinary delivery contract, he
 schema: ce-handoff/v1
 driver_next: continue | needs-maintainer | done
 compound: ran <path> | skipped <reason> | deferred <candidate>
+route: canonical <skill> <reason> | adapted <skill> <adaptation and reason> | plain <reason>
 ---
 ```
 
-`compound` records the ending session's judgment on ce-compound: run it and land the learning in the PR it is about to merge, skip it with a reason, or record a candidate when handing over mid-unit. A missing or malformed `driver_next` or `compound` stops the run with `invalid-handoff`.
+`compound` records the ending session's judgment on ce-compound: run it and land the learning in the PR it is about to merge, skip it with a reason, or record a candidate when handing over mid-unit.
+
+`route` records how the session entered its work, and why: `canonical` for a skill run as written, `adapted` for one run with stated adaptations, `plain` for leaving the workflow. `<skill>` is one token, and several skills join with `+`, as in `adapted ce-debug+atdd-build <adaptation and reason>`. The driver checks the form, never the skill name.
+
+A missing or malformed `driver_next`, `compound` or `route` stops the run with `invalid-handoff`.
 
 ## When a session is complete
 
@@ -62,7 +73,7 @@ Checked in this order after each session:
 | `remote-unreadable` | 14 | `git ls-remote origin refs/heads/main` failed, timed out after 60 s, or printed nothing |
 | `session-failed` | 15 | the session's process ended before it completed |
 | `no-new-handoff` | 16 | the session completed a turn after writing the named path, but what it wrote has no `schema: ce-handoff/v1`; a session that writes nothing there keeps the driver waiting until `iteration-timeout` |
-| `invalid-handoff` | 17 | `driver_next` or `compound` is missing or malformed |
+| `invalid-handoff` | 17 | `driver_next`, `compound` or `route` is missing or malformed |
 | `done` | 0 | the hand-over says `done` |
 | `needs-maintainer` | 10 | the hand-over says `needs-maintainer` |
 | `iteration-cap` | 11 | the cap was reached |
