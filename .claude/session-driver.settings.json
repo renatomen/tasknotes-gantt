@@ -13,6 +13,9 @@
       "Bash(npm *)",
       "Bash(npx *)",
       "Bash(node *)",
+      "Bash(python *)",
+      "Bash(python3 *)",
+      "Bash(py *)",
       "Bash(bash scripts/*)",
       "Bash(mkdir *)",
       "Bash(sleep *)",
@@ -20,7 +23,13 @@
       "PowerShell(gh *)",
       "PowerShell(npm *)",
       "PowerShell(npx *)",
-      "PowerShell(node *)"
+      "PowerShell(node *)",
+      "PowerShell(python *)",
+      "PowerShell(python3 *)",
+      "PowerShell(py *)"
+    ],
+    "deny": [
+      "AskUserQuestion"
     ]
   }
 }

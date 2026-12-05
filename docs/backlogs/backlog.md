@@ -17,6 +17,28 @@ plausibly wanted. Lightweight alternative to opening GitHub issues prematurely (
 
 ## High priority
 
+### Session driver: frozen pending reassessment (2026-12-06)
+The maintainer froze the session driver on 2026-12-06. It grew far past its goal: a
+loop that notices high context, has the session write a ce-handoff hand-over, starts a
+new visible session with it, and repeats. What is merged stays as it is: U1 (#550), and
+the probe and skill routing (#553). The rest of
+`docs/plans/2026-12-04-1316-feat-session-driver-loop-plan.md` is dropped. That
+includes U3 (ask after compaction), whose unfinished work was discarded with its tests
+unreviewed, and U5. The ATDD driver-enforcement item below stays a recorded gap. The
+first rule in `AGENTS.md` binds driver sessions as written, and no route checker is
+planned.
+
+Inputs for the reassessment:
+- **Permission mode.** `dontAsk` with an allowlist assumes nobody is there. The
+  maintainer works through Remote Control and can answer a prompt from the phone.
+  Every driver stop so far came from that allowlist: the msec tools, `cd` and
+  Python.
+- **Worktrees.** The driver needed them only because the main checkout held
+  uncommitted U3 work. A clean checkout lets sessions branch normally.
+- **Hand-over fields.** The driver needs one signal: continue, done or needs the
+  maintainer. `compound` and `route` restate repository practice, and the
+  calibration probe tunes a threshold that a fixed number already serves.
+
 ### P1 — Driver sessions are still told they may leave the ATDD workflow (2026-12-06)
 `AGENTS.md` § The first rule says ATDD has no "it would harm the task" exit. The
 unattended driver still says otherwise:
@@ -33,8 +55,9 @@ the first-rule PR. It is out of that PR's scope, and the maintainer accepted the
 deferral on 2026-12-06 so that PR could land. On 2026-12-05 the maintainer set
 the order: the first-rule PR, then a session-start hook that re-states the rule,
 then an ATDD review of the tests already on main, then this driver enforcement,
-then the session driver's U3. Plan it with ce-plan as a change to the
-session-driver plan (`docs/plans/2026-12-04-1316-feat-session-driver-loop-plan.md`).
+then the session driver's U3. The 2026-12-06 freeze above unschedules it. If the
+driver is revived, plan it with ce-plan as a change to the session-driver plan
+(`docs/plans/2026-12-04-1316-feat-session-driver-loop-plan.md`).
 Inputs for that unit, from Codex peer round 4:
 - Refuse both `continue` and `done` after a test-changing session whose route lacks
   both ATDD skills. A `done` hand-over arrives after the push or merge, so the

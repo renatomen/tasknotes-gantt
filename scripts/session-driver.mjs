@@ -175,12 +175,12 @@ export function childEnvironment(parentEnv, { handoffPath, turnMarkerPath }) {
 }
 
 /**
- * `dontAsk`, not `auto`: auto mode falls back to prompting after repeated
- * classifier blocks, and a prompt nobody answers stalls the run. `dontAsk`
- * never prompts; the settings file names what a driver session may do.
+ * Auto mode, the mode the maintainer runs every session in: the rare prompt
+ * is answered over Remote Control. `dontAsk` stopped every run on a call its
+ * allowlist could not name (maintainer decision, 2026-12-06).
  */
 export function claudeArguments({ sessionName: name, prompt, settingsPath }) {
-  return ['--name', name, '--remote-control', name, '--permission-mode', 'dontAsk', '--settings', settingsPath, prompt];
+  return ['--name', name, '--remote-control', name, '--permission-mode', 'auto', '--settings', settingsPath, prompt];
 }
 
 export function argumentLine(args) {
