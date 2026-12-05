@@ -320,10 +320,16 @@ describe('the child session launch', () => {
     expect(valueOf(args, '--settings')).toBe('.claude/session-driver.settings.json');
   });
 
-  it('passes the prompt as its own last argument, not straight after an option flag that would take it as its value', () => {
+  it('starts the session with exactly its name, mode, settings and prompt, and no other option', () => {
     const args = launch();
 
-    expect(args.slice(-2)).toEqual([expect.not.stringMatching(/^-/), 'go']);
+    expect(args).toEqual([
+      '--name', 'r15-02',
+      '--remote-control', 'r15-02',
+      '--permission-mode', 'auto',
+      '--settings', '.claude/session-driver.settings.json',
+      'go',
+    ]);
   });
 
   it('quotes the arguments that carry spaces into one argument line', () => {
