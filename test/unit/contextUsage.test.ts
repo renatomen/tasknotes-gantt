@@ -106,6 +106,12 @@ describe('boundaryRows', () => {
     expect(row).toMatchObject({ lastReading: 60_000, secondLastReading: null });
   });
 
+  it('keeps the main-chain readings across a subagent compaction in the same transcript', () => {
+    const [, row] = boundaryRows([assistant(185_000), boundary({ preTokens: 50_000, sidechain: true }), assistant(190_000), boundary({ preTokens: 191_000 })]);
+
+    expect(row).toMatchObject({ lastReading: 190_000, secondLastReading: 185_000 });
+  });
+
   it('ignores a later sidechain reading in favor of the main-chain one', () => {
     const [row] = boundaryRows([assistant(150_000), assistant(170_000), assistant(20_000, { sidechain: true }), boundary({ preTokens: 171_000 })]);
 
@@ -154,9 +160,17 @@ describe('calibrationVerdict', () => {
   });
 
   it('fails an automatic compaction on the installed version at or below the threshold, though both readings reached it', () => {
-    const early = compactionAfter([180_000, 180_000], { preTokens: 179_000 });
+    const below = compactionAfter([180_000, 180_000], { preTokens: 179_000 });
+    const at = compactionAfter([180_000, 180_000], { preTokens: 180_000 });
 
-    expect(failureKinds([early, INSTALLED_SAMPLE])).toEqual(['early-compaction']);
+    expect(failureKinds([below, INSTALLED_SAMPLE])).toEqual(['early-compaction']);
+    expect(failureKinds([at, INSTALLED_SAMPLE])).toEqual(['early-compaction']);
+  });
+
+  it('fails an automatic compaction on the installed version whose preTokens is not a number', () => {
+    const unreadable = [assistant(185_000), assistant(190_000), JSON.stringify({ type: 'system', subtype: 'compact_boundary', isSidechain: false, version: INSTALLED, compactMetadata: { trigger: 'auto', preTokens: 'unknown' } })];
+
+    expect(failureKinds([unreadable, INSTALLED_SAMPLE])).toEqual(['early-compaction']);
   });
 
   it('fails an automatic compaction on the installed version that records no preTokens to compare with', () => {

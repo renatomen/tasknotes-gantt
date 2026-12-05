@@ -56,17 +56,20 @@ export function boundaryRows(lines) {
     if (!entry) continue;
     if (entry.subtype === 'compact_boundary') {
       const metadata = entry.compactMetadata ?? {};
+      const sidechain = entry.isSidechain === true;
       rows.push({
         version: entry.version ?? null,
         trigger: metadata.trigger ?? null,
         precomputed: metadata.precomputed === true,
         preTokens: metadata.preTokens ?? null,
-        sidechain: entry.isSidechain === true,
+        sidechain,
         lastReading,
         secondLastReading,
       });
-      lastReading = null;
-      secondLastReading = null;
+      if (!sidechain) {
+        lastReading = null;
+        secondLastReading = null;
+      }
       continue;
     }
     const reading = contextUsageOf(entry);
@@ -98,7 +101,7 @@ export function calibrationVerdict(rows, { installedVersion, threshold }) {
   const sampled = mainChain.filter((row) => row.trigger === 'auto' && row.version === installedVersion);
   if (sampled.length === 0) failures.push({ kind: 'unsampled', installedVersion });
   for (const row of sampled) {
-    if (row.preTokens == null || row.preTokens <= threshold) failures.push({ kind: 'early-compaction', row });
+    if (!Number.isFinite(row.preTokens) || row.preTokens <= threshold) failures.push({ kind: 'early-compaction', row });
     else if (row.secondLastReading == null || row.secondLastReading < threshold) failures.push({ kind: 'below-threshold', row });
   }
   return { passed: failures.length === 0, failures, rows };
