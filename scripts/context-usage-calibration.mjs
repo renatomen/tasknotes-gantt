@@ -15,8 +15,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { contextUsageOf, wrapupThreshold } from './context-usage.mjs';
 
-/** The most a reading may differ from the compaction's own count and still be the same measure. */
-export const MAX_DIVERGENCE = 0.05;
+const MAX_DIVERGENCE = 0.05;
 
 /** A cheap prefilter: only these lines can carry a reading or a compaction. */
 const RELEVANT_LINE = /"usage"|compact_boundary/;
@@ -39,7 +38,8 @@ function parsedEntry(line) {
  */
 export function boundaryRows(lines) {
   const rows = [];
-  let lastTwo = [];
+  let lastReading = null;
+  let secondLastReading = null;
   for (const line of lines) {
     const entry = parsedEntry(line);
     if (!entry) continue;
@@ -51,14 +51,17 @@ export function boundaryRows(lines) {
         precomputed: metadata.precomputed === true,
         preTokens: metadata.preTokens ?? null,
         sidechain: entry.isSidechain === true,
-        lastReading: lastTwo.at(-1) ?? null,
-        secondLastReading: lastTwo.at(-2) ?? null,
+        lastReading,
+        secondLastReading,
       });
-      lastTwo = [];
+      lastReading = null;
+      secondLastReading = null;
       continue;
     }
     const reading = contextUsageOf(entry);
-    if (reading != null) lastTwo = [lastTwo.at(-1), reading].filter((value) => value != null);
+    if (reading == null) continue;
+    secondLastReading = lastReading;
+    lastReading = reading;
   }
   return rows;
 }
@@ -72,14 +75,14 @@ function divergenceOf(row) {
  * the main chain. Manual compactions are paired but not held to the
  * threshold, since someone chose when they happened.
  */
-export function calibrationVerdict(rows, { installedVersion, threshold, maxDivergence = MAX_DIVERGENCE }) {
+export function calibrationVerdict(rows, { installedVersion, threshold }) {
   const mainChain = rows.filter((row) => !row.sidechain);
   const paired = mainChain.filter((row) => row.lastReading != null && row.preTokens > 0);
   const failures = [];
   if (paired.length === 0) failures.push({ kind: 'no-pair' });
   for (const row of paired) {
     const divergence = divergenceOf(row);
-    if (divergence > maxDivergence) failures.push({ kind: 'divergence', row, divergence });
+    if (divergence > MAX_DIVERGENCE) failures.push({ kind: 'divergence', row, divergence });
   }
   const sampled = mainChain.filter((row) => row.trigger === 'auto' && row.version === installedVersion);
   if (sampled.length === 0) failures.push({ kind: 'unsampled', installedVersion });
@@ -89,7 +92,9 @@ export function calibrationVerdict(rows, { installedVersion, threshold, maxDiver
   return { passed: failures.length === 0, failures, rows };
 }
 
-const PERCENT = (value) => `${(value * 100).toFixed(1)}%`;
+function formatPercent(value) {
+  return `${(value * 100).toFixed(1)}%`;
+}
 
 function describeFailure(failure, threshold) {
   const { row } = failure;
@@ -99,8 +104,8 @@ function describeFailure(failure, threshold) {
     case 'unsampled':
       return `no automatic compaction is recorded on the installed version ${failure.installedVersion}`;
     case 'divergence':
-      return `${row.version} ${row.trigger}: reading ${row.lastReading} differs from preTokens ${row.preTokens} by ${PERCENT(failure.divergence)}`;
-    default:
+      return `${row.version} ${row.trigger}: reading ${row.lastReading} differs from preTokens ${row.preTokens} by ${formatPercent(failure.divergence)}`;
+    case 'below-threshold':
       return `${row.version} ${row.trigger}: second-to-last reading ${row.secondLastReading} is below the threshold ${threshold} (preTokens ${row.preTokens})`;
   }
 }
@@ -115,7 +120,7 @@ export function calibrationReport(verdict, { installedVersion, threshold }) {
     '',
     'version | trigger | precomputed | preTokens | last reading | second-to-last | divergence | subagent',
     ...rows.map((row) =>
-      [row.version, row.trigger, row.precomputed, row.preTokens, row.lastReading, row.secondLastReading, row.lastReading == null ? '-' : PERCENT(divergenceOf(row)), row.sidechain].join(' | '),
+      [row.version, row.trigger, row.precomputed, row.preTokens, row.lastReading, row.secondLastReading, row.lastReading == null ? '-' : formatPercent(divergenceOf(row)), row.sidechain].join(' | '),
     ),
     '',
     ...verdict.failures.map((failure) => `FAILED: ${describeFailure(failure, threshold)}`),
@@ -141,11 +146,11 @@ function installedClaudeVersion() {
 
 function main(argv) {
   const projectsDir = argv[0] ?? join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects');
-  const rows = transcriptFiles(projectsDir).flatMap((file) => {
-    const text = readFileSync(file, 'utf8');
-    return text.includes('compact_boundary') ? boundaryRows(text.split('\n')) : [];
-  });
   const settings = { installedVersion: installedClaudeVersion(), threshold: wrapupThreshold() };
+  const rows = transcriptFiles(projectsDir).flatMap((file) => {
+    const bytes = readFileSync(file);
+    return bytes.includes('compact_boundary') ? boundaryRows(bytes.toString('utf8').split('\n')) : [];
+  });
   const verdict = calibrationVerdict(rows, settings);
   console.log(calibrationReport(verdict, settings));
   return verdict.passed ? 0 : 1;

@@ -1,11 +1,7 @@
 /**
  * How full a session's context is, read from its own transcript, and the point
- * at which a session should wrap up and hand over before compaction.
- *
- * The transcript format is internal to Claude Code and changes between
- * versions, so an entry this module cannot read yields no reading rather than
- * a guess. The calibration probe re-checks the reading against the harness's
- * own compaction records after every upgrade.
+ * at which a session should wrap up and hand over before compaction. The
+ * transcript format is internal to Claude Code and changes between versions.
  */
 
 /**
@@ -14,9 +10,9 @@
  * of the window, so the threshold is an absolute count.
  */
 export const DEFAULT_WRAPUP_TOKENS = 180_000;
-
-/** 180,000 is this share of the default 400K window; a smaller window compacts sooner. */
-const SHARE_OF_SMALLER_WINDOW = 0.45;
+const DEFAULT_AUTO_COMPACT_WINDOW = 400_000;
+/** A smaller window compacts sooner, so the threshold keeps the same share of it. */
+const SHARE_OF_WINDOW = DEFAULT_WRAPUP_TOKENS / DEFAULT_AUTO_COMPACT_WINDOW;
 
 /**
  * The context the model saw on that turn: every input token, cached or not.
@@ -44,5 +40,5 @@ export function wrapupThreshold(env = process.env) {
   if (override) return override;
   const window = positiveCount(env.CLAUDE_CODE_AUTO_COMPACT_WINDOW);
   if (!window) return DEFAULT_WRAPUP_TOKENS;
-  return Math.min(DEFAULT_WRAPUP_TOKENS, Math.floor(window * SHARE_OF_SMALLER_WINDOW));
+  return Math.min(DEFAULT_WRAPUP_TOKENS, Math.floor(window * SHARE_OF_WINDOW));
 }

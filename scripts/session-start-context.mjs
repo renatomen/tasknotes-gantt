@@ -247,7 +247,7 @@ export const HANDOFF_SCHEMA = 'ce-handoff/v1';
 export const HANDOFF_DIR = 'docs/handoffs';
 export const DRIVER_NEXT_VALUES = ['continue', 'needs-maintainer', 'done'];
 /** Each kind of ce-compound judgment a hand-over records, with what follows the kind. */
-export const COMPOUND_FORMS = { ran: 'path', skipped: 'reason', deferred: 'candidate' };
+export const COMPOUND_FORMS = { ran: ['path'], skipped: ['reason'], deferred: ['candidate'] };
 /**
  * How a driver session entered its work, with what follows the kind: the skill
  * it invoked, then why, or only why when it left the workflow. The skill is
@@ -255,9 +255,8 @@ export const COMPOUND_FORMS = { ran: 'path', skipped: 'reason', deferred: 'candi
  */
 export const ROUTE_FORMS = { canonical: ['skill', 'reason'], adapted: ['skill', 'adaptation and reason'], plain: ['reason'] };
 
-/** Each form as its kind followed by the placeholders for what comes after it. */
 export function spokenForms(forms, placeholder) {
-  return Object.entries(forms).map(([kind, parts]) => [kind, ...[parts].flat().map(placeholder)].join(' '));
+  return Object.entries(forms).map(([kind, parts]) => [kind, ...parts.map((part) => placeholder(part))].join(' '));
 }
 
 /**

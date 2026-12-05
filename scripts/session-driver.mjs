@@ -17,7 +17,7 @@ import { basename, extname, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { COMPOUND_FORMS, DRIVER_NEXT_VALUES, HANDOFF_DIR, HANDOFF_SCHEMA, ROUTE_FORMS, projectRoot, spokenForms } from './session-start-context.mjs';
 
-export { COMPOUND_FORMS, DRIVER_NEXT_VALUES, HANDOFF_SCHEMA, ROUTE_FORMS };
+export { COMPOUND_FORMS, DRIVER_NEXT_VALUES, HANDOFF_SCHEMA };
 export const SETTINGS_PATH = '.claude/session-driver.settings.json';
 const CONTINUE = 'continue';
 
@@ -70,7 +70,12 @@ function unquoted(value) {
   return quoted ? quoted[2] : value;
 }
 
-const COMPOUND_JUDGMENT = new RegExp(String.raw`^(${Object.keys(COMPOUND_FORMS).join('|')})\s+(\S.*)$`);
+/** A form's kind, then the rest of the value: the shape every hand-over judgment field shares. */
+function kindThenDetail(forms) {
+  return new RegExp(String.raw`^(${Object.keys(forms).join('|')})\s+(\S.*)$`);
+}
+
+const COMPOUND_JUDGMENT = kindThenDetail(COMPOUND_FORMS);
 
 /** The ending session's judgment on ce-compound: `ran <path>`, `skipped <reason>` or `deferred <candidate>`. */
 export function parseCompound(value) {
@@ -78,15 +83,15 @@ export function parseCompound(value) {
   return match ? { kind: match[1], detail: match[2] } : null;
 }
 
-const ROUTE_CHOICE = new RegExp(String.raw`^(${Object.keys(ROUTE_FORMS).join('|')})\s+(\S.*)$`);
+const ROUTE_CHOICE = kindThenDetail(ROUTE_FORMS);
 const SKILL_THEN_DETAIL = /^(\S+)\s+(\S.*)$/;
 
-/** How the session entered its work: `canonical <skill> <reason>`, `adapted <skill> <adaptation and reason>` or `plain <reason>`. */
 export function parseRoute(value) {
   const choice = ROUTE_CHOICE.exec(value ?? '');
   if (!choice) return null;
   const [, kind, rest] = choice;
-  if (ROUTE_FORMS[kind].length === 1) return { kind, skill: null, detail: rest };
+  const namesSkill = ROUTE_FORMS[kind].length > 1;
+  if (!namesSkill) return { kind, skill: null, detail: rest };
   const named = SKILL_THEN_DETAIL.exec(rest);
   return named ? { kind, skill: named[1], detail: named[2] } : null;
 }
