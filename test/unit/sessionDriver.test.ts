@@ -320,7 +320,7 @@ describe('the child session launch', () => {
     expect(valueOf(args, '--settings')).toBe('.claude/session-driver.settings.json');
   });
 
-  it('passes the prompt as its own last argument, never right after an option that could take it as its value', () => {
+  it('passes the prompt as its own last argument, not straight after an option flag that would take it as its value', () => {
     const args = launch();
 
     expect(args.slice(-2)).toEqual([expect.not.stringMatching(/^-/), 'go']);

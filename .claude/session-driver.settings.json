@@ -27,6 +27,9 @@
       "PowerShell(python *)",
       "PowerShell(python3 *)",
       "PowerShell(py *)"
+    ],
+    "deny": [
+      "AskUserQuestion"
     ]
   }
 }
