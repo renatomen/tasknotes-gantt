@@ -28,12 +28,16 @@ unattended driver still says otherwise:
 - The driver accepts `route: plain <reason>` with `driver_next: continue`.
 
 A session that follows its launch prompt can skip ATDD on a test change and hand
-over as if nothing were wrong. The Codex peer raised this in rounds 1 and 2 of
-the first-rule PR. It is out of that PR's scope: it is the driver-enforcement
-step of `docs/handoffs/2026-12-05-232559-session-driver-plan-01.md` (Next, step 2),
-which the maintainer ordered after the rule and the session-start hook (step 0b).
-Plan it with ce-plan as a change to the session-driver plan. The route check
-should refuse a test-changing session whose route lacks both ATDD skills.
+over as if nothing were wrong. The Codex peer raised this in rounds 1 to 3 of
+the first-rule PR. It is out of that PR's scope. On 2026-12-05 the maintainer set
+the order: the first-rule PR, then a session-start hook that re-states the rule,
+then an ATDD review of the tests already on main, then this driver enforcement,
+then the session driver's U3. Plan it with ce-plan as a change to the
+session-driver plan (`docs/plans/2026-12-04-1316-feat-session-driver-loop-plan.md`).
+The route check should refuse to **continue** after a test-changing session whose
+route lacks both ATDD skills. It must still accept that session's
+`driver_next: needs-maintainer` stop: when the review skill's server call fails
+after a test is written, the first rule requires exactly that hand-over.
 
 ### P2 — The merge check never re-reads the PR description that carries the ATDD evidence (2026-12-06)
 `docs/engineering/practices.md` (layer 4) has the PR description state each changed
@@ -43,8 +47,11 @@ never the current description. An author who edits the description after the hos
 review can remove that evidence, and the merge still goes through. This is a rare
 trigger, a residual under the 2026-12-05 ruling on tooling findings. The ATDD receipt
 in `scripts/check-review-receipts.mjs`, which the maintainer approved on 2026-12-05,
-closes it by moving the evidence from the description to the push gate. Source:
-Codex peer round 2 on the first-rule PR.
+does not close it alone: a push receipt cannot say what the description holds at
+merge. Close it in that unit in one of two ways. The merge step re-reads the
+description for each changed test, or the receipt becomes the evidence of record and
+practices.md drops the description requirement. Source: Codex peer rounds 2 and 3 on
+the first-rule PR.
 
 ### P1 — The cross-model peer gate refuses every change that adds an image (2026-09-20)
 `scripts/cross-model-peer-review.sh:285-287` refuses with exit 14 when the reviewed
