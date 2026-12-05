@@ -23,7 +23,10 @@
       "PowerShell(gh *)",
       "PowerShell(npm *)",
       "PowerShell(npx *)",
-      "PowerShell(node *)"
+      "PowerShell(node *)",
+      "PowerShell(python *)",
+      "PowerShell(python3 *)",
+      "PowerShell(py *)"
     ]
   }
 }
