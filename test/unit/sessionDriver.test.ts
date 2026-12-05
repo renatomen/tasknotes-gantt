@@ -331,6 +331,7 @@ describe('the child session launch', () => {
   it('tells the session to enter its work through the fitting skill first, and to record which and why', () => {
     const prompt = sessionPrompt({ sessionName: 'r15-02', inputHandoffPath: 'docs/handoffs/in.md', outputHandoffPath: 'docs/handoffs/out.md' });
 
+    expect(prompt).toContain('pick the compound-engineering skill that fits it');
     expect(prompt).toContain('invoke it through the Skill tool as your first action');
     expect(prompt).toContain('only when it would harm the task');
     for (const form of ['route: canonical SKILL REASON', 'adapted SKILL ADAPTATION-AND-REASON', 'plain REASON']) expect(prompt).toContain(form);

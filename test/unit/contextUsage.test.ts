@@ -1,5 +1,5 @@
 import { contextUsageOf, wrapupThreshold } from '../../scripts/context-usage.mjs';
-import { boundaryRows, calibrationVerdict } from '../../scripts/context-usage-calibration.mjs';
+import { boundaryRows, calibrationReport, calibrationVerdict } from '../../scripts/context-usage-calibration.mjs';
 
 /**
  * Whether a wrap-up hook can fire ahead of compaction is decided on real
@@ -25,8 +25,8 @@ function assistant(total: number, { sidechain = false } = {}): string {
   return JSON.stringify({ type: 'assistant', isSidechain: sidechain, message: { usage: usageOf(total) } });
 }
 
-function boundary({ version = INSTALLED, trigger = 'auto', preTokens }: { version?: string; trigger?: string; preTokens: number }): string {
-  return JSON.stringify({ type: 'system', subtype: 'compact_boundary', isSidechain: false, version, compactMetadata: { trigger, preTokens, precomputed: true } });
+function boundary({ version = INSTALLED, trigger = 'auto', preTokens, sidechain = false }: { version?: string; trigger?: string; preTokens: number; sidechain?: boolean }): string {
+  return JSON.stringify({ type: 'system', subtype: 'compact_boundary', isSidechain: sidechain, version, compactMetadata: { trigger, preTokens, precomputed: true } });
 }
 
 function compactionAfter(readings: number[], compaction: { version?: string; trigger?: string; preTokens: number }): string[] {
@@ -54,6 +54,10 @@ describe('contextUsageOf', () => {
     expect(contextUsageOf(JSON.parse(assistant(150_000, { sidechain: true })))).toBeNull();
     expect(contextUsageOf({ type: 'user', isSidechain: false, message: { usage: usageOf(150_000) } })).toBeNull();
     expect(contextUsageOf({ type: 'assistant', isSidechain: false, message: {} })).toBeNull();
+  });
+
+  it('reads nothing from a usage object that carries no token count, rather than a reading of zero', () => {
+    expect(contextUsageOf({ type: 'assistant', isSidechain: false, message: { usage: {} } })).toBeNull();
   });
 });
 
@@ -102,13 +106,16 @@ describe('calibrationVerdict', () => {
   });
 
   it('fails when no compaction could be paired with a reading at all', () => {
-    expect(failureKinds([[assistant(150_000)]])).toEqual(expect.arrayContaining(['no-pair']));
+    const unpaired = [boundary({ version: OLDER, preTokens: 171_000 })];
+
+    expect(failureKinds([unpaired, INSTALLED_SAMPLE.slice(-1)])).toEqual(['no-pair', 'below-threshold']);
   });
 
-  it('fails an automatic compaction on the installed version whose last two readings stayed under the threshold, though preTokens passed it', () => {
-    const missed = compactionAfter([176_000, 177_000], { preTokens: 185_000 });
+  it('judges no subagent compaction, so one alone on the installed version leaves it unsampled', () => {
+    const subagent = [assistant(1_000, { sidechain: true }), assistant(2_000, { sidechain: true }), boundary({ preTokens: 150_000, sidechain: true })];
+    const olderPaired = compactionAfter([185_000, 190_000], { version: OLDER, preTokens: 191_000 });
 
-    expect(failureKinds([missed, INSTALLED_SAMPLE])).toEqual(expect.arrayContaining(['below-threshold']));
+    expect(failureKinds([subagent, olderPaired])).toEqual(['unsampled']);
   });
 
   it('fails when only the last reading crossed the threshold, since the hook may lag that one', () => {
@@ -136,5 +143,17 @@ describe('calibrationVerdict', () => {
     const olderOnly = compactionAfter([185_000, 190_000], { version: OLDER, preTokens: 191_000 });
 
     expect(failureKinds([olderOnly])).toEqual(['unsampled']);
+  });
+});
+
+describe('calibrationReport', () => {
+  it('names each failure and ends on the verdict, so the pasted report carries its own conclusion', () => {
+    const olderOnly = compactionAfter([185_000, 190_000], { version: OLDER, preTokens: 191_000 });
+    const settings = { installedVersion: INSTALLED, threshold: THRESHOLD };
+
+    const report = calibrationReport(verdictOf([olderOnly]), settings).split('\n');
+
+    expect(report).toContain(`FAILED: no automatic compaction is recorded on the installed version ${INSTALLED}`);
+    expect(report.at(-1)).toBe('VERDICT: FAIL');
   });
 });

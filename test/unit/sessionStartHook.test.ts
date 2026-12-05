@@ -543,10 +543,11 @@ describe('driver sessions', () => {
   it('routes an uncompacted driver session’s task through the fitting skill before any work, and asks it to say which and why', () => {
     const output = runHookAs('startup', DRIVER);
 
-    expect(output).toContain(ROUTE_STEP);
+    expect(output).toContain('pick the compound-engineering skill that fits it');
     expect(output).toContain('invoke it through the Skill tool as the first action of the task');
     expect(output).toContain(ROUTE_FIELD);
-    expect(positionOf(output, ROUTE_STEP)).toBeLessThan(positionOf(output, HANDOFF));
+    expect(positionOf(output, 'CronCreate')).toBeLessThan(positionOf(output, ROUTE_STEP));
+    expect(positionOf(output, ROUTE_STEP)).toBeLessThan(positionOf(output, 'judge whether ce-compound applies'));
   });
 
   it('hands a compacted driver session over and stops, delivering nothing', () => {

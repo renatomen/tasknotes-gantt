@@ -25,8 +25,9 @@ const SHARE_OF_WINDOW = DEFAULT_WRAPUP_TOKENS / DEFAULT_AUTO_COMPACT_WINDOW;
 export function contextUsageOf(entry) {
   if (entry?.type !== 'assistant' || entry.isSidechain) return null;
   const usage = entry.message?.usage;
-  if (!usage) return null;
-  return (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
+  const counts = [usage?.input_tokens, usage?.cache_creation_input_tokens, usage?.cache_read_input_tokens].filter((count) => Number.isFinite(count));
+  if (counts.length === 0) return null;
+  return counts.reduce((sum, count) => sum + count, 0);
 }
 
 function positiveCount(value) {
