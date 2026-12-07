@@ -359,6 +359,19 @@ line or visibly separated) and pin the swatch's rendered size in `gantt-calendar
 Surfaced during U4 of `docs/plans/2026-09-20-002-docs-calendar-feature-documentation-plan.md`;
 the calendar-sets page documents the shipped behaviour.
 
+### P1 — What's New loads release-note images from GitHub, against the no-network disclosure (2026-12-08)
+
+The README's Transparency section says the plugin "makes no network
+requests". The in-app What's New view (`src/release/ReleaseNotesView.ts`)
+renders each bundled note with `MarkdownRenderer.render`, and notes that
+embed a screenshot carry it as a `raw.githubusercontent.com` image, so
+opening the view (it opens on its own after an upgrade) can fetch those
+images. This has shipped since 0.1.0-beta.3; 0.1.0-beta.12 bundles fourteen
+such images. Fix one way or the other: render release-note images as links
+(or strip them) in the view, or state the image fetch in the disclosure.
+Raised by the cross-model peer on the 0.1.0-beta.12 version commit; it
+predates that commit, so it is recorded here as a separate concern.
+
 ### P2 — The release-note link gate checks repository links by URL shape, not existence (2026-09-25)
 
 `scripts/check-release-note-links.mjs` accepts a github.com issue, pull-request or commit link
