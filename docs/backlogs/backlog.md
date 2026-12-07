@@ -365,10 +365,14 @@ The README's Transparency section says the plugin "makes no network
 requests". The in-app What's New view (`src/release/ReleaseNotesView.ts`)
 renders each bundled note with `MarkdownRenderer.render`, and notes that
 embed a screenshot carry it as a `raw.githubusercontent.com` image, so
-opening the view (it opens on its own after an upgrade) can fetch those
-images. This has shipped since 0.1.0-beta.3; 0.1.0-beta.12 bundles fourteen
-such images. Fix one way or the other: render release-note images as links
-(or strip them) in the view, or state the image fetch in the disclosure.
+opening the view can fetch those images. By default the view also opens on
+its own after an upgrade (`showReleaseNotesOnUpdate`, on unless the user
+turns it off). This has shipped since 0.1.0-beta.3. The 0.1.0-beta.12
+bundle (`src/releaseNotes.ts`, every note from beta.1 to beta.12) carries
+fourteen such images, one of them in the beta.12 note itself. Fix one way
+or the other: render release-note images as links (or strip them) in the
+view, or state the image fetch in the disclosure, in both the README and
+`SECURITY.md`, which repeats the claim.
 Raised by the cross-model peer on the 0.1.0-beta.12 version commit; it
 predates that commit, so it is recorded here as a separate concern.
 
