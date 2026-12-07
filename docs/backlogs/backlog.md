@@ -690,6 +690,27 @@ cap changes. The cap predates the 5.1.1 baseline. Raised in peer review of that 
 maintainer ruled on 2026-12-04 that it is a separate concern for its own PR.
 Source: `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
 
+The cap counts only days that hold an occurrence (`chooseFacts` slices the
+sorted occupied days), not calendar days, so how far back it reaches depends
+on the series' frequency: under three years for a daily series, about
+nineteen for a weekly one. The 0.1.0-beta.12 notes and the docs say "1,000
+days that have an instance" and "1,000 occurrence days"; keep that wording
+if the cap is ever restated in calendar days or removed. Raised as a
+rare-trigger residual in peer review of the 0.1.0-beta.12 notes PR (#558).
+
+### P3 — A recurring instance whose scheduled-to-due span crosses two days shows only its start day (2026-12-08)
+
+The Gantt marks each recurring instance on its start day only
+(`src/datasource/calendarItems/recurringModelCalendar.ts` places one
+occupancy fact per instance). TaskNotes' calendar can draw an instance's
+scheduled-to-due span across two days, so on the second day TaskNotes shows
+the instance and the Gantt does not. Not yet verified against TaskNotes
+5.1.2's calendar source. Either mark every day of the span, or list this
+with the known differences under `#verified-tasknotes-version`; the
+0.1.0-beta.12 notes already say the Gantt "marks each instance on its start
+day only". Raised as a rare-trigger residual in peer review of the
+0.1.0-beta.12 notes PR (#558).
+
 ### P2 — A filtered-out occurrence note may still mark its parent's day (2026-12-04)
 
 Raised in peer review of the 5.1.1 baseline PR, not yet verified against
