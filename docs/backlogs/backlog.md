@@ -765,9 +765,13 @@ save on the dependent, told apart from the dependent's update by its
 before/after values. Nor does it check the other saves' own updates, so a swap
 of credits between two directly edited tasks would pass; and its DSL gives one
 id per task name, so two saves to one task share an id and it cannot pin the
-same-task case above. All of these came from the cross-model peer review of the 5.1.2 pin, and the
+same-task case above. Nor does it fail if a later TaskNotes stopped emitting
+the blocker's own update while still crediting the dependent's update to the
+completion: the Gantt would then consume that update as the completion's echo
+and leave the timeline stale, and the spec would still pass. All of these came from the cross-model peer review of the 5.1.2 pin, and the
 maintainer's ruling of 2026-12-05 settles rare-trigger findings as residuals.
-Take it up if the spec ever passes on a TaskNotes release known to misattribute.
+Take it up if the spec ever passes on a TaskNotes release known to misattribute,
+or on one that stops emitting the blocker's own update.
 
 ### P3 — Give the self-write burst fixture's events their task paths (2026-12-04)
 
@@ -1258,6 +1262,17 @@ Obsidian against the fixture (see `/tng-demo` Step 3). Convention: `docs/convent
 ---
 
 ## Low priority
+
+### P3 — The Table width (px) docs still describe the pre-#542 automatic width (2026-12-08)
+
+`website/docs/settings/appearance.md` (Table width (px)) says a blank width
+falls back to the first (name) column's width. Since #542 the automatic width
+is the rendered columns' combined width, bounded as `resolveInitialGridWidth`
+in `src/bases/gridWidthPersist.ts` states, and only a dragged or entered width
+is saved.
+Found by the cross-model peer review of the 0.1.0-beta.12 notes, which state the
+new behavior; the website fix is a separate concern. Take it up with the next
+website docs change.
 
 ### P6 — Dependency authoring residuals  → nests under the migrated dependency entries (was epic #91); the command half of keyboard/command authoring is also covered by "Agent parity"
 - Per-reltype visual styling (color/dash per reltype, beyond anchor geometry). Source:
