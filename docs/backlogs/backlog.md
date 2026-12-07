@@ -39,6 +39,15 @@ Inputs for the reassessment:
   maintainer. `compound` and `route` restate repository practice, and the
   calibration probe tunes a threshold that a fixed number already serves.
 
+### P1 — The tests already on main have no ATDD review (2026-12-07)
+Under `AGENTS.md` § The first rule, a test on main without a clean `atdd-review`
+counts as failed, and no per-file review record exists yet: every Jest, WebdriverIO,
+probe and perf test file on main is unreviewed. The maintainer ruled on 2026-12-07
+that the TaskNotes 5.1.2 release reviews only the tests its own PRs add or change,
+and deferred the repo-wide review to this entry. The 2026-12-06 ruling still sets
+its shape: start with the three session-driver test files, then batches, and record
+each file with the revision reviewed and its outcome.
+
 ### P1 — Driver sessions are still told they may leave the ATDD workflow (2026-12-06)
 `AGENTS.md` § The first rule says ATDD has no "it would harm the task" exit. The
 unattended driver still says otherwise:
@@ -719,32 +728,46 @@ fixed by construction. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Deferred to Follow-Up Work).
 
-### P2 — Overlapping Gantt writes can leave a blocker's completion unseen (2026-12-03)
+### P3 — Overlapping Gantt saves to the same task can still be credited to the wrong save (2026-12-08)
 
-TaskNotes 5.1.1 stamps an update event with the context of a write still in
-flight on that task's path, or else with the newest write in flight anywhere,
-and a finishing write pops the newest entry rather than its own. So while
-several Gantt writes overlap, an event can carry another write's
-`correlationId`. The controller drops the first event that matches each id
-as an echo, so a blocker's completion and its dependents' updates can all be
-consumed as echoes and the snapshot stays stale until the next change. This
-can happen when every write succeeds; which interleavings trigger it is
-TaskNotes' attribution behaviour, tracked upstream rather than enumerated
-here. The maintainer accepted parking it on 2026-12-03 (peer
-review of the 5.1.1 baseline PR) and filed it upstream as
-[callumalpass/tasknotes#2774](https://github.com/callumalpass/tasknotes/issues/2774).
-Filed as P1, then narrowed to P3 on the belief that only a failing write
-could leave the snapshot stale; restored to P2 when a later review showed
-that overlapping writes that all succeed can too.
-No unit test pins it: a controller test can only replay a hand-written event
-sequence, which cannot notice TaskNotes changing how it attributes events,
-and the controller behaviours involved (first-match echo removal, a failed
-write clearing its id, outside edits recomputing) are each pinned by the
-echo-control tests in `test/unit/GanttController.write.test.ts`. Take it up
-when TaskNotes ships a fix for #2774 (re-check which events carry which
-context on that release), or when a user reports a stale timeline after
-editing several tasks quickly. Source:
-`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (KTD2).
+TaskNotes 5.1.2 fixed the cross-task case of
+[callumalpass/tasknotes#2774](https://github.com/callumalpass/tasknotes/issues/2774),
+which `test/specs/tasknotes-save-attribution.e2e.ts` pins. It did not fix the
+same-task case: a blocker's dependent updates take the newest in-flight context
+on the blocker's own path (`resolveMutationContextForPaths` in 5.1.2's
+`TaskNotesAPI.ts` and `TaskUpdateService.ts`). If the Gantt completes a task and
+saves another change to that same task before the completion finishes, the
+blocker's and the dependent's updates can both carry the second save's
+`correlationId`. In that sequence the timeline still refreshes: the blocker's
+update consumes the id as an echo, so the dependent's update recomputes. What is
+left is a misattributed id and the completion's id waiting out its TTL; no
+sequence that leaves the timeline stale is known. Found by
+the cross-model peer review of the 5.1.2 pin. Take it up when a user reports a
+stale dependent after two quick edits to one task, or when TaskNotes changes how
+it picks that context; re-check the upstream code first.
+
+### P3 — Make the save-attribution spec's red run independent of save timing (2026-12-08)
+
+`test/specs/tasknotes-save-attribution.e2e.ts` was red 3 of 3 runs on TaskNotes
+5.1.1, but it relies on the other saves finishing before the blocker's
+dependent update fires. If the blocker's context stays on top of TaskNotes'
+shared context stack, 5.1.1 would credit the right save by accident and the
+spec would pass. A deterministic version needs a way to hold another save's
+context active above the blocker's, which the public API does not offer.
+Separately, the spec's scratch vault is a fixed path under the OS temp
+directory, like its sibling specs, so two worktrees running it at the same time
+can delete each other's notes; a `fs.mkdtempSync()` directory per run would end
+that. The spec also has no save on the dependent itself: if a later TaskNotes
+stopped attaching the blocker's context to the dependent's update, the update
+would carry no credit and the spec would still pass, while a Gantt edit in
+flight on the dependent would then be credited with it. Covering that needs a
+save on the dependent, told apart from the dependent's update by its
+before/after values. Nor does it check the other saves' own updates, so a swap
+of credits between two directly edited tasks would pass; and its DSL gives one
+id per task name, so two saves to one task share an id and it cannot pin the
+same-task case above. All of these came from the cross-model peer review of the 5.1.2 pin, and the
+maintainer's ruling of 2026-12-05 settles rare-trigger findings as residuals.
+Take it up if the spec ever passes on a TaskNotes release known to misattribute.
 
 ### P3 — Give the self-write burst fixture's events their task paths (2026-12-04)
 
