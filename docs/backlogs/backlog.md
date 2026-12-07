@@ -1263,6 +1263,16 @@ Obsidian against the fixture (see `/tng-demo` Step 3). Convention: `docs/convent
 
 ## Low priority
 
+### P3 — The Table width (px) docs still describe the pre-#542 automatic width (2026-12-08)
+
+`website/docs/settings/appearance.md` (Table width (px)) says a blank width
+falls back to the first (name) column's width. Since #542 the automatic width
+is the rendered columns' combined width, capped at 800 px and at the host width
+minus a 200 px timeline reserve, and only a dragged or entered width is saved.
+Found by the cross-model peer review of the 0.1.0-beta.12 notes, which state the
+new behavior; the website fix is a separate concern. Take it up with the next
+website docs change.
+
 ### P6 — Dependency authoring residuals  → nests under the migrated dependency entries (was epic #91); the command half of keyboard/command authoring is also covered by "Agent parity"
 - Per-reltype visual styling (color/dash per reltype, beyond anchor geometry). Source:
   `docs/plans/2026-06-18-004-feat-gantt-dependency-read-fidelity-plan.md`.
