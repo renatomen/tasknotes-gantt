@@ -706,10 +706,12 @@ Source: `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
 The cap counts only days that hold an occurrence (`chooseFacts` slices the
 sorted occupied days), not calendar days, so the span of days it keeps
 depends on the series' frequency: under three years for a daily series,
-about nineteen for a weekly one. The window runs about a year ahead, so the
-reach back from today is shorter by the future days kept. The 0.1.0-beta.12 notes and the docs say "1,000
-days that have an instance" and "1,000 occurrence days"; keep that wording
-if the cap is ever restated in calendar days or removed. Raised as a
+about nineteen for a weekly one. The window runs at least a year ahead (to
+the latest task end plus a margin, if later), so the reach back from today is
+shorter by the future days kept. The 0.1.0-beta.12 notes and the docs say
+"1,000 days that have an instance" and "1,000 occurrence days"; keep that
+wording while the cap keeps the latest 1,000 occupied days, and update the
+docs if the cap changes or goes. Raised as a
 rare-trigger residual in peer review of the 0.1.0-beta.12 notes PR (#558).
 
 ### P3 — A recurring instance whose scheduled-to-due span covers several days shows only its start day (2026-12-08)
