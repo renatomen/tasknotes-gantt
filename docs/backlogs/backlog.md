@@ -39,6 +39,15 @@ Inputs for the reassessment:
   maintainer. `compound` and `route` restate repository practice, and the
   calibration probe tunes a threshold that a fixed number already serves.
 
+### P1 — The tests already on main have no ATDD review (2026-12-07)
+Under `AGENTS.md` § The first rule, a test on main without a clean `atdd-review`
+counts as failed, and no per-file review record exists yet: every Jest, WebdriverIO,
+probe and perf test file on main is unreviewed. The maintainer ruled on 2026-12-07
+that the TaskNotes 5.1.2 release reviews only the tests its own PRs add or change,
+and deferred the repo-wide review to this entry. The 2026-12-06 ruling still sets
+its shape: start with the three session-driver test files, then batches, and record
+each file with the revision reviewed and its outcome.
+
 ### P1 — Driver sessions are still told they may leave the ATDD workflow (2026-12-06)
 `AGENTS.md` § The first rule says ATDD has no "it would harm the task" exit. The
 unattended driver still says otherwise:
@@ -718,33 +727,6 @@ matters; a unit test's read count cannot serve as that trigger, since it is
 fixed by construction. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Deferred to Follow-Up Work).
-
-### P2 — Overlapping Gantt writes can leave a blocker's completion unseen (2026-12-03)
-
-TaskNotes 5.1.1 stamps an update event with the context of a write still in
-flight on that task's path, or else with the newest write in flight anywhere,
-and a finishing write pops the newest entry rather than its own. So while
-several Gantt writes overlap, an event can carry another write's
-`correlationId`. The controller drops the first event that matches each id
-as an echo, so a blocker's completion and its dependents' updates can all be
-consumed as echoes and the snapshot stays stale until the next change. This
-can happen when every write succeeds; which interleavings trigger it is
-TaskNotes' attribution behaviour, tracked upstream rather than enumerated
-here. The maintainer accepted parking it on 2026-12-03 (peer
-review of the 5.1.1 baseline PR) and filed it upstream as
-[callumalpass/tasknotes#2774](https://github.com/callumalpass/tasknotes/issues/2774).
-Filed as P1, then narrowed to P3 on the belief that only a failing write
-could leave the snapshot stale; restored to P2 when a later review showed
-that overlapping writes that all succeed can too.
-No unit test pins it: a controller test can only replay a hand-written event
-sequence, which cannot notice TaskNotes changing how it attributes events,
-and the controller behaviours involved (first-match echo removal, a failed
-write clearing its id, outside edits recomputing) are each pinned by the
-echo-control tests in `test/unit/GanttController.write.test.ts`. Take it up
-when TaskNotes ships a fix for #2774 (re-check which events carry which
-context on that release), or when a user reports a stale timeline after
-editing several tasks quickly. Source:
-`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md` (KTD2).
 
 ### P3 — Give the self-write burst fixture's events their task paths (2026-12-04)
 
