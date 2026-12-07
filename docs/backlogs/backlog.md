@@ -728,7 +728,7 @@ fixed by construction. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Deferred to Follow-Up Work).
 
-### P3 — Overlapping Gantt saves to the same task can still credit the wrong save (2026-12-08)
+### P3 — Overlapping Gantt saves to the same task can still be credited to the wrong save (2026-12-08)
 
 TaskNotes 5.1.2 fixed the cross-task case of
 [callumalpass/tasknotes#2774](https://github.com/callumalpass/tasknotes/issues/2774),
@@ -737,11 +737,14 @@ same-task case: a blocker's dependent updates take the newest in-flight context
 on the blocker's own path (`resolveMutationContextForPaths` in 5.1.2's
 `TaskNotesAPI.ts` and `TaskUpdateService.ts`). If the Gantt completes a task and
 saves another change to that same task before the completion finishes, the
-dependent's update can carry the second save's `correlationId`. The controller
-then drops it as that save's echo, and the timeline stays stale until the next
-change. Found by the cross-model peer review of the 5.1.2 pin. Take it up when a
-user reports a stale dependent after two quick edits to one task, or when
-TaskNotes changes how it picks that context; re-check the upstream code first.
+blocker's and the dependent's updates can both carry the second save's
+`correlationId`. In that sequence the timeline still refreshes: the blocker's
+update consumes the id as an echo, so the dependent's update recomputes. What is
+left is a misattributed id and the completion's id waiting out its TTL; no
+sequence that leaves the timeline stale is known. Found by
+the cross-model peer review of the 5.1.2 pin. Take it up when a user reports a
+stale dependent after two quick edits to one task, or when TaskNotes changes how
+it picks that context; re-check the upstream code first.
 
 ### P3 — Make the save-attribution spec's red run independent of save timing (2026-12-08)
 
@@ -754,7 +757,12 @@ context active above the blocker's, which the public API does not offer.
 Separately, the spec's scratch vault is a fixed path under the OS temp
 directory, like its sibling specs, so two worktrees running it at the same time
 can delete each other's notes; a `fs.mkdtempSync()` directory per run would end
-that. Both came from the cross-model peer review of the 5.1.2 pin, and the
+that. The spec also has no save on the dependent itself: if a later TaskNotes
+stopped attaching the blocker's context to the dependent's update, the update
+would carry no credit and the spec would still pass, while a Gantt edit in
+flight on the dependent would then be credited with it. Covering that needs a
+save on the dependent, told apart from the dependent's update by its
+before/after values. All three came from the cross-model peer review of the 5.1.2 pin, and the
 maintainer's ruling of 2026-12-05 settles rare-trigger findings as residuals.
 Take it up if the spec ever passes on a TaskNotes release known to misattribute.
 
