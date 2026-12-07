@@ -718,21 +718,24 @@ wording while the cap keeps the latest 1,000 occupied days, and update the
 docs if the cap changes or goes. Raised as a
 rare-trigger residual in peer review of the 0.1.0-beta.12 notes PR (#558).
 
-### P3 — A recurring instance whose scheduled-to-due span covers several days shows only its start day (2026-12-08)
+### P1 — Draw each recurring instance as its own scheduled-to-due bar (2026-12-08)
 
-The Gantt marks each recurring instance on its start day only:
-`src/datasource/calendarItems/recurringModelCalendar.ts` asks the bundled
-TaskNotes model for entries with `showScheduledToDueSpan: false`, a
-deliberate choice (KTD3 in
-`docs/plans/2026-11-26-001-feat-tasknotes-5-0-5-compatibility-plan.md`).
-With its own span setting on, TaskNotes' calendar draws an instance's
-scheduled-to-due span over every day it covers, so on the later days
-TaskNotes shows the instance and the Gantt does not. Either revisit KTD3 and
-mark every day of the span when TaskNotes' setting is on, or list this with
-the known differences under `#verified-tasknotes-version`; the
-0.1.0-beta.12 notes already say the Gantt "marks each instance on its start
-day only". Raised as a rare-trigger residual in peer review of the
-0.1.0-beta.12 notes PR (#558).
+The maintainer ruled on 2026-12-08 that a recurring task's instances should
+appear in full in the Gantt, each with its start, duration and due date, and
+that this is the next fix to prioritise (not immediately). Today, with
+**Show recurring tasks** on, the row shows one one-day piece per instance on
+its start day: `src/datasource/calendarItems/recurringModelCalendar.ts` asks
+the bundled TaskNotes model for entries with
+`showScheduledToDueSpan: false` (KTD3 in
+`docs/plans/2026-11-26-001-feat-tasknotes-5-0-5-compatibility-plan.md`),
+and the occupancy model keeps one fact per day. KTD3 was never raised as a
+product choice. The 0.1.0-beta.12 notes list this under Known limitations;
+remove that entry, and the "one day" sentence in the website's Recurring
+task instances section, when the fix ships. Open questions for the plan: how
+each instance's due date is derived (the series' scheduled-to-due offset, or
+a recorded instance's own dates), how overlapping instances draw on one row,
+and what the week/month spine shows. First raised as a residual in peer
+review of the 0.1.0-beta.12 notes PR (#558).
 
 ### P2 — A filtered-out occurrence note may still mark its parent's day (2026-12-04)
 
