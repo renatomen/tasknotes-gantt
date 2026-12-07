@@ -71,9 +71,4 @@ EXAMPLE (parent = one-line heading; details/thanks as single-line sub-bullets)
 
 ## Changed
 
-- **The Gantt is now verified against TaskNotes 5.1.2.**
-  - Update TaskNotes to 5.1.2: on Obsidian 1.15 and later, releases before 5.1.1 can crash in the Create/Edit task window the Gantt opens (TaskNotes issue 2761).
-  - With 5.1.2, when you complete a task while other Gantt edits are still saving, the tasks waiting on it no longer stay out of date in the timeline (TaskNotes issue 2774).
-  - If you give your vault its own time zone in TaskNotes 5.1, the Gantt still uses your device's clock, so it can show a recurring task or "today" on a different day than TaskNotes' calendar. See [Verified TaskNotes version](https://tngantt.com/features/calendar-items/#verified-tasknotes-version).
-
 ## Fixed
