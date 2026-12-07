@@ -729,9 +729,13 @@ the bundled TaskNotes model for entries with
 `showScheduledToDueSpan: false` (KTD3 in
 `docs/plans/2026-11-26-001-feat-tasknotes-5-0-5-compatibility-plan.md`),
 and the occupancy model keeps one fact per day. KTD3 was never raised as a
-product choice. The 0.1.0-beta.12 notes list this under Known limitations;
-remove that entry, and the "one day" sentence in the website's Recurring
-task instances section, when the fix ships. Open questions for the plan: how
+product choice, although the question had been open since
+`docs/plans/2026-08-03-001-feat-calendar-view-union-plan.md`, which deferred
+whether the span toggle needs recurring-specific handling. The
+0.1.0-beta.12 notes list this under Known limitations; they are a published
+record, so announce the fix in the next release's notes, and remove the
+"one day" sentence in the website's Recurring task instances section, when
+the fix ships. Open questions for the plan: how
 each instance's due date is derived (the series' scheduled-to-due offset, or
 a recorded instance's own dates), how overlapping instances draw on one row,
 and what the week/month spine shows. First raised as a residual in peer
