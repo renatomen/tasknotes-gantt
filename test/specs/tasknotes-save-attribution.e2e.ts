@@ -11,13 +11,18 @@ import { taskNotesSaves } from "./helpers/taskNotesSavesDsl";
 const OTHER_TASKS = ["Other one", "Other two", "Other three"];
 
 describe("TaskNotes credits each change to the save that caused it", () => {
-  before(async () => {
-    await taskNotesSaves.openVault();
+  before(() => {
+    taskNotesSaves.newVault();
+  });
+
+  after(async () => {
+    await taskNotesSaves.stopWatchingSaves();
   });
 
   it("should not credit a completed blocker's dependent to another save that overlaps it", async () => {
-    await taskNotesSaves.givenTaskBlocking({ blocker: "Blocker", dependent: "Dependent" });
-    await taskNotesSaves.givenTasks(OTHER_TASKS);
+    taskNotesSaves.givenTaskBlocking({ blocker: "Blocker", dependent: "Dependent" });
+    taskNotesSaves.givenTasks(OTHER_TASKS);
+    await taskNotesSaves.startTaskNotes();
 
     await taskNotesSaves.completeDuringOtherSaves({ task: "Blocker", otherSaves: OTHER_TASKS });
 
