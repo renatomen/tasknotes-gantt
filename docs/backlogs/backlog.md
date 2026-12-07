@@ -728,6 +728,36 @@ fixed by construction. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Deferred to Follow-Up Work).
 
+### P3 — Overlapping Gantt saves to the same task can still credit the wrong save (2026-12-08)
+
+TaskNotes 5.1.2 fixed the cross-task case of
+[callumalpass/tasknotes#2774](https://github.com/callumalpass/tasknotes/issues/2774),
+which `test/specs/tasknotes-save-attribution.e2e.ts` pins. It did not fix the
+same-task case: a blocker's dependent updates take the newest in-flight context
+on the blocker's own path (`resolveMutationContextForPaths` in 5.1.2's
+`TaskNotesAPI.ts` and `TaskUpdateService.ts`). If the Gantt completes a task and
+saves another change to that same task before the completion finishes, the
+dependent's update can carry the second save's `correlationId`. The controller
+then drops it as that save's echo, and the timeline stays stale until the next
+change. Found by the cross-model peer review of the 5.1.2 pin. Take it up when a
+user reports a stale dependent after two quick edits to one task, or when
+TaskNotes changes how it picks that context; re-check the upstream code first.
+
+### P3 — Make the save-attribution spec's red run independent of save timing (2026-12-08)
+
+`test/specs/tasknotes-save-attribution.e2e.ts` was red 3 of 3 runs on TaskNotes
+5.1.1, but it relies on the other saves finishing before the blocker's
+dependent update fires. If the blocker's context stays on top of TaskNotes'
+shared context stack, 5.1.1 would credit the right save by accident and the
+spec would pass. A deterministic version needs a way to hold another save's
+context active above the blocker's, which the public API does not offer.
+Separately, the spec's scratch vault is a fixed path under the OS temp
+directory, like its sibling specs, so two worktrees running it at the same time
+can delete each other's notes; a `fs.mkdtempSync()` directory per run would end
+that. Both came from the cross-model peer review of the 5.1.2 pin, and the
+maintainer's ruling of 2026-12-05 settles rare-trigger findings as residuals.
+Take it up if the spec ever passes on a TaskNotes release known to misattribute.
+
 ### P3 — Give the self-write burst fixture's events their task paths (2026-12-04)
 
 In `test/unit/GanttController.write.test.ts`, the self-write burst case fires
