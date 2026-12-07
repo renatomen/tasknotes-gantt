@@ -156,8 +156,8 @@ view, resets on reopen, and is never written to the view's settings.
 
 ## Verified TaskNotes version { #verified-tasknotes-version }
 
-The Gantt is **verified against stock TaskNotes 5.1.1**. With no TaskNotes
-vault time zone set, recurring days follow the TaskNotes 5.1.1 calendar's rules
+The Gantt is **verified against stock TaskNotes 5.1.2**. With no TaskNotes
+vault time zone set, recurring days follow the TaskNotes 5.1.2 calendar's rules
 under the same show-recurring, show-completed, and show-skipped toggles. Known
 differences include a limited date range: the Gantt derives occurrences only
 over a window around its tasks and the coming year, and keeps at most 1,000
@@ -172,7 +172,7 @@ day, and a time that carries an explicit offset lands on the device-local day.
 TaskNotes' own calendar places both on the vault-local day, so the two can show
 different days.
 
-Recurring **placement** follows 5.1.1 rules on every TaskNotes, so a 4.x
+Recurring **placement** follows 5.1.2 rules on every TaskNotes, so a 4.x
 calendar may show different days than the Gantt. The usual gaps:
 
 - **TaskNotes 4.11–4.14** predate the model calendar. They have no moved
