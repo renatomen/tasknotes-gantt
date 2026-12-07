@@ -1267,8 +1267,9 @@ Obsidian against the fixture (see `/tng-demo` Step 3). Convention: `docs/convent
 
 `website/docs/settings/appearance.md` (Table width (px)) says a blank width
 falls back to the first (name) column's width. Since #542 the automatic width
-is the rendered columns' combined width, capped at 800 px and at the host width
-minus a 200 px timeline reserve, and only a dragged or entered width is saved.
+is the rendered columns' combined width, bounded as `resolveInitialGridWidth`
+in `src/bases/gridWidthPersist.ts` states, and only a dragged or entered width
+is saved.
 Found by the cross-model peer review of the 0.1.0-beta.12 notes, which state the
 new behavior; the website fix is a separate concern. Take it up with the next
 website docs change.
