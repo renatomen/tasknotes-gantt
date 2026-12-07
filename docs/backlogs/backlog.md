@@ -770,7 +770,8 @@ the blocker's own update while still crediting the dependent's update to the
 completion: the Gantt would then consume that update as the completion's echo
 and leave the timeline stale, and the spec would still pass. All of these came from the cross-model peer review of the 5.1.2 pin, and the
 maintainer's ruling of 2026-12-05 settles rare-trigger findings as residuals.
-Take it up if the spec ever passes on a TaskNotes release known to misattribute.
+Take it up if the spec ever passes on a TaskNotes release known to misattribute,
+or on one that stops emitting the blocker's own update.
 
 ### P3 — Give the self-write burst fixture's events their task paths (2026-12-04)
 
