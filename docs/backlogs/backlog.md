@@ -723,8 +723,9 @@ rare-trigger residual in peer review of the 0.1.0-beta.12 notes PR (#558).
 The maintainer ruled on 2026-12-08 that a recurring task's instances should
 appear in full in the Gantt, each with its start, duration and due date, and
 that this is the next fix to prioritise (not immediately). Today, with
-**Show recurring tasks** on, the row shows one one-day piece per instance on
-its start day: `src/datasource/calendarItems/recurringModelCalendar.ts` asks
+**Show recurring tasks** on, instances draw as one-day pieces on their start
+days (one piece per day; a dashed spine at week and month zoom):
+`src/datasource/calendarItems/recurringModelCalendar.ts` asks
 the bundled TaskNotes model for entries with
 `showScheduledToDueSpan: false` (KTD3 in
 `docs/plans/2026-11-26-001-feat-tasknotes-5-0-5-compatibility-plan.md`),
