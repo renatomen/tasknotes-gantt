@@ -729,17 +729,22 @@ days (one piece per day; a dashed spine at week and month zoom):
 the bundled TaskNotes model for entries with
 `showScheduledToDueSpan: false` (KTD3 in
 `docs/plans/2026-11-26-001-feat-tasknotes-5-0-5-compatibility-plan.md`),
-and the occupancy model keeps one fact per day. KTD3 was never raised as a
-product choice, although the question had been open since
-`docs/plans/2026-08-03-001-feat-calendar-view-union-plan.md`, which deferred
-whether the span toggle needs recurring-specific handling. The
-0.1.0-beta.12 notes list this under Known limitations; they are a published
-record, so announce the fix in the next release's notes, and remove the
-"one day" sentence in the website's Recurring task instances section, when
-the fix ships. Open questions for the plan: how
-each instance's due date is derived (the series' scheduled-to-due offset, or
-a recorded instance's own dates), how overlapping instances draw on one row,
-and what the week/month spine shows. First raised as a residual in peer
+and the occupancy model keeps one fact per day. KTD3 settled this as a
+technical choice and the one-day difference was documented, but it was not
+put to the maintainer as a product decision; the question had been open
+since `docs/plans/2026-08-03-001-feat-calendar-view-union-plan.md`, which
+deferred whether the span toggle needs recurring-specific handling. The
+0.1.0-beta.12 notes list this under Known limitations: once beta.12 is cut
+they are a published record, so announce the fix in the next release's
+notes (if the fix lands before the cut, remove the entry instead). When the
+fix ships, also update the website's Recurring task instances section (the
+"one day" sentence, one piece per day, and the first-to-last spine) and
+CONCEPTS.md's "Occupancy run" and "Series spine". Open questions for the
+plan: how each instance's due date is derived (the series' scheduled-to-due
+offset, or a recorded instance's own dates); whether spans are always drawn
+or follow TaskNotes' own calendar span setting, which defaults off, so that
+the verified parity with TaskNotes' default calendar holds; how overlapping
+instances draw on one row; and what the week/month spine shows. First raised as a residual in peer
 review of the 0.1.0-beta.12 notes PR (#558).
 
 ### P2 — A filtered-out occurrence note may still mark its parent's day (2026-12-04)

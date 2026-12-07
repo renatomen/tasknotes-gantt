@@ -99,7 +99,7 @@ Follow the template and rules in
 - **First line MUST be** `<!-- release-date: YYYY-MM-DD -->` with today's date
   (the bundle generator reads this; a missing date fails the build).
 - Then `# TaskNotes Gantt <version>`, then Keep-a-Changelog sections
-  (Added / Changed / Deprecated / Removed / Fixed / Security), omitting empty ones.
+  (Added / Changed / Deprecated / Removed / Fixed / Security / Known limitations), omitting empty ones.
 - Write **user-meaningful** prose (what changed for the user), not commit text.
 - **Thank everyone** per change: `Thanks to @user for the contribution / for
   reporting / for testing.` Do **NOT** thank the maintainer (@renatomen).
