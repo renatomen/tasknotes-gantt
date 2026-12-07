@@ -762,7 +762,10 @@ stopped attaching the blocker's context to the dependent's update, the update
 would carry no credit and the spec would still pass, while a Gantt edit in
 flight on the dependent would then be credited with it. Covering that needs a
 save on the dependent, told apart from the dependent's update by its
-before/after values. All three came from the cross-model peer review of the 5.1.2 pin, and the
+before/after values. Nor does it check the other saves' own updates, so a swap
+of credits between two directly edited tasks would pass; and its DSL gives one
+id per task name, so two saves to one task share an id and it cannot pin the
+same-task case above. All of these came from the cross-model peer review of the 5.1.2 pin, and the
 maintainer's ruling of 2026-12-05 settles rare-trigger findings as residuals.
 Take it up if the spec ever passes on a TaskNotes release known to misattribute.
 
