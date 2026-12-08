@@ -45,7 +45,7 @@ row. Intentional, not a duplicate. The piece on the parent sits on the child's
 **scheduled** day, falling back to its occurrence date when that scheduled
 value is missing or unparseable.
 
-When two occurrences of one task fall on the same day, the Gantt draws **one
+When two occurrences of one task start on the same day, the Gantt draws **one
 piece** in the higher-precedence state — completed, then skipped, then
 materialized, then next, then projected. Hover and click reach that piece.
 
@@ -67,7 +67,7 @@ Hover the cut instance to read that due date. A bar too narrow to hold the
 square shows the line alone. The row stretches far enough to show the last
 overrun line.
 
-![A weekly task due ten days after it starts: each instance is cut short by the next, with a square at the cut end and a line running on to its real due day](https://raw.githubusercontent.com/renatomen/tasknotes-gantt/claude/project-thread-02c12i/docs/media/recurring-overrun.png)
+![A weekly task due ten days after it starts: each instance is cut short by the next, with a square at the cut end and a line running on to its real due day](https://raw.githubusercontent.com/renatomen/tasknotes-gantt/main/docs/media/recurring-overrun.png)
 
 **Every zoom draws the instances.** At **hour** and **day** zoom the pieces sit
 on exact day edges. At **week** and **month** zoom the same pieces stay, with
