@@ -239,65 +239,97 @@ async function recurringRowState(): Promise<RecurringRowState> {
   }, RECURRING_NOTE);
 }
 
-/** Where one element of the recurring row sits on screen, keyed by its instance's first day. */
-interface MarkBox {
+/** One drawn instance of the recurring row, in days. */
+interface DrawnInstance {
   instance: string;
-  left: number;
-  right: number;
+  days: number;
 }
 
-/** The recurring row's instance pieces and overrun marks, read in-page in one pass. */
-interface OverrunMarks {
-  pxPerDay: number;
-  pieces: MarkBox[];
-  lines: MarkBox[];
+/** How far a cut instance's overrun mark says it really runs. */
+interface DrawnOverrun {
+  instance: string;
+  /** Whole days the overrun line runs past the instance's cut end. */
+  daysPastCut: number;
+  /** The square sits inside the cut end of the instance's own bar. */
+  squareInsideCutEnd: boolean;
 }
 
-const NO_OVERRUN_MARKS: OverrunMarks = { pxPerDay: 0, pieces: [], lines: [] };
+interface RecurringOverruns {
+  instances: DrawnInstance[];
+  overruns: DrawnOverrun[];
+}
 
-async function overrunMarks(): Promise<OverrunMarks> {
+const NO_RECURRING_OVERRUNS: RecurringOverruns = { instances: [], overruns: [] };
+
+/**
+ * The recurring row's instances and overrun marks as the chart draws them,
+ * measured against the day scale so callers reason in days, not pixels.
+ */
+async function recurringOverruns(): Promise<RecurringOverruns> {
   return browser.execute(
-    (noteName: string, absent: OverrunMarks) => {
+    (noteName: string, absent: RecurringOverruns) => {
       const root = document.querySelector(".og-bases-gantt");
       const bar = (Array.from(root?.querySelectorAll(".wx-bar") ?? []) as HTMLElement[]).find((candidate) =>
         (candidate.getAttribute("data-id") ?? "").endsWith(noteName),
       );
-      if (!bar) return absent;
       const scaleRows = root?.querySelectorAll(".wx-scale .wx-row") ?? [];
       const dayCell = scaleRows[scaleRows.length - 1]?.querySelector(".wx-cell") as HTMLElement | null;
-      const boxes = (selector: string, key: string): Array<{ instance: string; left: number; right: number }> =>
-        (Array.from(bar.querySelectorAll(selector)) as HTMLElement[]).map((element) => {
-          const rect = element.getBoundingClientRect();
-          return { instance: element.getAttribute(key) ?? "", left: rect.left, right: rect.right };
-        });
+      const pxPerDay = dayCell?.getBoundingClientRect().width ?? 0;
+      if (!bar || pxPerDay <= 0) return absent;
+      const rects = (selector: string, key: string): Map<string, { left: number; right: number; width: number }> =>
+        new Map(
+          (Array.from(bar.querySelectorAll(selector)) as HTMLElement[]).map((element) => [
+            element.getAttribute(key) ?? "",
+            element.getBoundingClientRect(),
+          ]),
+        );
+      const pieces = rects(".og-instance", "data-og-instance");
+      const squares = rects(".og-overrun-square", "data-og-overrun-of");
+      const overruns = Array.from(rects(".og-overrun-line", "data-og-overrun-of")).map(([instance, line]) => {
+        const cutEnd = pieces.get(instance)?.right ?? Number.NaN;
+        const square = squares.get(instance);
+        return {
+          instance,
+          daysPastCut: Math.round((line.right - cutEnd) / pxPerDay),
+          squareInsideCutEnd: square !== undefined && cutEnd - square.right >= 0 && cutEnd - square.right < 4,
+        };
+      });
       return {
-        pxPerDay: dayCell?.getBoundingClientRect().width ?? 0,
-        pieces: boxes(".og-instance", "data-og-instance"),
-        lines: boxes(".og-overrun-line", "data-og-overrun-of"),
+        instances: Array.from(pieces).map(([instance, rect]) => ({
+          instance,
+          days: Math.round(rect.width / pxPerDay),
+        })),
+        overruns,
       };
     },
     RECURRING_NOTE,
-    NO_OVERRUN_MARKS,
+    NO_RECURRING_OVERRUNS,
   );
 }
 
-/** Show the day base's recurring row with the series due `due`, and wait until `ready` holds on its marks. */
-async function showRecurringWithDue(due: string, ready: (marks: OverrunMarks) => boolean): Promise<OverrunMarks> {
+/**
+ * Show the day base's recurring row with the series due on `due`, and return
+ * it once `instance` draws `days` long.
+ */
+async function showRecurringWithDue(
+  due: string,
+  settled: { instance: string; days: number },
+): Promise<RecurringOverruns> {
   await switchBase(DAY_BASE);
   await setRecurringDue(due);
   const fired = await fireConfigToggle("tngantt_showRecurring", true);
   expect(fired.set && fired.configChanged).toBe(true);
-  let marks = NO_OVERRUN_MARKS;
+  let drawn = NO_RECURRING_OVERRUNS;
   await waitUntilOrExplain(
     async () => {
       await activateBaseLeaf();
-      marks = await overrunMarks();
-      return ready(marks);
+      drawn = await recurringOverruns();
+      return drawn.instances.some((candidate) => candidate.instance === settled.instance && candidate.days === settled.days);
     },
-    () => `recurring row with due ${due} never settled; last: ${JSON.stringify({ ...marks, pieces: marks.pieces.slice(0, 4) })}`,
+    () => `instance ${settled.instance} never drew ${settled.days} days with due ${due}; last: ${JSON.stringify({ ...drawn, instances: drawn.instances.slice(0, 4) })}`,
     { timeout: 20000 },
   );
-  return marks;
+  return drawn;
 }
 
 /** How the one torn occupancy-OVERLAY row composes its two treatments. */
@@ -880,16 +912,22 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
   it("should run a cut instance's overrun line to the end of its real due day", async () => {
     // Scheduled 03-02, due 03-12: each weekly instance lasts eleven days, so the
     // 03-09 instance cuts the 03-02 one short four days before its due day ends.
-    const marks = await showRecurringWithDue(
-      "2026-03-12",
-      (candidate) =>
-        candidate.pxPerDay > 0
-        && candidate.lines.some((line) => line.instance === "2026-03-02")
-        && candidate.pieces.some((piece) => piece.instance === "2026-03-09"),
-    );
+    const drawn = await showRecurringWithDue("2026-03-12", { instance: "2026-03-02", days: 7 });
 
-    const line = marks.lines.find((candidate) => candidate.instance === "2026-03-02")!;
-    const nextInstance = marks.pieces.find((candidate) => candidate.instance === "2026-03-09")!;
-    expect(Math.round((line.right - nextInstance.left) / marks.pxPerDay)).toBe(4);
+    expect(drawn.overruns.find((overrun) => overrun.instance === "2026-03-02")?.daysPastCut).toBe(4);
+  });
+
+  it("should mark a cut instance's overrun with a square inside its right end", async () => {
+    const drawn = await showRecurringWithDue("2026-03-12", { instance: "2026-03-02", days: 7 });
+
+    expect(drawn.overruns.find((overrun) => overrun.instance === "2026-03-02")?.squareInsideCutEnd).toBe(true);
+  });
+
+  it("should draw no overrun mark on instances that end before the next one starts", async () => {
+    // Due 03-05: each weekly instance lasts four days and ends three days
+    // before the next begins.
+    const drawn = await showRecurringWithDue("2026-03-05", { instance: "2026-03-02", days: 4 });
+
+    expect(drawn.overruns).toEqual([]);
   });
 });

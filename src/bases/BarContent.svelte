@@ -330,6 +330,11 @@
         ></div>
         {#if piece.overrun}
           <div
+            class="og-overrun-square"
+            data-og-overrun-of={piece.day}
+            style="left:{pct(piece.overrun.left)};"
+          ></div>
+          <div
             class="og-overrun-line"
             data-og-overrun-of={piece.day}
             style="left:{pct(piece.overrun.left)};width:{pct(piece.overrun.width)};"

@@ -1020,12 +1020,33 @@
    * cut end, runs under the row and ends in a tick at the real due day. Solid and
    * arrowless so it never reads as a dependency link or a projected bar.
    */
+  .og-bases-gantt :global(:is(.og-overrun-square, .og-overrun-line)) {
+    --og-overrun-square-size: 6px;
+    --og-overrun-square-inset: 2px;
+    /* The square's centre, measured back from the cut end. */
+    --og-overrun-square-centre: calc(var(--og-overrun-square-inset) + var(--og-overrun-square-size) / 2);
+  }
+  /* Inside the cut end, centred vertically; a halo keeps it legible on every state. */
+  .og-bases-gantt :global(.og-overrun-square) {
+    position: absolute;
+    top: calc(50% - var(--og-overrun-square-size) / 2);
+    width: var(--og-overrun-square-size);
+    height: var(--og-overrun-square-size);
+    margin-left: calc(-1 * (var(--og-overrun-square-inset) + var(--og-overrun-square-size)));
+    background-color: var(--text-normal);
+    box-shadow: 0 0 0 1px var(--background-primary);
+    pointer-events: none;
+    z-index: 2;
+  }
   .og-bases-gantt :global(.og-overrun-line) {
     --og-overrun-drop: 4px;
     position: absolute;
-    top: 50%;
-    height: calc(50% + var(--og-overrun-drop));
-    box-sizing: border-box;
+    /* Drops from the square's bottom-centre. */
+    top: calc(50% + var(--og-overrun-square-size) / 2);
+    height: calc(50% - var(--og-overrun-square-size) / 2 + var(--og-overrun-drop));
+    margin-left: calc(-1 * var(--og-overrun-square-centre));
+    padding-right: var(--og-overrun-square-centre);
+    box-sizing: content-box;
     border-left: 1px solid var(--text-muted);
     border-bottom: 1px solid var(--text-muted);
     pointer-events: none;
