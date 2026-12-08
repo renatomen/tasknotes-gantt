@@ -716,7 +716,19 @@ until the maintainer rules on it.
 - **Year zoom paints weekly pieces as one band.** At the 100 px year zoom, weekly
   starts sit about 2 px apart, and each one-day piece paints at least its two 2 px
   side borders, so a weekly task with no due reads as continuous. Coarse zoom now
-  sends recurring pieces through this path (R13). (Cross-model peer, round 2.)
+  sends recurring pieces through this path (R13). The same holds at the 60 px
+  month zoom for a one-day task recurring every other day: starts about 3.9 px
+  apart, borders at least 4 px. (Cross-model peer, rounds 2 and 6.)
+- **A refused-drag test forgives a write that is later undone.** In
+  `gantt-calendar-items-recurring.e2e.ts`, a changed date only resets the
+  refusal window's stable-read count, so a drag that writes and is then restored
+  passes once five unchanged reads follow. An observed write should fail at
+  once. (Cross-model peer, round 6.)
+- **The span fixture oracle drops a child that starts before the window.**
+  `test/unit/recurringSource.fixtures.test.ts` emits only a materialized child's
+  start day, so a span-enabled child scheduled before the window and due inside
+  it expects no days where production correctly emits the in-window ones.
+  (Cross-model peer, round 6.)
 - **A clipped instance's tooltip names its first visible day.** A run starts at the
   first occupied day, so an instance that begins before the derivation window (or
   loses days to the 1,000-day cap) shows that day on hover instead of its
