@@ -651,6 +651,34 @@ pre-authorized (window-cutoff convention).
 
 ## Medium priority
 
+### P2 — Full-length recurring bars: review findings deferred to the maintainer (2026-12-08)
+Layer-one review of the full-length recurring bars branch
+(`docs/plans/2026-12-08-001-feat-recurring-full-length-bars-plan.md`) left these
+open. Each needs a product call or design work beyond the PR, and none is accepted
+until the maintainer rules on it.
+- **Chained overlap shrinks the label.** When a span is as long as the interval
+  (a daily task due the next day), every instance is cut to one day. The label stops
+  at the first overrun square, so it shrinks to one day's width, and the overrun
+  marks stack on one baseline (`src/bases/BarContent.svelte` label limit). The
+  tooltip still names each instance. Options: skip the limit below a readable width,
+  or thin the marks.
+- **A cut instance can resume.** When a later instance is shorter than the one it
+  cuts (a materialized child with its own due, or a single-day projected instance
+  inside a long materialized one), the earlier instance takes the days back after
+  it, and each stretch draws its own overrun line to the same due.
+- **Timed spans fan out per day.** The model returns one entry per day of a timed
+  span, and the read range reaches up to 366 days past each window edge, so a long
+  timed span on a frequent series multiplies the work. A long-span timed daily
+  series is untested. Fix: ask the model without spans and add each instance's
+  span offset to its start.
+- **Coarse-zoom geometry and themes are thinly tested.** Week and month piece and
+  overrun geometry are checked only against a linear test double. The overrun mark
+  is checked only on the `next` state in one theme (plan U6 asked for every state in
+  light and dark), and a default-view row's plain run split at coarse zoom has no test.
+- **Commit `9d522525` changed the recurring e2e spec without the ATDD skills.**
+  Its body says so; the next commit rewrote that spec with `msec:atdd-build` and
+  `msec:atdd-review`. The squash commit keeps only the validated form.
+
 ### P2 — Confirm or skip a recurring successor that a cascade would move (2026-11-28)
 
 Under TaskNotes 4.15 and later, a dependency cascade or subtree shift that
