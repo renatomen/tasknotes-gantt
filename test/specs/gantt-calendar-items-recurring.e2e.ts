@@ -575,18 +575,30 @@ async function waitForTornOverlayOccurrence(): Promise<void> {
   );
 }
 
-/** Poll the note's scheduled date until it reads `expected`; return the last value read. */
-async function scheduledOnceItSettles(notePath: string, expected: string): Promise<string | null> {
-  let scheduled: string | null = null;
+/** Wait until a row's bar is on the chart. */
+async function waitForRowDrawn(notePath: string): Promise<void> {
   await waitUntilOrExplain(
     async () => {
-      scheduled = (await taskDates(notePath)).scheduled;
-      return scheduled === expected;
+      await activateBaseLeaf();
+      return (await rowGeometry(notePath)) !== null;
     },
-    () => `${notePath} scheduled never became ${expected}; last: ${JSON.stringify(scheduled)}`,
+    () => `${notePath} never appeared on the chart`,
+    { timeout: 20000 },
+  );
+}
+
+/** Poll one of the note's dates until it reads `expected`; return the last value read. */
+async function dateOnceItSettles(notePath: string, field: keyof TaskDates, expected: string): Promise<string | null> {
+  let value: string | null = null;
+  await waitUntilOrExplain(
+    async () => {
+      value = (await taskDates(notePath))[field];
+      return value === expected;
+    },
+    () => `${notePath} ${field} never became ${expected}; last: ${JSON.stringify(value)}`,
     { timeout: 15000, interval: POLL_INTERVAL_MS },
   );
-  return scheduled;
+  return value;
 }
 
 /** Reads, POLL_INTERVAL_MS apart, a refused drag must hold still for: about two seconds. */
@@ -646,10 +658,10 @@ async function dragRow(notePath: string, grip: DragGrip, days: number): Promise<
       return labelRect.left + labelRect.width / 2;
     };
     const chart = bar.closest(".wx-chart") as HTMLElement | null;
+    // Centre the grip in the chart, clear of the zoom controls that overlay its right side.
     if (chart) {
       const visible = chart.getBoundingClientRect();
-      const x = gripX();
-      if (x < visible.left + 40 || x > visible.right - 40) chart.scrollLeft += x - (visible.left + visible.width / 2);
+      chart.scrollLeft += gripX() - (visible.left + visible.width / 2);
     }
     const rect = bar.getBoundingClientRect();
     const y = rect.top + rect.height / 2;
@@ -919,6 +931,17 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     expect(row.pieceStates).not.toContain("og-instance-projected");
   });
 
+  it("should move an ordinary task's due date when its row's end is dragged", async () => {
+    // Given an ordinary task due 2026-03-05, drawn from its own dates.
+    await waitForRowDrawn(TRACKED_NOTE);
+
+    // When the user drags the row's end two days later.
+    await dragRow(TRACKED_NOTE, "end", 2);
+
+    // Then the task's due date moves by those two days.
+    expect(await dateOnceItSettles(TRACKED_NOTE, "due", "2026-03-07")).toBe("2026-03-07");
+  });
+
   it("should keep a recurring task's due date when its row is widened past it by full-length occurrences", async () => {
     // Given every recorded occurrence sits inside the task's own span, so each
     // full-length occurrence reaches past the task's due (2026-03-02 → 03-24).
@@ -1122,7 +1145,7 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     await dragRow(TORN_OVERLAY_NOTE, "label", 2);
 
     // Then the task's scheduled date moves by those two days.
-    expect(await scheduledOnceItSettles(TORN_OVERLAY_NOTE, "2026-03-04")).toBe("2026-03-04");
+    expect(await dateOnceItSettles(TORN_OVERLAY_NOTE, "scheduled", "2026-03-04")).toBe("2026-03-04");
   });
 
   it("should run a cut instance's overrun line to the end of its real due day", async () => {
