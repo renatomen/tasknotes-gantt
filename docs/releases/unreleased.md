@@ -31,6 +31,7 @@ any that are empty:
     **Removed**    for now removed features.
     **Fixed**      for any bug fixes.
     **Security**   in case of vulnerabilities.
+    **Known limitations**  for known gaps a user should know before upgrading.
 
 STRUCTURE (parent bullet = heading; details + notes as sub-bullets)
 
