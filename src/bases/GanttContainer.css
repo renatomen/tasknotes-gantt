@@ -1016,6 +1016,31 @@
     background-color: var(--og-effective-fill);
   }
   /*
+   * Overrun of an instance the next one cut short: an elbow that drops from the
+   * cut end, runs under the row and ends in a tick at the real due day. Solid and
+   * arrowless so it never reads as a dependency link or a projected bar.
+   */
+  .og-bases-gantt :global(.og-overrun-line) {
+    --og-overrun-drop: 4px;
+    position: absolute;
+    top: 50%;
+    height: calc(50% + var(--og-overrun-drop));
+    box-sizing: border-box;
+    border-left: 1px solid var(--text-muted);
+    border-bottom: 1px solid var(--text-muted);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .og-bases-gantt :global(.og-overrun-line::after) {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: -3px;
+    height: 6px;
+    border-right: 1px solid var(--text-muted);
+  }
+
+  /*
    * Coarse-zoom fallback: a dashed series spine spanning first→last
    * instance — explicitly not a solid bar claiming continuous occupancy.
    * Follows the bar's own feed colour (--og-ghost-fill, like the ghost pieces)

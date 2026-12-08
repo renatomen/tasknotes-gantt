@@ -328,6 +328,13 @@
           style="left:{pct(piece.left)};width:{pct(piece.width)};"
           {@attach stopDragEventsWhen(data?.custom?.occupancyEnvelope === true)}
         ></div>
+        {#if piece.overrun}
+          <div
+            class="og-overrun-line"
+            data-og-overrun-of={piece.day}
+            style="left:{pct(piece.overrun.left)};width:{pct(piece.overrun.width)};"
+          ></div>
+        {/if}
       {/each}
     {:else}
       <!-- Coarse-zoom envelope geometry: block the drag-gesture exactly like the
