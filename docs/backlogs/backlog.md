@@ -678,8 +678,15 @@ until the maintainer rules on it.
 - **Torn overlay rows clip the overrun line.** With recurring projections off, a
   parent whose materialized children overlap inside its span draws the overrun
   inside `.og-occupancy-overlay`, whose torn-edge mask ends at the bar: the square
-  shows, but the line and due tick below the bar are cut off. Tied to the pending
-  overlay-row ruling. (Cross-model peer, round 1.)
+  shows, but the line and due tick below the bar are cut off. The overlay-row
+  ruling (2026-12-08, "accept": a row widened past its due is read-only) does not
+  settle it, since this row keeps its own dates. (Cross-model peer, round 1.)
+- **Widened-row drag tests share state and watch a short window.** The two refusal
+  tests in `gantt-calendar-items-recurring.e2e.ts` watch for about two seconds
+  after the drag, so a wrongly accepted write that lands later would pass. They
+  also leave Weekly Standup's due at 2026-03-24 for later tests and rely on Show
+  recurring being off, as the test they replaced did. (Layer-one review of the
+  ruling commits.)
 - **Extreme spans are bounded only by the window.** A typo'd due centuries out on a
   long-lived series still lists every in-window day of every instance before the
   1,000-day cap, so a derivation window that itself reaches the due allocates
