@@ -190,10 +190,10 @@ A real task note representing one occurrence of a recurring task, linked to its 
 The pending next occurrence of a scheduled-anchored recurring task after it is rescheduled to another day (TaskNotes 4.15.0 and later). The task's `scheduled` holds the new day and `recurrence_original_date` holds the original rule date, which stays the occurrence's identity for completed and skipped state; the occurrence appears once, on the new day. It corresponds to an RFC 5545 overridden instance identified by `RECURRENCE-ID`.
 
 ### Occupancy run
-The inverse of a ghost run: a contiguous run of days a recurring series actually occupies inside its envelope bar, rendered as a solid per-instance piece while the gaps between instances render nothing. Same segment engine as ghost runs, opposite emphasis.
+The inverse of a ghost run: a contiguous run of days a recurring series actually occupies inside its envelope bar, rendered as a solid per-instance piece while the gaps between instances render nothing. Each instance's run covers its full scheduled-to-due span; where two instances share days, the later-starting one takes them and the earlier one carries an overrun mark. Same segment engine as ghost runs, opposite emphasis.
 
 ### Series spine
-The honest degraded form of a recurring row at zoom levels where per-instance pieces cannot tile faithfully: a dashed line spanning first-to-last instance, asserting only the series' extent — never a solid bar, which would claim continuous occupancy.
+The honest degraded form of an external calendar series row at zoom levels where per-instance pieces cannot tile faithfully: a dashed line spanning first-to-last occurrence, asserting only the series' extent — never a solid bar, which would claim continuous occupancy. A recurring task row never falls back to it: its occupancy runs draw at every zoom, with edges accurate to about a day past day zoom.
 
 ### Overrun mark
 The sign that a recurring instance runs past the start of the next instance: its bar is cut where the next instance begins, a small square sits inside the cut bar's right end, and a thin elbow line runs from it under the row to a tick at the instance's real due date. Distinct from a dependency link, which ends in an arrowhead.
