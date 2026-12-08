@@ -405,6 +405,32 @@ describe('recurringSource — materialized occurrences', () => {
     ]);
   });
 
+  it('should keep only the in-window days of a materialized instance that starts before the window', async () => {
+    const earlyChild = {
+      ...materializedNote,
+      path: 'routines/standup 2026-01-06.md',
+      occurrence_date: '2026-01-06',
+      scheduled: '2026-01-02',
+      due: '2026-01-07',
+    };
+    const batch = await makeSource([weeklyTask(), earlyChild], {}, { resolveTaskReference }).collect(queryContext());
+    const childDays = (batch.occupancyByTaskPath.get(STANDUP_PATH) ?? [])
+      .filter((o) => o.stateClass === 'materialized')
+      .map((o) => o.day);
+
+    expect(childDays).toEqual(['2026-01-05', '2026-01-06', '2026-01-07']);
+  });
+
+  it('should end a materialized instance due centuries away at the window', async () => {
+    const farChild = { ...materializedNote, scheduled: '2026-01-13', due: '2226-01-31' };
+    const batch = await makeSource([weeklyTask(), farChild], {}, { resolveTaskReference }).collect(queryContext());
+    const childDays = (batch.occupancyByTaskPath.get(STANDUP_PATH) ?? [])
+      .filter((o) => o.stateClass === 'materialized')
+      .map((o) => o.day);
+
+    expect(childDays.at(-1)).toBe('2026-02-02');
+  });
+
   it('should draw a materialized instance as a single day when its own due date is impossible', async () => {
     const impossibleDue = { ...materializedNote, scheduled: '2026-01-13', due: '2026-01-32' };
     const states = await collectStates([weeklyTask(), impossibleDue], {}, { resolveTaskReference });
