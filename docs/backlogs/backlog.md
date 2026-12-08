@@ -685,9 +685,9 @@ until the maintainer rules on it.
   tests in `gantt-calendar-items-recurring.e2e.ts` watch for about two seconds
   after the drag, so a wrongly accepted write that lands later would pass. They
   also leave Weekly Standup's due at 2026-03-24 for later tests, and, like the
-  test they replaced, rely on Show recurring being off. The label-drag control
-  leaves Torn Overlay's scheduled date at 2026-03-04, and the end-drag control
-  leaves Tracked Work's due at 2026-03-07. (Layer-one review of the ruling
+  test they replaced, rely on Show recurring being off. The Torn Overlay end-drag
+  and label-drag controls leave it scheduled 2026-03-04 and due 2026-03-10, and
+  the ordinary end-drag control leaves Tracked Work's due at 2026-03-07. (Layer-one review of the ruling
   commits.)
 - **The spec's drag helper duplicates the shared gesture helper.** `dragRow` in
   `gantt-calendar-items-recurring.e2e.ts` presses on the element a real pointer
@@ -703,7 +703,10 @@ until the maintainer rules on it.
   reproduced.)
 - **The due-line test reads only the line's box.** `.og-overrun-line` hidden with
   `visibility: hidden` keeps its bounding box, so the four-days-past-cut check
-  still passes with no visible elbow or due tick. (Cross-model peer, round 4.)
+  still passes with no visible elbow or due tick. It also measures the line
+  against the piece's own cut end, so a piece and line both shifted by whole
+  days still read four days past the cut; the March 12 column's right edge is
+  the independent reference. (Cross-model peer, rounds 4 and 5.)
 - **Extreme spans are bounded only by the window.** A typo'd due centuries out on a
   long-lived series still lists every in-window day of every instance before the
   1,000-day cap, so a derivation window that itself reaches the due allocates
