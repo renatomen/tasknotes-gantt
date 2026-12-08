@@ -45,14 +45,14 @@ export function resolveOccupancyDisplay(
   if (occupancy.length === 0) return { envelope: null, occupancyRuns: undefined };
   const runs = toOccupancyRuns(occupancy);
   if (inst.plainBarSuppressed === true) {
-    return { envelope: occupancyEnvelope(occupancy), occupancyRuns: runs };
+    return { envelope: occupancyEnvelope(occupancy, runs), occupancyRuns: runs };
   }
   if (!(inst.start instanceof Date) || !(inst.end instanceof Date)) {
     return { envelope: null, occupancyRuns: runs };
   }
   const plainStart = localIso(inst.start);
   const plainEnd = localIso(inst.end);
-  const occupied = occupancyDayBounds(occupancy);
+  const occupied = occupancyDayBounds(occupancy, runs);
   if (occupied.first >= plainStart && occupied.last <= plainEnd) {
     return { envelope: null, occupancyRuns: runs };
   }
@@ -84,8 +84,15 @@ export function recurringOccupancyFlag(
   return occupancy.length > 0 && !inst.calendarItem ? true : undefined;
 }
 
-/** Earliest and latest occupied day (local-day ISO keys order chronologically). */
-function occupancyDayBounds(occupancy: readonly CalendarOccupancy[]): {
+/**
+ * Earliest occupied day and latest occupied-or-overrun day (local-day ISO keys
+ * order chronologically). An overrun reaches past the cut run's last day, and
+ * the bar is the ruler it is measured against, so the bar spans it too.
+ */
+function occupancyDayBounds(
+  occupancy: readonly CalendarOccupancy[],
+  runs: readonly OccupancyRunSpan[],
+): {
   first: string;
   last: string;
 } {
@@ -95,12 +102,18 @@ function occupancyDayBounds(occupancy: readonly CalendarOccupancy[]): {
     if (entry.day < first) first = entry.day;
     if (entry.day > last) last = entry.day;
   }
+  for (const run of runs) {
+    if (run.overrunEnd !== undefined && run.overrunEnd > last) last = run.overrunEnd;
+  }
   return { first, last };
 }
 
-/** The occupancy envelope: earliest occupied day 00:00 → latest day end-of-day. */
-function occupancyEnvelope(occupancy: readonly CalendarOccupancy[]): { start: Date; end: Date } {
-  const { first, last } = occupancyDayBounds(occupancy);
+/** The occupancy envelope: earliest occupied day 00:00 → latest occupied-or-overrun day end-of-day. */
+function occupancyEnvelope(
+  occupancy: readonly CalendarOccupancy[],
+  runs: readonly OccupancyRunSpan[],
+): { start: Date; end: Date } {
+  const { first, last } = occupancyDayBounds(occupancy, runs);
   return { start: isoToLocalDate(first), end: isoToLocalEndOfDay(last) };
 }
 

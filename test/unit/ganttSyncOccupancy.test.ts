@@ -136,6 +136,15 @@ describe('buildSvarTasks — full-length recurring instances', () => {
       ['2026-01-20', undefined],
     ]);
   });
+
+  it("should stretch the row to the cut instance's due day when it lies past the last drawn day", () => {
+    const row = recurringRow([
+      ...instanceOcc('2026-01-06', '2026-01-12', 'next', '2026-01-20'),
+      ...instanceOcc('2026-01-13', '2026-01-14', 'projected'),
+    ]);
+
+    expect([row.start, row.end]).toEqual([new Date(2026, 0, 6), new Date(2026, 0, 21)]);
+  });
 });
 
 describe('buildSvarTasks — occupancy envelope (family on, plain bar suppressed)', () => {
