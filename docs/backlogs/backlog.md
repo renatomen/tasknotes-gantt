@@ -1413,18 +1413,19 @@ Obsidian against the fixture (see `/tng-demo` Step 3). Convention: `docs/convent
 
 ## Low priority
 
-### P3 — Translate the plugin's interface, the way TaskNotes does (2026-12-08)
+### P3 — Translate the plugin's interface, the way TaskNotes does (2026-12-08)  → #505
 
 [#505](https://github.com/renatomen/tasknotes-gantt/issues/505) asks for
 localisation support: every interface string behind a translation layer, with
 Russian (`ru`) and Spanish (`es`) next to English, machine translation accepted
 for a first pass. The maintainer parked it on 2026-12-08: backlog only, not now.
+When it is picked up, work under #505 rather than opening a new issue.
 
 Follow TaskNotes' approach rather than invent one. TaskNotes runs a plugin-owned
 Lingui instance (`@lingui/core`, `src/i18n/I18nService.ts`). Its source catalogues
 are gettext PO files under `src/i18n/locales/<lang>/messages.po` (de, en, es, fr,
 it, ja, ko, pt, ru, zh), extracted from the source and compiled into the bundle.
-Strings carry a context id at the call site. A "UI language" setting defaults to
+Each string carries a context string at the call site. A "UI language" setting defaults to
 "System default", which follows Obsidian's own language, falls back to English,
 and lists each language by its native name. Translation happens only at the
 display boundary: property names, stored values and user labels stay as they
@@ -1434,9 +1435,10 @@ them out here too, since this plugin promises no network access.
 
 Things to settle when this is picked up:
 - SVAR's own strings (grid headers, editor, context menu) need SVAR's locale
-  packages. `@svar-ui/core-locales` ships es and ru, but the installed
-  `@svar-ui/gantt-locales` 2.8.3 ships only en and cn, so the Gantt-specific
-  strings would need our own catalogue or an upstream contribution.
+  packages. `@svar-ui/core-locales` and `@svar-ui/editor-locales` ship es and
+  ru, but the installed `@svar-ui/gantt-locales` 2.8.3 and `@svar-ui/grid-locales`
+  ship only en and cn, so the Gantt and grid strings would need our own
+  catalogue or an upstream contribution.
 - Date and duration display should follow the chosen language, through the same
   formatting path the views already use.
 - Settings, notices, modals and commands are the plugin's own strings and the
