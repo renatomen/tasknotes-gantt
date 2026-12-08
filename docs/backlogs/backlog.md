@@ -732,6 +732,21 @@ until the maintainer rules on it.
   first per-day entry it sees, so two timed instances that both span the range's
   first day both look as if they start there, and the tie-break can award that
   day to the earlier one. (Cross-model peer, round 7.)
+- **One day has two key formats.** Calendar items write day keys with a padded
+  four-digit year (`formatLocalDay`), and `segmentLayout.ts` writes them unpadded
+  (`localDayIso`, and `addDaysIso` since `a820af10`, which stopped a runaway day
+  walk). Below year 1000 the two never match as text, so run merging, cut
+  detection (`occupancyDisplay.ts`) and the overrun box miss, and each run loses
+  its first day. Fix: one key format, or compare days as numbers. (Layer-one
+  review of `a820af10`.)
+- **A host date-line jump drops a UTC span day.** `windowDaysThrough` steps with
+  the host-local `shiftLocalDay`, so on a `Pacific/Apia` host a UTC child
+  spanning 2011-12-29 to 12-31 loses 12-30. (Cross-model peer, round 8.)
+- **The overrun mark tests read boxes, not what shows.** Besides the due line
+  above, the square-placement test passes with `.og-overrun-square` at
+  `width: 0`, since its empty box still sits inside the cut end. The fixture
+  oracle also emits only a materialized child's start day for an in-window
+  multi-day child. (Cross-model peer, round 8.)
 - **The hover test reads the tooltip off the attribute.** "should show a cut
   instance's real due date when hovering it" reads the piece's `title`, so a
   label covering the piece or `pointer-events: none` on it still passes. It
