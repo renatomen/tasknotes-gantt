@@ -257,9 +257,11 @@ interface DrawnOverrun {
 interface RecurringOverruns {
   instances: DrawnInstance[];
   overruns: DrawnOverrun[];
+  /** Whether the bar's visible label stays clear of every overrun square, reaches over one, or is not drawn. */
+  label: "clear-of-squares" | "covers-a-square" | "absent";
 }
 
-const NO_RECURRING_OVERRUNS: RecurringOverruns = { instances: [], overruns: [] };
+const NO_RECURRING_OVERRUNS: RecurringOverruns = { instances: [], overruns: [], label: "absent" };
 
 /**
  * The recurring row's instances and overrun marks as the chart draws them,
@@ -284,6 +286,11 @@ async function recurringOverruns(): Promise<RecurringOverruns> {
           ]),
         );
       const pieces = rects(".og-instance", "data-og-instance");
+      const labelRect = bar.querySelector(".og-bar-text")?.getBoundingClientRect();
+      const labelAgainst = (squareRects: Array<{ left: number }>): "clear-of-squares" | "covers-a-square" | "absent" => {
+        if (!labelRect || labelRect.width <= 0) return "absent";
+        return squareRects.some((square) => square.left < labelRect.right) ? "covers-a-square" : "clear-of-squares";
+      };
       const squares = rects(".og-overrun-square", "data-og-overrun-of");
       const overruns = Array.from(rects(".og-overrun-line", "data-og-overrun-of")).map(([instance, line]) => {
         const cutEnd = pieces.get(instance)?.right ?? Number.NaN;
@@ -304,6 +311,7 @@ async function recurringOverruns(): Promise<RecurringOverruns> {
           days: Math.round(rect.width / pxPerDay),
         })),
         overruns,
+        label: labelAgainst(Array.from(squares.values())),
       };
     },
     RECURRING_NOTE,
@@ -963,5 +971,16 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     );
 
     expect(drawn.overruns.filter((overrun) => overrun.square !== "none")).toEqual([]);
+  });
+
+  it("should keep the bar's label from reaching over an overrun square", async () => {
+    // Daily, due three days after scheduled: the first square sits one day in,
+    // well inside where the series' title would run.
+    const drawn = await showRecurring(
+      { due: "2026-03-05", recurrence: "FREQ=DAILY" },
+      (candidate) => candidate.overruns.some((overrun) => overrun.square === "inside-cut-end"),
+    );
+
+    expect(drawn.label).toBe("clear-of-squares");
   });
 });

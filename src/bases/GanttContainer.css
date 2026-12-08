@@ -490,6 +490,9 @@
     /* The chip's clearance from the bar's leading edge, named so the torn
        inset can add to it instead of silently replacing it. */
     --og-bar-content-pad: 7px;
+    /* The overrun square, and how far inside the cut end it sits. */
+    --og-overrun-square-size: 6px;
+    --og-overrun-square-inset: 2px;
     --og-zigzag-period: 8px;
     /*
      * Half the period — how far the tile's 45° wedges reach into the body.
@@ -943,6 +946,11 @@
     position: relative;
     z-index: 2;
   }
+  /* Stops short of the first overrun square, so the label never draws over it. */
+  .og-bases-gantt :global(.og-ghost-label.og-label-limited) {
+    box-sizing: border-box;
+    max-width: calc(var(--og-label-limit) - var(--og-overrun-square-size) - var(--og-overrun-square-inset));
+  }
 
   /*
    * Recurring-instance occupancy pieces (calendar-view union): one whole-day
@@ -1021,8 +1029,6 @@
    * arrowless so it never reads as a dependency link or a projected bar.
    */
   .og-bases-gantt :global(:is(.og-overrun-square, .og-overrun-line)) {
-    --og-overrun-square-size: 6px;
-    --og-overrun-square-inset: 2px;
     /* The square's centre, measured back from the cut end. */
     --og-overrun-square-centre: calc(var(--og-overrun-square-inset) + var(--og-overrun-square-size) / 2);
   }

@@ -134,6 +134,15 @@
     });
   });
 
+  // The first cut end that holds an overrun square: the label stops short of it.
+  const labelLimit = $derived.by(() => {
+    if (occupancyView?.kind !== 'pieces') return null;
+    const first = occupancyView.pieces.find(
+      (piece) => piece.overrun && fitsOverrunSquare(piece.width, data.$w ?? 0),
+    );
+    return first ? first.left + first.width : null;
+  });
+
   // Where the torn body actually paints (matrix in the re-seat plan): the plain
   // branch and the occupancy overlay (envelope off — the body is the plain span
   // the recorded pieces overlay). Ghost runs and envelope pieces paint
@@ -293,6 +302,8 @@
   <div
     class="wx-content"
     class:og-ghost-label={Boolean(ghostPieces) || Boolean(occupancyView)}
+    class:og-label-limited={labelLimit !== null}
+    style:--og-label-limit={labelLimit === null ? undefined : pct(labelLimit)}
     {@attach colorCalendarItemBar(data?.custom?.calendarItemColor)}
     {@attach markBarDateStatus(data?.custom?.dateStatusToken)}
     {@attach markBarOverridden(overrideTooltip)}
