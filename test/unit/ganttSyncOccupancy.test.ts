@@ -427,6 +427,16 @@ describe('union + ganttSync pipeline — external series event rows (occupancyDa
     return buildSvarTasks(inputs({ instances: [...unionCalendarBatches([], [batch])] }))[0]!;
   }
 
+  it('should keep an external series on consecutive days as one run per occurrence', () => {
+    const row = buildSeriesRow(['2026-01-10', '2026-01-11', '2026-01-12']);
+
+    expect(row.custom.occupancyRuns).toEqual([
+      { startDate: '2026-01-10', days: 1, stateClass: EXTERNAL_OCCUPANCY_STATE, notePath: undefined },
+      { startDate: '2026-01-11', days: 1, stateClass: EXTERNAL_OCCUPANCY_STATE, notePath: undefined },
+      { startDate: '2026-01-12', days: 1, stateClass: EXTERNAL_OCCUPANCY_STATE, notePath: undefined },
+    ]);
+  });
+
   it('renders the series through the suppressed-envelope path: one external run per occupied day', () => {
     const row = buildSeriesRow(['2026-01-10', '2026-01-12', '2026-01-14']);
 
