@@ -50,6 +50,8 @@ const STATE_PRECEDENCE: Record<RecurringInstanceState, number> = {
 
 interface OccupancyFact {
   day: LocalDay;
+  /** The first day the fact's instance occupies; on a shared day the later start wins. */
+  start: LocalDay;
   state: RecurringInstanceState;
   identity: string;
   notePath?: string;
@@ -223,23 +225,24 @@ function materializedFacts(
     const scheduled = scheduledForModel(child.task.scheduled, timezone);
     const placed = scheduled ? placementDay(scheduled, timezone) : child.identity;
     if (!isRealCalendarDay(placed) || placed < window.startDate || placed >= window.endDateExclusive) continue;
-    facts.push({ day: placed, state: 'materialized', identity: child.identity, notePath: child.task.path });
+    facts.push({ day: placed, start: placed, state: 'materialized', identity: child.identity, notePath: child.task.path });
   }
   return facts;
+}
+
+/** On a shared day the later-starting instance wins; instances starting together fall back to state precedence. */
+function outranks(fact: OccupancyFact, current: OccupancyFact): boolean {
+  if (fact.start !== current.start) return fact.start > current.start;
+  const precedence = STATE_PRECEDENCE[fact.state] - STATE_PRECEDENCE[current.state];
+  if (precedence !== 0) return precedence > 0;
+  return fact.identity < current.identity;
 }
 
 function chooseFacts(facts: readonly OccupancyFact[]): OccupancyFact[] {
   const byDay = new Map<LocalDay, OccupancyFact>();
   for (const fact of facts) {
     const current = byDay.get(fact.day);
-    if (!current) {
-      byDay.set(fact.day, fact);
-      continue;
-    }
-    const betterPrecedence = STATE_PRECEDENCE[fact.state] > STATE_PRECEDENCE[current.state];
-    const earlierIdentity =
-      STATE_PRECEDENCE[fact.state] === STATE_PRECEDENCE[current.state] && fact.identity < current.identity;
-    if (betterPrecedence || earlierIdentity) byDay.set(fact.day, fact);
+    if (!current || outranks(fact, current)) byDay.set(fact.day, fact);
   }
   return [...byDay.values()]
     .sort((a, b) => a.day.localeCompare(b.day))
@@ -261,7 +264,17 @@ function entryFacts(entry: CalendarEntry, timezone: string, window: CalendarDeri
   const identity = entry.instanceDate ?? first;
   return entryDays(entry, timezone)
     .filter((day) => isRealCalendarDay(day) && day >= window.startDate && day < window.endDateExclusive)
-    .map((day) => ({ day, state: stateOf(entry), identity }));
+    .map((day) => ({ day, start: first, state: stateOf(entry), identity }));
+}
+
+/** A timed span arrives as one entry per day; every fact of an instance takes the instance's earliest start. */
+function withInstanceStarts(facts: readonly OccupancyFact[]): OccupancyFact[] {
+  const starts = new Map<string, LocalDay>();
+  for (const fact of facts) {
+    const start = starts.get(fact.identity);
+    if (start === undefined || fact.start < start) starts.set(fact.identity, fact.start);
+  }
+  return facts.map((fact) => ({ ...fact, start: starts.get(fact.identity) ?? fact.start }));
 }
 
 function toOccupancy(taskPath: string, facts: readonly OccupancyFact[]): CalendarOccupancy[] {
@@ -310,7 +323,7 @@ export function deriveRecurringOccupancy(input: RecurringModelInput): {
         materializedOccurrences,
       });
       const facts = [
-        ...entries.flatMap((entry) => entryFacts(entry, timezone, input.window)),
+        ...withInstanceStarts(entries.flatMap((entry) => entryFacts(entry, timezone, input.window))),
         ...materializedFacts(materializedChildren, task, input.window, timezone),
       ];
       const chosen = chooseFacts(facts);

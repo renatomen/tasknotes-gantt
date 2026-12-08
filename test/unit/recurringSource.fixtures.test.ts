@@ -2,9 +2,10 @@
  * Occupancy for the model's shipped calendar fixtures.
  *
  * Expected recurring entries yield one fact for every day they cover, then
- * collapse to one fact per day. The model has no materialized entry kind, so a
- * child note or a fixture materialized-occurrence list adds that fact from the
- * inputs before the per-day collapse.
+ * collapse to one fact per day, owned by the instance that starts later. The
+ * model has no materialized entry kind, so a child note or a fixture
+ * materialized-occurrence list adds that fact from the inputs before the
+ * per-day collapse.
  *
  * The Gantt always draws scheduled-to-due spans. A fixture that turns spans off
  * while a recurring task has a due after its scheduled date describes TaskNotes'
@@ -36,6 +37,11 @@ interface OccupancyFact {
   day: string;
   state: OccupancyState;
   identity: string;
+}
+
+/** An expected fact plus the first day its instance occupies, which decides who owns a shared day. */
+interface InstanceFact extends OccupancyFact {
+  start: string;
 }
 
 const STATE_PRECEDENCE: Record<OccupancyState, number> = {
@@ -142,18 +148,26 @@ function inWindow(day: string, fixture: CalendarFixture): boolean {
   return day >= start && day < end;
 }
 
-function recurringFacts(fixture: CalendarFixture): OccupancyFact[] {
-  const byInstanceDay = new Map<string, OccupancyFact>();
+function recurringFacts(fixture: CalendarFixture): InstanceFact[] {
+  const byInstanceDay = new Map<string, InstanceFact>();
+  const instanceStarts = new Map<string, string>();
   for (const entry of fixture.expectedEntries) {
     if (!entry.recurringKind) continue;
     const taskPath = pathForTaskId(fixture, entry.taskId);
-    const identity = entry.instanceDate ?? civilDay(entry.start, fixture.input.timezone);
+    const first = civilDay(entry.start, fixture.input.timezone);
+    const identity = entry.instanceDate ?? first;
+    const instanceKey = `${taskPath}\0${identity}`;
+    const knownStart = instanceStarts.get(instanceKey);
+    if (knownStart === undefined || first < knownStart) instanceStarts.set(instanceKey, first);
     for (const day of coveredDays(entry, fixture.input.timezone)) {
       if (!inWindow(day, fixture)) continue;
-      byInstanceDay.set(`${taskPath}\0${identity}\0${day}`, { taskPath, day, state: stateOf(entry), identity });
+      byInstanceDay.set(`${instanceKey}\0${day}`, { taskPath, day, state: stateOf(entry), identity, start: first });
     }
   }
-  return [...byInstanceDay.values()];
+  return [...byInstanceDay.values()].map((fact) => ({
+    ...fact,
+    start: instanceStarts.get(`${fact.taskPath}\0${fact.identity}`) ?? fact.start,
+  }));
 }
 
 function tasksWithContextOccurrences(fixture: CalendarFixture): TaskInfo[] {
@@ -183,8 +197,8 @@ function tasksWithContextOccurrences(fixture: CalendarFixture): TaskInfo[] {
   return tasks;
 }
 
-function materializedFacts(fixture: CalendarFixture, tasks: readonly TaskInfo[]): OccupancyFact[] {
-  const facts: OccupancyFact[] = [];
+function materializedFacts(fixture: CalendarFixture, tasks: readonly TaskInfo[]): InstanceFact[] {
+  const facts: InstanceFact[] = [];
   for (const task of tasks) {
     const parent = parentPathOf(task, tasks);
     const identity = task.occurrence_date?.slice(0, 10);
@@ -192,26 +206,27 @@ function materializedFacts(fixture: CalendarFixture, tasks: readonly TaskInfo[])
     const scheduled = acceptedScheduledDay(task.scheduled, fixture.input.timezone);
     const day = scheduled ?? identity;
     if (!isRealCalendarDay(day) || !inWindow(day, fixture)) continue;
-    facts.push({ taskPath: parent, day, state: 'materialized', identity });
+    facts.push({ taskPath: parent, day, state: 'materialized', identity, start: day });
   }
   return facts;
 }
 
-function collapseDays(facts: readonly OccupancyFact[]): OccupancyFact[] {
-  const byDay = new Map<string, OccupancyFact>();
+/** On a shared day the instance that starts later wins; a shared start falls back to state precedence. */
+function outranks(fact: InstanceFact, current: InstanceFact): boolean {
+  if (fact.start !== current.start) return fact.start > current.start;
+  const precedence = STATE_PRECEDENCE[fact.state] - STATE_PRECEDENCE[current.state];
+  if (precedence !== 0) return precedence > 0;
+  return fact.identity < current.identity;
+}
+
+function collapseDays(facts: readonly InstanceFact[]): OccupancyFact[] {
+  const byDay = new Map<string, InstanceFact>();
   for (const fact of facts) {
     const key = `${fact.taskPath}\0${fact.day}`;
     const current = byDay.get(key);
-    if (!current) {
-      byDay.set(key, fact);
-      continue;
-    }
-    const better = STATE_PRECEDENCE[fact.state] > STATE_PRECEDENCE[current.state];
-    const earlier =
-      STATE_PRECEDENCE[fact.state] === STATE_PRECEDENCE[current.state] && fact.identity < current.identity;
-    if (better || earlier) byDay.set(key, fact);
+    if (!current || outranks(fact, current)) byDay.set(key, fact);
   }
-  return [...byDay.values()];
+  return [...byDay.values()].map(({ taskPath, day, state, identity }) => ({ taskPath, day, state, identity }));
 }
 
 function sortFacts(facts: readonly OccupancyFact[]): OccupancyFact[] {

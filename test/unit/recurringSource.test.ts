@@ -75,6 +75,24 @@ async function collectStates(
   return (batch.occupancyByTaskPath.get(path) ?? []).map((o) => [o.day, o.stateClass]);
 }
 
+/** Collect a task's occupancy as [day, owning instance date] pairs. */
+async function collectDayOwners(
+  tasks: readonly TaskNotesTaskInfo[],
+  path: string = STANDUP_PATH,
+): Promise<Array<[string, string]>> {
+  const batch = await makeSource(tasks).collect(queryContext());
+  const prefix = `${makeCalendarItemId('recurring-instance', path)}@`;
+  return (batch.occupancyByTaskPath.get(path) ?? []).map((o) => {
+    if (!o.itemId.startsWith(prefix)) throw new Error(`${path} occupancy names an unknown instance: ${o.itemId}`);
+    return [o.day, decodeURIComponent(o.itemId.slice(prefix.length))];
+  });
+}
+
+/** Every day from `first` through `last` inclusive, each owned by `instance`. */
+function ownedDays(first: string, last: string, instance: string): Array<[string, string]> {
+  return instanceDays(first, last, instance);
+}
+
 describe('recurringSource — weekly expansion over the derivation window', () => {
   it('yields next + projected instances on the hand-computed Tuesdays, excluding the boundary day', async () => {
     const states = await collectStates([weeklyTask()]);
@@ -174,6 +192,19 @@ describe('recurringSource — full-length instances', () => {
       ['2026-01-13', 'projected'],
       ['2026-01-20', 'projected'],
       ['2026-01-27', 'projected'],
+    ]);
+  });
+});
+
+describe('recurringSource — overlapping instances', () => {
+  it('should give the days two instances share to the instance that starts later', async () => {
+    const owners = await collectDayOwners([weeklyTask({ scheduled: '2026-01-06', due: '2026-01-16' })]);
+
+    expect(owners).toEqual([
+      ...ownedDays('2026-01-06', '2026-01-12', '2026-01-06'),
+      ...ownedDays('2026-01-13', '2026-01-19', '2026-01-13'),
+      ...ownedDays('2026-01-20', '2026-01-26', '2026-01-20'),
+      ...ownedDays('2026-01-27', '2026-02-02', '2026-01-27'),
     ]);
   });
 });
