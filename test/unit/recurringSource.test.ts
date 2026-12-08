@@ -130,6 +130,19 @@ describe('recurringSource — full-length instances', () => {
     ]);
   });
 
+  it("should occupy every day of a timed instance's span", async () => {
+    const states = await collectStates([
+      weeklyTask({ scheduled: '2026-01-06T09:00', due: '2026-01-09T17:00' }),
+    ]);
+
+    expect(states).toEqual([
+      ...instanceDays('2026-01-06', '2026-01-09', 'next'),
+      ...instanceDays('2026-01-13', '2026-01-16', 'projected'),
+      ...instanceDays('2026-01-20', '2026-01-23', 'projected'),
+      ...instanceDays('2026-01-27', '2026-01-30', 'projected'),
+    ]);
+  });
+
   it('should keep the in-window days of instances that cross the window edges', async () => {
     const states = await collectStates([
       weeklyTask({ recurrence: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU', scheduled: '2025-12-30', due: '2026-01-07' }),
