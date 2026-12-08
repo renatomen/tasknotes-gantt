@@ -651,6 +651,15 @@ pre-authorized (window-cutoff convention).
 
 ## Medium priority
 
+### P2 — The editing page still says hiding recurring tasks makes a recurring row draggable (2026-12-09)
+`website/docs/features/editing.md` says to hide **Show recurring tasks** so the row is a
+plain scheduled→due bar, then drag it. Since the full-length bars (#561) that is not
+always true: with the setting off, a completed, skipped or note-backed instance that
+ends after the task's due date widens the row, and a widened row is read-only. The
+0.1.0-beta.13 notes list this as a known limitation; the editing page should say the
+same and point to the grid, task editor or context menu. Found by the beta.13
+release-notes review.
+
 ### P2 — Full-length recurring bars: review findings deferred to the maintainer (2026-12-08)
 Layer-one review of the full-length recurring bars branch
 (`docs/plans/2026-12-08-001-feat-recurring-full-length-bars-plan.md`) left these

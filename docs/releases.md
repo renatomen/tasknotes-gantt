@@ -6,6 +6,7 @@ Release notes for TaskNotes Gantt, one file per version. Each entry lists what c
 
 ### Early versions (0.x) (current)
 
+- [0.1.0-beta.13](releases/0.1.0-beta.13.md)
 - [0.1.0-beta.12](releases/0.1.0-beta.12.md)
 - [0.1.0-beta.11](releases/0.1.0-beta.11.md)
 - [0.1.0-beta.10](releases/0.1.0-beta.10.md)
