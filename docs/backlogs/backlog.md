@@ -1413,6 +1413,46 @@ Obsidian against the fixture (see `/tng-demo` Step 3). Convention: `docs/convent
 
 ## Low priority
 
+### P3 — Translate the plugin's interface, the way TaskNotes does (2026-12-08)  → #505
+
+[#505](https://github.com/renatomen/tasknotes-gantt/issues/505) asks for
+localisation support: every interface string behind a translation layer, with
+Russian (`ru`) and Spanish (`es`) next to English, machine translation accepted
+for a first pass. The maintainer parked it on 2026-12-08: backlog only, not now.
+When it is picked up, work under #505 rather than opening a new issue.
+
+Follow TaskNotes' approach rather than invent one. TaskNotes runs a plugin-owned
+Lingui instance (`@lingui/core`, `src/i18n/I18nService.ts`). Its source catalogues
+are gettext PO files under `src/i18n/locales/<lang>/messages.po` (de, en, es, fr,
+it, ja, ko, pt, ru, zh), extracted from the source and compiled into the bundle.
+Each string carries a context string at the call site. A "UI language" setting defaults to
+"System default", which follows Obsidian's own language, falls back to English,
+and lists each language by its native name. Translation happens only at the
+display boundary: property names, stored values and user labels stay as they
+are, which matches this repo's rule that adapters extract raw values and views
+format them. Its downloadable language packs are off in ordinary builds; leave
+them out here too, since this plugin promises no network access.
+
+Things to settle when this is picked up:
+- Inventory who owns each visible string before translating any, because the
+  owner decides who translates it: this plugin, the Base (column names stay as
+  written), TaskNotes (the menu and editor the Gantt opens), Obsidian (any
+  menu left to the host) or SVAR. The inventory covers every surface the
+  plugin registers (views, commands, settings, notices, modals), and its
+  method belongs to the plan for this work; this list only names the owners.
+  Decide whether the Gantt follows TaskNotes' chosen
+  language so the two never disagree.
+- For the SVAR share: `@svar-ui/core-locales` and `@svar-ui/editor-locales`
+  ship es and ru, but the installed `@svar-ui/gantt-locales` 2.8.3 and
+  `@svar-ui/grid-locales` ship only en and cn, so those strings would need our
+  own catalogue or an upstream contribution.
+- Dates keep the system's regional locale for display and entry, as the inline
+  editing plan rules (`docs/plans/2026-07-11-001-feat-gantt-inline-cell-editing-plan.md`):
+  the interface language translates words, never date order.
+
+Source: TaskNotes `I18N_GUIDE.md` and `docs/development/translations.md`, read on
+2026-12-08 at `4d960b20`.
+
 ### P3 — The Table width (px) docs still describe the pre-#542 automatic width (2026-12-08)
 
 `website/docs/settings/appearance.md` (Table width (px)) says a blank width
