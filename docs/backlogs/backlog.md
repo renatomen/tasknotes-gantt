@@ -647,8 +647,6 @@ instrumented ordinary-CI executions or six weeks from the seam-observation merge
 `e2e-repeat.yml` dispatch (`executions=24`) at a pinned instrumented SHA is
 pre-authorized (window-cutoff convention).
 
----
-
 ### P1 — Draw each recurring instance as its own scheduled-to-due bar (2026-12-08)
 
 The maintainer ruled on 2026-12-08 that a recurring task's instances
@@ -680,6 +678,8 @@ calendar span setting, which defaults off, so that the verified parity
 with TaskNotes' default calendar holds; how overlapping instances draw
 on one row; and what the week/month spine shows. First raised as a
 residual in peer review of the 0.1.0-beta.12 notes PR (#558).
+
+---
 
 ## Medium priority
 
