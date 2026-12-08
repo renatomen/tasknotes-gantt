@@ -109,6 +109,28 @@ describe('recurringSource — weekly expansion over the derivation window', () =
   });
 });
 
+/** Every day from `first` through `last` inclusive, each paired with `state`. */
+function instanceDays(first: string, last: string, state: string): Array<[string, string]> {
+  const days: Array<[string, string]> = [];
+  for (let day = new Date(`${first}T00:00:00Z`); day <= new Date(`${last}T00:00:00Z`); day.setUTCDate(day.getUTCDate() + 1)) {
+    days.push([day.toISOString().slice(0, 10), state]);
+  }
+  return days;
+}
+
+describe('recurringSource — full-length instances', () => {
+  it("should occupy every day from each instance's scheduled day through its due day", async () => {
+    const states = await collectStates([weeklyTask({ scheduled: '2026-01-06', due: '2026-01-09' })]);
+
+    expect(states).toEqual([
+      ...instanceDays('2026-01-06', '2026-01-09', 'next'),
+      ...instanceDays('2026-01-13', '2026-01-16', 'projected'),
+      ...instanceDays('2026-01-20', '2026-01-23', 'projected'),
+      ...instanceDays('2026-01-27', '2026-01-30', 'projected'),
+    ]);
+  });
+});
+
 describe('recurringSource — recorded instances', () => {
   it('renders an off-pattern date present only in complete_instances as a completed instance', async () => {
     // Jan 15 is a Thursday — not on the weekly-Tuesday pattern.

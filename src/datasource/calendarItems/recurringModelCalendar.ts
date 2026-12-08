@@ -22,7 +22,7 @@ import { parseLinkToPath } from '@tasknotes/model/mapping';
 import type { TaskNotesTaskInfo, TaskNotesTimeEntry } from '../TaskNotesSource';
 import type { CalendarDerivationWindow, CalendarOccupancy, LocalDay } from './types';
 import { makeCalendarItemId } from './types';
-import { isRealCalendarDay } from './normalizers';
+import { isRealCalendarDay, shiftLocalDay } from './normalizers';
 import type { RecurringInstanceState, TaskReferenceResolver } from './recurringSource';
 
 export interface RecurringModelInput {
@@ -246,11 +246,22 @@ function chooseFacts(facts: readonly OccupancyFact[]): OccupancyFact[] {
     .slice(-MAX_OCCUPANCY_DAYS_PER_SERIES);
 }
 
-function entryFact(entry: CalendarEntry, timezone: string, window: CalendarDerivationWindow): OccupancyFact | undefined {
-  if (!entry.recurringKind) return undefined;
-  const day = placementDay(entry.start, timezone);
-  if (!isRealCalendarDay(day) || day < window.startDate || day >= window.endDateExclusive) return undefined;
-  return { day, state: stateOf(entry), identity: entry.instanceDate ?? day };
+/** An all-day span entry covers start through the day before its exclusive end; any other entry covers its start day. */
+function entryDays(entry: CalendarEntry, timezone: string): LocalDay[] {
+  const first = placementDay(entry.start, timezone);
+  if (entry.type !== 'scheduledToDueSpan' || !entry.allDay || !entry.end) return [first];
+  const days: LocalDay[] = [];
+  for (let day = first; day < entry.end; day = shiftLocalDay(day, 1)) days.push(day);
+  return days;
+}
+
+function entryFacts(entry: CalendarEntry, timezone: string, window: CalendarDerivationWindow): OccupancyFact[] {
+  if (!entry.recurringKind) return [];
+  const first = placementDay(entry.start, timezone);
+  const identity = entry.instanceDate ?? first;
+  return entryDays(entry, timezone)
+    .filter((day) => isRealCalendarDay(day) && day >= window.startDate && day < window.endDateExclusive)
+    .map((day) => ({ day, state: stateOf(entry), identity }));
 }
 
 function toOccupancy(taskPath: string, facts: readonly OccupancyFact[]): CalendarOccupancy[] {
@@ -290,7 +301,7 @@ export function deriveRecurringOccupancy(input: RecurringModelInput): {
           showScheduled: false,
           showDue: false,
           showTimeEntries: false,
-          showScheduledToDueSpan: false,
+          showScheduledToDueSpan: true,
           showOverdueOnToday: false,
           showRecurring: input.toggles.showRecurring,
           showCompletedRecurringInstances: input.toggles.showCompletedRecurringInstances,
@@ -299,10 +310,7 @@ export function deriveRecurringOccupancy(input: RecurringModelInput): {
         materializedOccurrences,
       });
       const facts = [
-        ...entries.flatMap((entry) => {
-          const fact = entryFact(entry, timezone, input.window);
-          return fact ? [fact] : [];
-        }),
+        ...entries.flatMap((entry) => entryFacts(entry, timezone, input.window)),
         ...materializedFacts(materializedChildren, task, input.window, timezone),
       ];
       const chosen = chooseFacts(facts);

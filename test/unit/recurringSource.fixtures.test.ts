@@ -1,10 +1,15 @@
 /**
  * Occupancy for the model's shipped calendar fixtures.
  *
- * Expected recurring entries collapse to one fact per task and instance date,
- * on the earliest start day, then to one fact per day. The model has no
- * materialized entry kind, so a child note or a fixture materialized-occurrence
- * list adds that fact from the inputs before the per-day collapse.
+ * Expected recurring entries yield one fact for every day they cover, then
+ * collapse to one fact per day. The model has no materialized entry kind, so a
+ * child note or a fixture materialized-occurrence list adds that fact from the
+ * inputs before the per-day collapse.
+ *
+ * The Gantt always draws scheduled-to-due spans. A fixture that turns spans off
+ * while a recurring task has a due after its scheduled date describes TaskNotes'
+ * calendar default, which the Gantt departs from on purpose, so it is not a
+ * parity reference.
  */
 
 import { describe, expect, it } from '@jest/globals';
@@ -41,17 +46,54 @@ const STATE_PRECEDENCE: Record<OccupancyState, number> = {
   completed: 5,
 };
 
-function recurringFixtures(): CalendarFixture[] {
-  return calendarFixtures.filter(
-    (fixture) =>
-      fixture.name.startsWith('native-') ||
-      fixture.expectedEntries.some((entry) => entry.recurringKind !== undefined),
+function isRecurringFixture(fixture: CalendarFixture): boolean {
+  return (
+    fixture.name.startsWith('native-') ||
+    fixture.expectedEntries.some((entry) => entry.recurringKind !== undefined)
   );
+}
+
+function hasSpanEligibleRecurringTask(fixture: CalendarFixture): boolean {
+  return fixture.input.tasks.some(
+    (task) =>
+      !!task.recurrence &&
+      !!task.scheduled &&
+      !!task.due &&
+      calendarDateToInstant(task.due, fixture.input.timezone) >
+        calendarDateToInstant(task.scheduled, fixture.input.timezone),
+  );
+}
+
+function departsFromGanttSpans(fixture: CalendarFixture): boolean {
+  return fixture.input.settings?.showScheduledToDueSpan !== true && hasSpanEligibleRecurringTask(fixture);
+}
+
+function recurringFixtures(): CalendarFixture[] {
+  return calendarFixtures.filter(isRecurringFixture);
+}
+
+function parityFixtures(): CalendarFixture[] {
+  return recurringFixtures().filter((fixture) => !departsFromGanttSpans(fixture));
 }
 
 function civilDay(start: string, timezone: string): string {
   const instant = calendarDateToInstant(start, timezone);
   return calendarInstantToDate(instant, timezone, true).slice(0, 10);
+}
+
+function nextDay(day: string): string {
+  const next = new Date(`${day}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
+/** An all-day span covers its start through the day before its exclusive end; any other entry covers its start day. */
+function coveredDays(entry: CalendarEntry, timezone: string): string[] {
+  const first = civilDay(entry.start, timezone);
+  if (entry.type !== 'scheduledToDueSpan' || !entry.allDay || !entry.end) return [first];
+  const days: string[] = [];
+  for (let day = first; day < entry.end.slice(0, 10); day = nextDay(day)) days.push(day);
+  return days;
 }
 
 function acceptedScheduledDay(value: string | undefined, timezone: string): string | undefined {
@@ -101,20 +143,17 @@ function inWindow(day: string, fixture: CalendarFixture): boolean {
 }
 
 function recurringFacts(fixture: CalendarFixture): OccupancyFact[] {
-  const byIdentity = new Map<string, OccupancyFact>();
+  const byInstanceDay = new Map<string, OccupancyFact>();
   for (const entry of fixture.expectedEntries) {
     if (!entry.recurringKind) continue;
     const taskPath = pathForTaskId(fixture, entry.taskId);
     const identity = entry.instanceDate ?? civilDay(entry.start, fixture.input.timezone);
-    const day = civilDay(entry.start, fixture.input.timezone);
-    if (!inWindow(day, fixture)) continue;
-    const key = `${taskPath}\0${identity}`;
-    const current = byIdentity.get(key);
-    if (!current || day < current.day) {
-      byIdentity.set(key, { taskPath, day, state: stateOf(entry), identity });
+    for (const day of coveredDays(entry, fixture.input.timezone)) {
+      if (!inWindow(day, fixture)) continue;
+      byInstanceDay.set(`${taskPath}\0${identity}\0${day}`, { taskPath, day, state: stateOf(entry), identity });
     }
   }
-  return [...byIdentity.values()];
+  return [...byInstanceDay.values()];
 }
 
 function tasksWithContextOccurrences(fixture: CalendarFixture): TaskInfo[] {
@@ -254,7 +293,13 @@ describe('recurringSource — shipped calendar fixtures', () => {
     );
   });
 
-  it.each(recurringFixtures())('$name', (fixture) => {
+  it('should leave parity only for fixtures whose span setting the Gantt overrides', () => {
+    expect(recurringFixtures().filter(departsFromGanttSpans).map((fixture) => fixture.name)).toEqual([
+      'recurring-due-remains-standalone-deadline',
+    ]);
+  });
+
+  it.each(parityFixtures())('$name', (fixture) => {
     const tasks = tasksWithContextOccurrences(fixture);
     expect(sortFacts(adapterFacts(fixture, tasks))).toEqual(expectedFacts(fixture, tasks));
   });
