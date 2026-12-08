@@ -33,8 +33,9 @@ import { waitUntilOrExplain } from "./helpers/waitReady";
  *                       recurring OFF, resizing the task writes its due date;
  *  5. time entries ON → read-only `og-event` rows; a drag gesture on one leaves
  *                       its geometry unchanged and its mutating affordances hidden;
- *  6. month scale     → the recurring row shows the dashed series spine, no
- *                       per-day pieces (separate base pinned at month zoom);
+ *  6. month scale     → the recurring row draws its instance pieces with
+ *                       indicative edges and no series spine (separate base
+ *                       pinned at month zoom);
  *  7. torn overlay    → a row that is BOTH an occupancy overlay and torn takes
  *                       the cut on its piece wrapper (`og-occupancy-overlay`),
  *                       leaves its recorded pieces whole, and keeps SVAR's
@@ -46,7 +47,8 @@ import { waitUntilOrExplain } from "./helpers/waitReady";
  *    when the occupancy ENVELOPE replaced the plain bar's fill.
  *  - instance pieces: `.og-instance.og-instance-<state>` inside the host bar
  *    (states: next | projected | completed | skipped | materialized).
- *  - coarse-zoom fallback: `.og-series-spine` inside the host bar.
+ *  - coarse-zoom pieces carry `og-indicative`; an external series row falls
+ *    back to `.og-series-spine` inside the host bar instead.
  */
 
 const __filename = fileURLToPath(import.meta.url);
@@ -209,6 +211,7 @@ interface RecurringRowState {
   hasRecurringCue: boolean;
   hasEnvelope: boolean;
   pieceStates: string[];
+  indicativeCount: number;
   spineCount: number;
 }
 
@@ -219,7 +222,7 @@ async function recurringRowState(): Promise<RecurringRowState> {
       (b.getAttribute("data-id") ?? "").endsWith(noteName),
     );
     if (!bar) {
-      return { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], spineCount: 0 };
+      return { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], indicativeCount: 0, spineCount: 0 };
     }
     const pieceStates = (Array.from(bar.querySelectorAll(".og-instance")) as HTMLElement[]).map(
       (piece) =>
@@ -230,6 +233,7 @@ async function recurringRowState(): Promise<RecurringRowState> {
       hasRecurringCue: bar.classList.contains("og-recurring"),
       hasEnvelope: bar.classList.contains("wx-split"),
       pieceStates,
+      indicativeCount: bar.querySelectorAll(".og-instance.og-indicative").length,
       spineCount: bar.querySelectorAll(".og-series-spine").length,
     };
   }, RECURRING_NOTE);
@@ -466,7 +470,7 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
       "og-instance-skipped",
       "og-instance-materialized",
     ];
-    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], spineCount: 0 };
+    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], indicativeCount: 0, spineCount: 0 };
     await waitUntilOrExplain(
       async () => {
         await activateBaseLeaf();
@@ -542,7 +546,7 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     // recorded/derived states on the recurring row (completed 03-09, skipped
     // 03-16, next 03-02, materialized 03-23), plus at least one projected
     // pattern Monday.
-    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], spineCount: 0 };
+    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], indicativeCount: 0, spineCount: 0 };
     const wanted = [
       "og-instance-next",
       "og-instance-projected",
@@ -581,7 +585,7 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     // and the virtual (next/projected) pieces are gone. Recorded pieces sit
     // outside the plain scheduled→due span, so the row RETAINS the union
     // envelope; only the suppression — and with it the virtual pieces — ends.
-    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], spineCount: 0 };
+    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], indicativeCount: 0, spineCount: 0 };
     await waitUntilOrExplain(
       async () => {
         await activateBaseLeaf();
@@ -616,7 +620,7 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     // The pieces must become overlays on the ordinary task bar: no derived
     // envelope, but occupancyRuns still present — the exact regression case.
     await setRecurringDue("2026-03-24");
-    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: true, pieceStates: [], spineCount: 0 };
+    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: true, pieceStates: [], indicativeCount: 0, spineCount: 0 };
     await waitUntilOrExplain(
       async () => {
         await activateBaseLeaf();
@@ -738,27 +742,26 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     expect(after).toEqual(before);
   });
 
-  it("renders the series spine instead of pieces at month scale", async () => {
+  it("should draw the recurring instances as indicative pieces, not a series spine, at month scale", async () => {
     // The month base pins `tngantt_defaultScale: month` + `tngantt_showRecurring:
-    // true` in its own view config, so the coarse-zoom fallback is deterministic
-    // (no zoom-gesture simulation).
+    // true` in its own view config, so the coarse zoom is deterministic (no
+    // zoom-gesture simulation).
     await switchBase(MONTH_BASE);
 
-    // Readiness keyed on the spine itself — the exact element this assertion
-    // consumes — then assert pieces are absent on the same observed state.
-    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], spineCount: 0 };
+    // Readiness keyed on the indicative pieces themselves — the exact elements
+    // this assertion consumes — then assert the spine is absent on the same
+    // observed state.
+    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], indicativeCount: 0, spineCount: 0 };
     await waitUntilOrExplain(
       async () => {
         await activateBaseLeaf();
         row = await recurringRowState();
-        return row.found && row.spineCount > 0;
+        return row.found && row.indicativeCount > 0;
       },
-      () => `series spine never rendered at month scale; last: ${JSON.stringify(row)}`,
+      () => `indicative instance pieces never rendered at month scale; last: ${JSON.stringify(row)}`,
       { timeout: 20000 },
     );
-    expect(row.spineCount).toBeGreaterThan(0);
-    expect(row.pieceStates).toEqual([]);
-    expect(row.hasRecurringCue).toBe(true);
+    expect([row.indicativeCount, row.spineCount]).toEqual([row.pieceStates.length, 0]);
   });
 
   it("cuts a torn occupancy-OVERLAY row at its wrapper and keeps its progress", async () => {

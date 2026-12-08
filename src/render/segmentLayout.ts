@@ -299,28 +299,37 @@ function overrunBox(
 }
 
 /**
- * What a bar's occupancy renders as: tiled per-instance pieces at the linear
- * day/hour zooms, or a dashed series spine spanning first→last instance at
- * coarser zooms — never a solid bar claiming continuous occupancy. A union
- * row's spine additionally carries `plain`: the kept scheduled→due bar's
- * extent, so the legitimate plain bar survives coarse zoom as one solid piece.
+ * What a bar's occupancy renders as: per-instance pieces, or, for an external
+ * series at zooms coarser than day/hour, a dashed series spine spanning
+ * first→last occurrence — never a solid bar claiming continuous occupancy.
+ * Recurring rows draw pieces at every zoom; at a coarse zoom their edges are
+ * `indicative` (within about a day, see canTileSubSpans).
  */
 export type OccupancyRender =
-  | { kind: 'pieces'; pieces: OccupancyPiece[] }
-  | { kind: 'spine'; left: number; width: number; plain: { left: number; width: number } | null };
+  | { kind: 'pieces'; indicative: boolean; pieces: OccupancyPiece[] }
+  | { kind: 'spine'; left: number; width: number };
+
+/** How a row renders its occupancy: the scale it measures against, and whether it is an external series. */
+export interface OccupancyView {
+  snapshot: ScaleSnapshot;
+  /** An external series row: at coarse zoom it falls back to the dashed spine. */
+  seriesSpine: boolean;
+}
 
 export function occupancyRender(
   runs: readonly OccupancyRunSpan[],
   taskStart: Date,
   taskEnd: Date,
-  snapshot: ScaleSnapshot,
+  { snapshot, seriesSpine }: OccupancyView,
 ): OccupancyRender | null {
   const segments = occupancySegments(runs, taskStart, taskEnd);
   if (segments.length === 0) return null;
   const boxes = segmentPieces(segments, taskStart, taskEnd, 0, snapshot);
-  if (canTileSubSpans(snapshot)) {
+  const tiles = canTileSubSpans(snapshot);
+  if (tiles || !seriesSpine) {
     return {
       kind: 'pieces',
+      indicative: !tiles,
       pieces: boxes.map((box, index) => ({
         left: box.left,
         width: box.width,
@@ -333,31 +342,8 @@ export function occupancyRender(
   }
   // Coarse units can misplace INTERNAL piece edges (see canTileSubSpans), but
   // the spine is an indicative dashed extent, not a tiling claim — measuring
-  // the pieces keeps it ending at the last instance instead of the bar end.
-  return {
-    kind: 'spine',
-    ...connectorRun(boxes),
-    plain: plainRunExtent(runs, taskStart, taskEnd, snapshot),
-  };
-}
-
-/**
- * Extent of the synthetic plain run under the same fraction math as the spine:
- * the FULL kept scheduled→due span (not just the days no instance claimed),
- * since it stands in for the plain bar. Null when no plain run exists (the
- * suppressed, family-on envelope).
- */
-function plainRunExtent(
-  runs: readonly OccupancyRunSpan[],
-  taskStart: Date,
-  taskEnd: Date,
-  snapshot: ScaleSnapshot,
-): { left: number; width: number } | null {
-  const plainSegments = runs
-    .filter((run) => run.stateClass === PLAIN_OCCUPANCY_STATE)
-    .map((run) => ({ start: isoToLocalDate(run.startDate), duration: run.days }));
-  if (plainSegments.length === 0) return null;
-  return connectorRun(segmentPieces(plainSegments, taskStart, taskEnd, 0, snapshot));
+  // the pieces keeps it ending at the last occurrence instead of the bar end.
+  return { kind: 'spine', ...connectorRun(boxes) };
 }
 
 function localDayIso(date: Date): string {
