@@ -201,10 +201,11 @@ export type OccupancySegment = SegmentSpan & {
  * Decompose a bar's span into ONLY its occupied segments — the gaps stay
  * unrendered so the calendar shading reads through them. Days outside the
  * bar's span are clipped (a fraction of the bar cannot place them). Identity
- * is per RUN: instance runs arrive one day each, so every instance keeps its
- * own hover title and click target even next to a same-state neighbour, while
- * a multi-day run (the synthetic plain-bar run) merges into one continuous
- * piece per stretch not claimed by a later run — later runs win each day.
+ * is per RUN: each recurring instance arrives as its own run, so every
+ * instance keeps its own hover title and click target even next to a
+ * same-state neighbour, while a multi-day run (an instance's days, or the
+ * synthetic plain-bar run) merges into one continuous piece per stretch not
+ * claimed by a later run — later runs win each day.
  */
 export function occupancySegments(
   runs: readonly OccupancyRunSpan[],

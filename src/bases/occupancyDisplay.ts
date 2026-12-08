@@ -43,7 +43,7 @@ export function resolveOccupancyDisplay(
   occupancy: readonly CalendarOccupancy[],
 ): OccupancyDisplay {
   if (occupancy.length === 0) return { envelope: null, occupancyRuns: undefined };
-  const runs = occupancy.map(toOccupancyRun);
+  const runs = toOccupancyRuns(occupancy);
   if (inst.plainBarSuppressed === true) {
     return { envelope: occupancyEnvelope(occupancy), occupancyRuns: runs };
   }
@@ -114,9 +114,39 @@ function isoDayUtcMs(iso: string): number {
   return Date.UTC(year, month - 1, day);
 }
 
-/** One occupancy fact as a whole-day run (day granularity: whole-day pieces). */
-function toOccupancyRun(entry: CalendarOccupancy): OccupancyRunSpan {
-  return { startDate: entry.day, days: 1, stateClass: entry.stateClass, notePath: entry.notePath };
+function dayAfter(iso: string): string {
+  return new Date(isoDayUtcMs(iso) + 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Whole-day runs for the piece layer. Consecutive days of one recurring
+ * instance in one state merge into a single run, so the instance draws as one
+ * bar; every other fact stays a one-day run.
+ */
+function toOccupancyRuns(occupancy: readonly CalendarOccupancy[]): OccupancyRunSpan[] {
+  const runs: OccupancyRunSpan[] = [];
+  let previous: CalendarOccupancy | undefined;
+  for (const entry of occupancy) {
+    const current = runs[runs.length - 1];
+    if (current && previous && continuesInstance(previous, entry)) {
+      current.days += 1;
+    } else {
+      runs.push({ startDate: entry.day, days: 1, stateClass: entry.stateClass, notePath: entry.notePath });
+    }
+    previous = entry;
+  }
+  return runs;
+}
+
+function continuesInstance(previous: CalendarOccupancy, entry: CalendarOccupancy): boolean {
+  return (
+    entry.family === 'recurring-instance' &&
+    previous.family === entry.family &&
+    previous.itemId === entry.itemId &&
+    previous.stateClass === entry.stateClass &&
+    previous.notePath === entry.notePath &&
+    entry.day === dayAfter(previous.day)
+  );
 }
 
 /**
