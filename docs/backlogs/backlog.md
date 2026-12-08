@@ -684,9 +684,26 @@ until the maintainer rules on it.
 - **Widened-row drag tests share state and watch a short window.** The two refusal
   tests in `gantt-calendar-items-recurring.e2e.ts` watch for about two seconds
   after the drag, so a wrongly accepted write that lands later would pass. They
-  also leave Weekly Standup's due at 2026-03-24 for later tests and rely on Show
-  recurring being off, as the test they replaced did. (Layer-one review of the
-  ruling commits.)
+  also leave Weekly Standup's due at 2026-03-24 for later tests, and, like the
+  test they replaced, rely on Show recurring being off. The label-drag control
+  leaves Torn Overlay's scheduled date at 2026-03-04, and the end-drag control
+  leaves Tracked Work's due at 2026-03-07. (Layer-one review of the ruling
+  commits.)
+- **The spec's drag helper duplicates the shared gesture helper.** `dragRow` in
+  `gantt-calendar-items-recurring.e2e.ts` presses on the element a real pointer
+  hits; `test/helpers/ganttGesture.ts` (`performGanttGesture`) does the same job
+  for other specs without that hit test. Fold the press-where-the-pointer-lands
+  grip into the shared helper and move the other specs onto it. (Layer-one review
+  of the ruling commits.)
+- **The overrun browser tests expire with the wall clock.** From about
+  2028-01-01 the derivation window's latest 1,000 occupied days of the unbounded
+  weekly fixture no longer include 2026-03-02, so the overrun tests that wait for
+  that instance would time out on correct code. A finite recurrence (a COUNT or
+  UNTIL) keeps the fixture dates in range. (Cross-model peer, round 4; not yet
+  reproduced.)
+- **The due-line test reads only the line's box.** `.og-overrun-line` hidden with
+  `visibility: hidden` keeps its bounding box, so the four-days-past-cut check
+  still passes with no visible elbow or due tick. (Cross-model peer, round 4.)
 - **Extreme spans are bounded only by the window.** A typo'd due centuries out on a
   long-lived series still lists every in-window day of every instance before the
   1,000-day cap, so a derivation window that itself reaches the due allocates
