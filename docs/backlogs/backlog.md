@@ -675,6 +675,17 @@ until the maintainer rules on it.
   overrun geometry are checked only against a linear test double. The overrun mark
   is checked only on the `next` state in one theme (plan U6 asked for every state in
   light and dark), and a default-view row's plain run split at coarse zoom has no test.
+- **Torn overlay rows clip the overrun line.** With recurring projections off, a
+  parent whose materialized children overlap inside its span draws the overrun
+  inside `.og-occupancy-overlay`, whose torn-edge mask ends at the bar: the square
+  shows, but the line and due tick below the bar are cut off. Tied to the pending
+  overlay-row ruling. (Cross-model peer, round 1.)
+- **Extreme spans are bounded only by the window.** A typo'd due centuries out on a
+  long-lived series still lists every in-window day of every instance before the
+  1,000-day cap, so a derivation window that itself reaches the due allocates
+  millions of facts. A timed span longer than 366 days reads its due from the
+  capped margin, so its overrun line and tooltip name an early due.
+  (Cross-model peer, round 1.)
 - **Commit `9d522525` changed the recurring e2e spec without the ATDD skills.**
   Its body says so; the next commit rewrote that spec with `msec:atdd-build` and
   `msec:atdd-review`. The squash commit keeps only the validated form.
