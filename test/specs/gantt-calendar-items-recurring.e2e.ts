@@ -282,7 +282,10 @@ async function recurringOverruns(): Promise<RecurringOverruns> {
       const dayCell = scaleRows[scaleRows.length - 1]?.querySelector(".wx-cell") as HTMLElement | null;
       const pxPerDay = dayCell?.getBoundingClientRect().width ?? 0;
       if (!bar || pxPerDay <= 0) return absent;
-      const rects = (selector: string, key: string): Map<string, { left: number; right: number; width: number }> =>
+      const rects = (
+        selector: string,
+        key: string,
+      ): Map<string, { left: number; right: number; width: number; top: number; bottom: number }> =>
         new Map(
           (Array.from(bar.querySelectorAll(selector)) as HTMLElement[]).map((element) => [
             element.getAttribute(key) ?? "",
@@ -299,12 +302,15 @@ async function recurringOverruns(): Promise<RecurringOverruns> {
       const lines = rects(".og-overrun-line", "data-og-overrun-of");
       const marked = Array.from(new Set([...lines.keys(), ...squares.keys()]));
       const overruns = marked.map((instance) => {
-        const cutEnd = pieces.get(instance)?.right ?? Number.NaN;
+        const piece = pieces.get(instance);
+        const cutEnd = piece?.right ?? Number.NaN;
         const line = lines.get(instance);
         const square = squares.get(instance);
         const squareAt = (): "inside-cut-end" | "misplaced" | "none" => {
           if (!square) return "none";
-          return cutEnd - square.right >= 0 && cutEnd - square.right < 4 ? "inside-cut-end" : "misplaced";
+          const atCutEnd = cutEnd - square.right >= 0 && cutEnd - square.right < 4;
+          const withinBar = !!piece && square.top >= piece.top && square.bottom <= piece.bottom;
+          return atCutEnd && withinBar ? "inside-cut-end" : "misplaced";
         };
         return {
           instance,
