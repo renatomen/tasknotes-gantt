@@ -686,6 +686,15 @@ until the maintainer rules on it.
   millions of facts. A timed span longer than 366 days reads its due from the
   capped margin, so its overrun line and tooltip name an early due.
   (Cross-model peer, round 1.)
+- **Year zoom paints weekly pieces as one band.** At the 100 px year zoom, weekly
+  starts sit about 2 px apart, and each one-day piece paints at least its two 2 px
+  side borders, so a weekly task with no due reads as continuous. Coarse zoom now
+  sends recurring pieces through this path (R13). (Cross-model peer, round 2.)
+- **A clipped instance's tooltip names its first visible day.** A run starts at the
+  first occupied day, so an instance that begins before the derivation window (or
+  loses days to the 1,000-day cap) shows that day on hover instead of its
+  occurrence date. Fix: carry the instance date on the run through to the piece
+  title. (Cross-model peer, round 2.)
 - **Commit `9d522525` changed the recurring e2e spec without the ATDD skills.**
   Its body says so; the next commit rewrote that spec with `msec:atdd-build` and
   `msec:atdd-review`. The squash commit keeps only the validated form.
