@@ -177,7 +177,7 @@ view, resets on reopen, and is never written to the view's settings.
 ## Verified TaskNotes version { #verified-tasknotes-version }
 
 The Gantt is **verified against stock TaskNotes 5.2.0**. With no TaskNotes
-vault time zone set, recurring days follow the TaskNotes 5.2.0 calendar's rules
+vault time zone set, recurring days follow that release's calendar rules
 with its scheduled-to-due spans turned on, under the same show-recurring,
 show-completed, and show-skipped toggles. The Gantt always draws those spans,
 whatever the calendar's own span setting says. Known
@@ -194,7 +194,7 @@ day, and a time that carries an explicit offset lands on the device-local day.
 TaskNotes' own calendar places both on the vault-local day, so the two can show
 different days.
 
-Recurring **placement** follows 5.2.0 rules on every TaskNotes, so a 4.x
+Recurring **placement** follows that release's rules on every TaskNotes, so a 4.x
 calendar may show different days than the Gantt. The usual gaps:
 
 - **TaskNotes 4.11–4.14** predate the model calendar. They have no moved
