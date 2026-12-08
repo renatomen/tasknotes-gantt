@@ -17,6 +17,7 @@ execution: code
 - **Product authority:** The maintainer, who ruled on 2026-12-08 that instances appear in full with start, duration and due date, and chose the overlap treatment (sketch variant N) and the every-zoom rule (variant L) in this brainstorm.
 - **Authority hierarchy:** this plan, then `AGENTS.md`, then `docs/engineering/practices.md`. On TaskNotes behaviour, the bundled `@tasknotes/model` decides.
 - **Execution profile:** Test-driven. Each behaviour starts with a failing test written through `msec:atdd-build` and validated through `msec:atdd-review`, then the code that makes it pass, then one commit. Commits stay very small: one behaviour per commit, so a unit lands as several commits. Both skills' use is stated in each test-changing commit body and in the PR description. One branch from `main`, one PR, squash-merged on green after ce-code-review and the cross-model peer review. No AI attribution in commits or the PR.
+- **Landing cohesion (one PR for U1-U7):** the units cannot ship apart without misleading users. Full-length spans without the overrun mark (U5, U6) would silently hide every cut instance's real due date, and the legend and docs (U7) describe the spans and the mark together; a partial landing would ship a chart that contradicts its own legend.
 - **Stop conditions:** Stop and hand over if the ATDD skills cannot run (the first rule), if the model's span entries lack the instance identity the plan relies on (see Open Questions), or if a change would touch a ranked-defect file other than as its Ranked-file statement argues.
 - **Who finishes:** `ce-work` sessions, unit by unit in dependency order; the maintainer intervenes by exception.
 - **Product Contract preservation:** changed: R13 — week and month zoom draw instance bars with indicative precision (edges within about a day), the precision the coarse-zoom plain bar already uses; confirmed by the maintainer during planning.
@@ -191,7 +192,8 @@ U1 → U2 → U3 → U4 → U5, then U6 and U7. Each unit is several one-behavio
 - **Goal:** each row receives one run per instance, its overrun extent, and an envelope reaching the latest due day.
 - **Requirements:** R1, R6, R8, R15.
 - **Dependencies:** U2.
-- **Files:** `src/datasource/calendarItems/types.ts`, `src/bases/occupancyDisplay.ts`, `src/bases/ganttSync.ts`, `src/render/segmentLayout.ts`, `test/unit/occupancyDisplay.test.ts`, `test/unit/ganttSyncOccupancy.test.ts`.
+- **Files:** `src/datasource/calendarItems/types.ts`, `src/bases/occupancyDisplay.ts`, `src/bases/ganttSync.ts`, `src/render/segmentLayout.ts`, `src/controller/GanttController.ts`, `test/unit/occupancyDisplay.test.ts`, `test/unit/ganttSyncOccupancy.test.ts`, `test/unit/calendarItemUnion.test.ts`.
+- **Ranked file:** `src/controller/GanttController.ts` is rank 4 in `maintainability-registry.json`. The touch is one comparison in `occupancyEqual` (change detection must notice a changed `instanceDue`, or a cut instance's real due goes stale); it adds no diagnostics or instrumentation and no new concern, and keeps the file's line count flat. Invariant and placement rule from `AGENTS.md` § Ranked-defect files apply.
 - **Approach:** add the instance first day and due day to recurring `CalendarOccupancy` entries (optional fields; external entries unchanged). `resolveOccupancyDisplay` groups days by instance into multi-day `OccupancyRunSpan`s that carry an overrun end day when cut, and extends the envelope to the latest due day. `occupancyEqual` change detection covers the new fields. If the run fields must reach `src/bases/types/gantt-view-data.ts`, which is a ranked file in `maintainability-registry.json`, the commit carries a Ranked-file statement.
 - **Execution note:** test-first through ATDD; separate commits for run grouping, overrun extent, envelope extension and change detection.
 - **Patterns to follow:** the union-envelope and synthetic plain-run handling in `src/bases/occupancyDisplay.ts`.
@@ -270,6 +272,7 @@ U1 → U2 → U3 → U4 → U5, then U6 and U7. Each unit is several one-behavio
 - All gates in the Verification Contract pass locally and in CI.
 - The PR description states the ATDD outcomes and review results, with no AI attribution.
 - No dead code from abandoned approaches remains in the diff.
+- No ranked-file metric regresses: `src/controller/GanttController.ts` keeps its line count and concern count, stated in the PR description.
 
 ---
 
