@@ -29,9 +29,10 @@ import { waitUntilOrExplain } from "./helpers/waitReady";
  *  3. recurring OFF   → the union envelope is RETAINED: the plain-span piece
  *                       (`og-instance-plain`) joins the recorded pieces;
  *                       projected/next pieces are gone;
- *  4. widened row     → with recorded occurrences inside the authored task span,
- *                       full-length occurrences reach past its due, so the row
- *                       refuses a resize and the due date stays;
+ *  4. widened row     → an ordinary row's end drag moves its due; with recorded
+ *                       occurrences inside the authored task span, full-length
+ *                       occurrences reach past its due, so the row refuses a
+ *                       resize or a move by its label and the dates stay;
  *  5. time entries ON → read-only `og-event` rows; a drag gesture on one leaves
  *                       its geometry unchanged and its mutating affordances hidden;
  *  6. month scale     → the recurring row draws its instance pieces with
@@ -40,7 +41,8 @@ import { waitUntilOrExplain } from "./helpers/waitReady";
  *  7. torn overlay    → a row that is BOTH an occupancy overlay and torn takes
  *                       the cut on its piece wrapper (`og-occupancy-overlay`),
  *                       leaves its recorded pieces whole, and keeps SVAR's
- *                       progress fill (separate base + fixture note).
+ *                       progress fill (separate base + fixture note); drawn
+ *                       from its own dates, it still moves by its label.
  *
  * SELECTOR NOTES (owned by this plugin unless stated):
  *  - `.wx-bar` (SVAR) carries our cue classes: `og-recurring` (occupancy
@@ -488,8 +490,8 @@ interface TaskDates {
 }
 
 async function taskDates(notePath: string): Promise<TaskDates> {
-  return browser.executeObsidian(({ app }, path) => {
-    const file = app.vault.getAbstractFileByPath(path);
+  return browser.executeObsidian(({ app }, notePathInVault) => {
+    const file = app.vault.getAbstractFileByPath(notePathInVault);
     const frontmatter = file ? app.metadataCache.getFileCache(file as never)?.frontmatter : undefined;
     const read = (value: unknown): string | null => (typeof value === "string" ? value : null);
     return { scheduled: read(frontmatter?.scheduled), due: read(frontmatter?.due) };
@@ -504,10 +506,10 @@ interface RowGeometry {
 }
 
 async function rowGeometry(notePath: string): Promise<RowGeometry | null> {
-  return browser.execute((path: string) => {
+  return browser.execute((notePathInVault: string) => {
     const root = document.querySelector(".og-bases-gantt");
     const bar = (Array.from(root?.querySelectorAll(".wx-bar") ?? []) as HTMLElement[]).find((candidate) =>
-      (candidate.getAttribute("data-id") ?? "").endsWith(path),
+      (candidate.getAttribute("data-id") ?? "").endsWith(notePathInVault),
     );
     const scaleRows = root?.querySelectorAll(".wx-scale .wx-row") ?? [];
     const dayCell = scaleRows[scaleRows.length - 1]?.querySelector(".wx-cell") as HTMLElement | null;
@@ -556,7 +558,7 @@ async function waitForRowWiderThan(notePath: string, days: number): Promise<RowG
       return settledReads >= 2;
     },
     () => `${notePath} never settled wider than ${days} days; last: ${spannedDays(geometry)} days`,
-    { timeout: 20000, interval: 400 },
+    { timeout: 20000, interval: POLL_INTERVAL_MS },
   );
   return geometry!;
 }
