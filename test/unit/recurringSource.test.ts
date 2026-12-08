@@ -208,6 +208,20 @@ describe('recurringSource — overlapping instances', () => {
     ]);
   });
 
+  it('should give the first window day to the later of two timed instances that both start before the window', async () => {
+    const owners = await collectDayOwners([
+      weeklyTask({ scheduled: '2025-12-23T09:00', due: '2026-01-06T17:00' }),
+    ]);
+
+    expect(owners).toEqual([
+      ['2026-01-05', '2025-12-30'],
+      ...ownedDays('2026-01-06', '2026-01-12', '2026-01-06'),
+      ...ownedDays('2026-01-13', '2026-01-19', '2026-01-13'),
+      ...ownedDays('2026-01-20', '2026-01-26', '2026-01-20'),
+      ...ownedDays('2026-01-27', '2026-02-02', '2026-01-27'),
+    ]);
+  });
+
   it('should keep the real due day of an instance the next instance cuts short', async () => {
     const batch = await makeSource([weeklyTask({ scheduled: '2026-01-06', due: '2026-01-16' })]).collect(
       queryContext(),

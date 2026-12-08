@@ -40,6 +40,11 @@ export interface RecurringModelInput {
 
 const MAX_OCCUPANCY_DAYS_PER_SERIES = 1_000;
 
+/** How far before the window an instance's own start is still read; a span longer than this starts at the lead's edge. */
+const MAX_INSTANCE_LEAD_DAYS = 366;
+
+const MS_PER_DAY = 86_400_000;
+
 const STATE_PRECEDENCE: Record<RecurringInstanceState, number> = {
   projected: 1,
   next: 2,
@@ -278,15 +283,19 @@ function entryDays(entry: CalendarEntry, timezone: string): LocalDay[] {
   return days;
 }
 
-function entryFacts(entry: CalendarEntry, timezone: string, window: CalendarDerivationWindow): OccupancyFact[] {
+function entryFacts(entry: CalendarEntry, timezone: string): OccupancyFact[] {
   if (!entry.recurringKind) return [];
   const first = placementDay(entry.start, timezone);
   const identity = entry.instanceDate ?? first;
   const days = entryDays(entry, timezone);
   const due = days[days.length - 1] ?? first;
   return days
-    .filter((day) => isRealCalendarDay(day) && day >= window.startDate && day < window.endDateExclusive)
+    .filter((day) => isRealCalendarDay(day))
     .map((day) => ({ day, start: first, due, state: stateOf(entry), identity }));
+}
+
+function inWindow(fact: OccupancyFact, window: CalendarDerivationWindow): boolean {
+  return fact.day >= window.startDate && fact.day < window.endDateExclusive;
 }
 
 /**
@@ -303,6 +312,25 @@ function withInstanceSpans(facts: readonly OccupancyFact[]): OccupancyFact[] {
     });
   }
   return facts.map((fact) => ({ ...fact, ...spans.get(fact.identity) }));
+}
+
+function daysFrom(first: LocalDay, last: LocalDay): number {
+  const utc = (day: LocalDay) => {
+    const [year = 0, month = 0, dayOfMonth = 0] = day.split('-').map(Number);
+    return Date.UTC(year, month - 1, dayOfMonth);
+  };
+  return Math.round((utc(last) - utc(first)) / MS_PER_DAY);
+}
+
+/**
+ * A timed span arrives one entry per in-range day, so an instance that began
+ * before the window would look as if it began on the window's first day. Reading
+ * from one series span earlier keeps each instance's own start.
+ */
+function instanceLeadDays(task: CalendarTask, timezone: string): number {
+  if (!task.scheduled || !task.due) return 0;
+  const span = daysFrom(placementDay(task.scheduled, timezone), placementDay(task.due, timezone));
+  return Math.min(Math.max(span, 0), MAX_INSTANCE_LEAD_DAYS);
 }
 
 function toOccupancy(taskPath: string, facts: readonly OccupancyFact[]): CalendarOccupancy[] {
@@ -336,7 +364,10 @@ export function deriveRecurringOccupancy(input: RecurringModelInput): {
       if (!projected.scheduled) continue;
       const entries = buildCalendarEntries({
         tasks: [projected],
-        range: { start: input.window.startDate, end: input.window.endDateExclusive },
+        range: {
+          start: shiftLocalDay(input.window.startDate, -instanceLeadDays(projected, timezone)),
+          end: input.window.endDateExclusive,
+        },
         timezone,
         now,
         settings: {
@@ -352,7 +383,9 @@ export function deriveRecurringOccupancy(input: RecurringModelInput): {
         materializedOccurrences,
       });
       const facts = [
-        ...withInstanceSpans(entries.flatMap((entry) => entryFacts(entry, timezone, input.window))),
+        ...withInstanceSpans(entries.flatMap((entry) => entryFacts(entry, timezone))).filter((fact) =>
+          inWindow(fact, input.window),
+        ),
         ...materializedFacts(materializedChildren, task, input.window, timezone),
       ];
       const chosen = chooseFacts(facts);
