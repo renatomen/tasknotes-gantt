@@ -519,6 +519,23 @@ describe('recurringSource — guards', () => {
     expect(batch.occupancyByTaskPath.get(STANDUP_PATH)).toHaveLength(1_000);
     expect(elapsed).toBeLessThan(5_000);
   });
+
+  it('should derive a weekly series due two centuries after it starts within the stated budget', () => {
+    const started = performance.now();
+    const batch = expandRecurringOccupancy({
+      tasks: [weeklyTask({ scheduled: '2026-01-06', due: '2226-01-06' })],
+      window: WINDOW,
+      toggles: DEFAULT_TOGGLES,
+      timezone: 'UTC',
+      now: '2026-01-01T00:00:00Z',
+    });
+    const elapsed = performance.now() - started;
+
+    expect(batch.occupancyByTaskPath.get(STANDUP_PATH)?.map((o) => o.day)).toEqual(
+      instanceDays('2026-01-06', '2026-02-02', '').map(([day]) => day),
+    );
+    expect(elapsed).toBeLessThan(500);
+  });
 });
 
 describe('recurringSource — DTSTART quirk parity', () => {

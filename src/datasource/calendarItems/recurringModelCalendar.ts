@@ -274,21 +274,24 @@ function chooseFacts(facts: readonly OccupancyFact[]): OccupancyFact[] {
     .slice(-MAX_OCCUPANCY_DAYS_PER_SERIES);
 }
 
-/** An all-day span entry covers start through the day before its exclusive end; any other entry covers its start day. */
-function entryDays(entry: CalendarEntry, timezone: string): LocalDay[] {
-  const first = placementDay(entry.start, timezone);
-  if (entry.type !== 'scheduledToDueSpan' || !entry.allDay || !entry.end) return [first];
-  const days: LocalDay[] = [];
-  for (let day = first; day < entry.end; day = shiftLocalDay(day, 1)) days.push(day);
-  return days;
+/** An all-day span entry runs through the day before its exclusive end; any other entry covers its start day. */
+function entryLastDay(entry: CalendarEntry, first: LocalDay): LocalDay {
+  if (entry.type !== 'scheduledToDueSpan' || !entry.allDay || !entry.end) return first;
+  const last = shiftLocalDay(entry.end.slice(0, 10), -1);
+  return last > first ? last : first;
 }
 
-function entryFacts(entry: CalendarEntry, timezone: string): OccupancyFact[] {
+/**
+ * A single-day entry keeps its day even outside the window, because a timed
+ * span's days arrive as separate entries that set the instance's start and due
+ * together; an all-day span lists only its in-window days.
+ */
+function entryFacts(entry: CalendarEntry, timezone: string, window: CalendarDerivationWindow): OccupancyFact[] {
   if (!entry.recurringKind) return [];
   const first = placementDay(entry.start, timezone);
   const identity = entry.instanceDate ?? first;
-  const days = entryDays(entry, timezone);
-  const due = days[days.length - 1] ?? first;
+  const due = entryLastDay(entry, first);
+  const days = due === first ? [first] : windowDaysThrough(first, due, window);
   return days
     .filter((day) => isRealCalendarDay(day))
     .map((day) => ({ day, start: first, due, state: stateOf(entry), identity }));
@@ -384,7 +387,7 @@ export function deriveRecurringOccupancy(input: RecurringModelInput): {
         materializedOccurrences,
       });
       const facts = [
-        ...withInstanceSpans(entries.flatMap((entry) => entryFacts(entry, timezone))).filter((fact) =>
+        ...withInstanceSpans(entries.flatMap((entry) => entryFacts(entry, timezone, input.window))).filter((fact) =>
           inWindow(fact, input.window),
         ),
         ...materializedFacts(materializedChildren, task, input.window, timezone),
