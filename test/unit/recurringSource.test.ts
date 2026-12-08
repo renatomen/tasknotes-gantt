@@ -207,6 +207,19 @@ describe('recurringSource — overlapping instances', () => {
       ...ownedDays('2026-01-27', '2026-02-02', '2026-01-27'),
     ]);
   });
+
+  it("should give a completed instance's overlapping days to the next instance", async () => {
+    const states = await collectStates([
+      weeklyTask({ scheduled: '2026-01-13', due: '2026-01-22', complete_instances: ['2026-01-06'] }),
+    ]);
+
+    expect(states).toEqual([
+      ...instanceDays('2026-01-06', '2026-01-12', 'completed'),
+      ...instanceDays('2026-01-13', '2026-01-19', 'next'),
+      ...instanceDays('2026-01-20', '2026-01-26', 'projected'),
+      ...instanceDays('2026-01-27', '2026-02-02', 'projected'),
+    ]);
+  });
 });
 
 describe('recurringSource — recorded instances', () => {
