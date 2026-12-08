@@ -936,9 +936,11 @@ stale dependent after two quick edits to one task, or when TaskNotes changes how
 it picks that context; re-check the upstream code first.
 Re-checked on 2026-12-09 against TaskNotes 5.2.0: its fix for
 [callumalpass/tasknotes#2807](https://github.com/callumalpass/tasknotes/issues/2807)
-changes only when `TaskNotesAPI` registers its context resolver on the
-emitter, not `resolveMutationContextForPaths`, so the same-task case above is
-unchanged, and `test/specs/tasknotes-save-attribution.e2e.ts` passes on 5.2.0.
+registers the context resolver at startup, where stock 5.1.2 could miss it and
+send a dependent's update with no `correlationId`. So on 5.2.0 the same-task
+case above can actually occur. `test/specs/tasknotes-save-attribution.e2e.ts`
+passes on 5.2.0, but it overlaps saves to other tasks, so it does not cover
+this case.
 
 ### P3 — Make the save-attribution spec's red run independent of save timing (2026-12-08)
 
