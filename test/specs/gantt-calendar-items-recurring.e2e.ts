@@ -296,8 +296,11 @@ async function recurringOverruns(): Promise<RecurringOverruns> {
         return squareRects.some((square) => square.left < labelRect.right) ? "covers-a-square" : "clear-of-squares";
       };
       const squares = rects(".og-overrun-square", "data-og-overrun-of");
-      const overruns = Array.from(rects(".og-overrun-line", "data-og-overrun-of")).map(([instance, line]) => {
+      const lines = rects(".og-overrun-line", "data-og-overrun-of");
+      const marked = Array.from(new Set([...lines.keys(), ...squares.keys()]));
+      const overruns = marked.map((instance) => {
         const cutEnd = pieces.get(instance)?.right ?? Number.NaN;
+        const line = lines.get(instance);
         const square = squares.get(instance);
         const squareAt = (): "inside-cut-end" | "misplaced" | "none" => {
           if (!square) return "none";
@@ -305,7 +308,7 @@ async function recurringOverruns(): Promise<RecurringOverruns> {
         };
         return {
           instance,
-          daysPastCut: Math.round((line.right - cutEnd) / pxPerDay),
+          daysPastCut: line ? Math.round((line.right - cutEnd) / pxPerDay) : Number.NaN,
           square: squareAt(),
           tooltip: bar.querySelector(`.og-instance[data-og-instance="${instance}"]`)?.getAttribute("title") ?? "",
         };
