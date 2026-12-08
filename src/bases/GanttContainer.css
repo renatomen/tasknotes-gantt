@@ -490,6 +490,9 @@
     /* The chip's clearance from the bar's leading edge, named so the torn
        inset can add to it instead of silently replacing it. */
     --og-bar-content-pad: 7px;
+    /* The overrun square, and how far inside the cut end it sits. */
+    --og-overrun-square-size: 6px;
+    --og-overrun-square-inset: 2px;
     --og-zigzag-period: 8px;
     /*
      * Half the period — how far the tile's 45° wedges reach into the body.
@@ -943,10 +946,16 @@
     position: relative;
     z-index: 2;
   }
+  /* Stops short of the first overrun square, so the label never draws over it. */
+  .og-bases-gantt :global(.og-ghost-label.og-label-limited) {
+    box-sizing: border-box;
+    max-width: calc(var(--og-label-limit) - var(--og-overrun-square-size) - var(--og-overrun-square-inset));
+  }
 
   /*
-   * Recurring-instance occupancy pieces (calendar-view union): one whole-day
-   * piece per instance inside the row's envelope; the gaps stay unpainted so
+   * Recurring-instance occupancy pieces (calendar-view union): one piece per
+   * instance, from its scheduled day through its due day (cut where the next
+   * instance starts), inside the row's envelope; the gaps stay unpainted so
    * the non-working shading reads through. Colours are theme variables
    * (accent + backgrounds), so every state reads in light and dark. The base
    * fill follows the bar's treatment (--og-ghost-fill) like the ghost pieces.
@@ -1015,6 +1024,55 @@
   .og-bases-gantt :global(.og-instance-external) {
     background-color: var(--og-effective-fill);
   }
+  /*
+   * Overrun of an instance the next one cut short: an elbow that drops from the
+   * cut end, runs under the row and ends in a tick at the real due day. Solid and
+   * arrowless so it never reads as a dependency link or a projected bar.
+   */
+  .og-bases-gantt :global(:is(.og-overrun-square, .og-overrun-line)) {
+    /* The square's centre, measured back from the cut end. */
+    --og-overrun-square-centre: calc(var(--og-overrun-square-inset) + var(--og-overrun-square-size) / 2);
+  }
+  /* Inside the cut end, centred vertically; a halo keeps it legible on every state. */
+  .og-bases-gantt :global(.og-overrun-square) {
+    position: absolute;
+    top: calc(50% - var(--og-overrun-square-size) / 2);
+    width: var(--og-overrun-square-size);
+    height: var(--og-overrun-square-size);
+    margin-left: calc(-1 * (var(--og-overrun-square-inset) + var(--og-overrun-square-size)));
+    background-color: var(--text-normal);
+    box-shadow: 0 0 0 1px var(--background-primary);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .og-bases-gantt :global(.og-overrun-line) {
+    --og-overrun-drop: 4px;
+    position: absolute;
+    /* Drops from the square's bottom-centre. */
+    top: calc(50% + var(--og-overrun-square-size) / 2);
+    height: calc(50% - var(--og-overrun-square-size) / 2 + var(--og-overrun-drop));
+    margin-left: calc(-1 * var(--og-overrun-square-centre));
+    padding-right: var(--og-overrun-square-centre);
+    box-sizing: content-box;
+    border-left: 1px solid var(--text-muted);
+    border-bottom: 1px solid var(--text-muted);
+    pointer-events: none;
+    z-index: 2;
+  }
+  /* A cut bar too narrow for the square: the line starts at the bar's right end. */
+  .og-bases-gantt :global(.og-overrun-line.og-overrun-bare) {
+    --og-overrun-square-size: 0px;
+    --og-overrun-square-inset: 0px;
+  }
+  .og-bases-gantt :global(.og-overrun-line::after) {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: -3px;
+    height: 6px;
+    border-right: 1px solid var(--text-muted);
+  }
+
   /*
    * Coarse-zoom fallback: a dashed series spine spanning first→last
    * instance — explicitly not a solid bar claiming continuous occupancy.

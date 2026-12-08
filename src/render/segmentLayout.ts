@@ -188,6 +188,8 @@ export interface OccupancyRunSpan extends GhostRunSpan {
   stateClass?: string;
   /** Backing note of a materialized instance; piece clicks open it. */
   notePath?: string;
+  /** The real due day of an instance the next instance cut short; the overrun runs to it. */
+  overrunEnd?: string;
 }
 
 /** One occupied whole-day segment; `day` is the piece's first local day. */
@@ -195,47 +197,78 @@ export type OccupancySegment = SegmentSpan & {
   day: string;
   stateClass?: string;
   notePath?: string;
+  /** The cut instance's due day, on the segment that ends where its run ends. */
+  overrunEnd?: string;
 };
 
 /**
  * Decompose a bar's span into ONLY its occupied segments — the gaps stay
  * unrendered so the calendar shading reads through them. Days outside the
  * bar's span are clipped (a fraction of the bar cannot place them). Identity
- * is per RUN: instance runs arrive one day each, so every instance keeps its
- * own hover title and click target even next to a same-state neighbour, while
- * a multi-day run (the synthetic plain-bar run) merges into one continuous
- * piece per stretch not claimed by a later run — later runs win each day.
+ * is per RUN: each recurring instance arrives as its own run, so every
+ * instance keeps its own hover title and click target even next to a
+ * same-state neighbour, while a multi-day run (an instance's days, or the
+ * synthetic plain-bar run) merges into one continuous piece per stretch not
+ * claimed by a later run — later runs win each day.
  */
 export function occupancySegments(
   runs: readonly OccupancyRunSpan[],
   taskStart: Date,
   taskEnd: Date,
 ): OccupancySegment[] {
-  const byDay = new Map<string, { stateClass?: string; notePath?: string }>();
+  const byDay = new Map<string, RunIdentity>();
   for (const run of runs) {
     // One shared identity object per run: consecutive days of the SAME run
     // merge downstream (`===` in dayValueRuns); a day overwritten by a later
     // run breaks the stretch apart.
-    const identity = { stateClass: run.stateClass, notePath: run.notePath };
+    const identity: RunIdentity = { stateClass: run.stateClass, notePath: run.notePath, lastDay: run.startDate };
     let day = run.startDate;
     for (let i = 0; i < run.days; i += 1) {
       byDay.set(day, identity);
+      identity.lastDay = day;
       day = nextDayIso(day);
     }
+    identity.overrunEnd = run.overrunEnd;
   }
 
   const segments: OccupancySegment[] = [];
   for (const run of dayValueRuns(taskStart, taskEnd, (day) => byDay.get(day) ?? null)) {
     if (run.value === null) continue;
+    const endsRun = addDaysIso(run.startIso, run.days - 1) === run.value.lastDay;
     segments.push({
       start: isoToLocalDate(run.startIso),
       duration: run.days,
       day: run.startIso,
       stateClass: run.value.stateClass,
       notePath: run.value.notePath,
+      ...(endsRun && run.value.overrunEnd !== undefined ? { overrunEnd: run.value.overrunEnd } : {}),
     });
   }
   return segments;
+}
+
+/** What one run contributes to each day it covers. */
+interface RunIdentity {
+  stateClass?: string;
+  notePath?: string;
+  lastDay: string;
+  overrunEnd?: string;
+}
+
+const MS_PER_DAY = 86_400_000;
+
+/** UTC midnight of a local-day key: whole-day arithmetic with no DST drift. */
+export function isoDayUtcMs(iso: string): number {
+  const [year, month, day] = iso.split('-').map(Number) as [number, number, number];
+  return Date.UTC(year, month - 1, day);
+}
+
+/** Keys keep localDayIso's unpadded year: the day walks compare them as text. */
+function addDaysIso(iso: string, days: number): string {
+  const shifted = new Date(isoDayUtcMs(iso) + days * MS_PER_DAY);
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${shifted.getUTCFullYear()}-${month}-${day}`;
 }
 
 /** One occupancy piece's render box plus its instance identity. */
@@ -245,67 +278,82 @@ export interface OccupancyPiece {
   day: string;
   stateClass?: string;
   notePath?: string;
+  /** A cut instance's overrun: from the piece's right edge to the end of its real due day, as bar fractions. */
+  overrun?: { left: number; width: number; due: string };
+}
+
+/** The narrowest cut piece, in pixels, whose right end still holds the overrun square. */
+export const OVERRUN_SQUARE_MIN_PIECE_PX = 12;
+
+/** Whether a cut piece of `pieceWidth` (a fraction of the bar) is wide enough for the overrun square. */
+export function fitsOverrunSquare(pieceWidth: number, barWidthPx: number): boolean {
+  return pieceWidth * barWidthPx >= OVERRUN_SQUARE_MIN_PIECE_PX;
 }
 
 /**
- * What a bar's occupancy renders as: tiled per-instance pieces at the linear
- * day/hour zooms, or a dashed series spine spanning first→last instance at
- * coarser zooms — never a solid bar claiming continuous occupancy. A union
- * row's spine additionally carries `plain`: the kept scheduled→due bar's
- * extent, so the legitimate plain bar survives coarse zoom as one solid piece.
+ * The overrun box of a segment whose instance the next instance cut short:
+ * the days after the segment through the due day, measured on the same ruler.
+ */
+function overrunBox(
+  segment: OccupancySegment,
+  taskStart: Date,
+  taskEnd: Date,
+  snapshot: ScaleSnapshot,
+): { overrun: { left: number; width: number; due: string } } | Record<string, never> {
+  if (segment.overrunEnd === undefined) return {};
+  const firstDay = addDaysIso(segment.day, segment.duration);
+  if (segment.overrunEnd < firstDay) return {};
+  const days = Math.round((isoDayUtcMs(segment.overrunEnd) - isoDayUtcMs(firstDay)) / MS_PER_DAY) + 1;
+  const [box] = segmentPieces([{ start: isoToLocalDate(firstDay), duration: days }], taskStart, taskEnd, 0, snapshot);
+  return box ? { overrun: { left: box.left, width: box.width, due: segment.overrunEnd } } : {};
+}
+
+/**
+ * What a bar's occupancy renders as: per-instance pieces, or, for an external
+ * series at zooms coarser than day/hour, a dashed series spine spanning
+ * first→last occurrence — never a solid bar claiming continuous occupancy.
+ * Recurring rows draw pieces at every zoom; at a coarse zoom their edges are
+ * `indicative` (within about a day, see canTileSubSpans).
  */
 export type OccupancyRender =
-  | { kind: 'pieces'; pieces: OccupancyPiece[] }
-  | { kind: 'spine'; left: number; width: number; plain: { left: number; width: number } | null };
+  | { kind: 'pieces'; indicative: boolean; pieces: OccupancyPiece[] }
+  | { kind: 'spine'; left: number; width: number };
+
+/** How a row renders its occupancy: the scale it measures against, and whether it is an external series. */
+export interface OccupancyView {
+  snapshot: ScaleSnapshot;
+  /** An external series row: at coarse zoom it falls back to the dashed spine. */
+  seriesSpine: boolean;
+}
 
 export function occupancyRender(
   runs: readonly OccupancyRunSpan[],
   taskStart: Date,
   taskEnd: Date,
-  snapshot: ScaleSnapshot,
+  { snapshot, seriesSpine }: OccupancyView,
 ): OccupancyRender | null {
   const segments = occupancySegments(runs, taskStart, taskEnd);
   if (segments.length === 0) return null;
   const boxes = segmentPieces(segments, taskStart, taskEnd, 0, snapshot);
-  if (canTileSubSpans(snapshot)) {
+  const tiles = canTileSubSpans(snapshot);
+  if (tiles || !seriesSpine) {
     return {
       kind: 'pieces',
+      indicative: !tiles,
       pieces: boxes.map((box, index) => ({
         left: box.left,
         width: box.width,
         day: segments[index]!.day,
         stateClass: segments[index]!.stateClass,
         notePath: segments[index]!.notePath,
+        ...overrunBox(segments[index]!, taskStart, taskEnd, snapshot),
       })),
     };
   }
   // Coarse units can misplace INTERNAL piece edges (see canTileSubSpans), but
   // the spine is an indicative dashed extent, not a tiling claim — measuring
-  // the pieces keeps it ending at the last instance instead of the bar end.
-  return {
-    kind: 'spine',
-    ...connectorRun(boxes),
-    plain: plainRunExtent(runs, taskStart, taskEnd, snapshot),
-  };
-}
-
-/**
- * Extent of the synthetic plain run under the same fraction math as the spine:
- * the FULL kept scheduled→due span (not just the days no instance claimed),
- * since it stands in for the plain bar. Null when no plain run exists (the
- * suppressed, family-on envelope).
- */
-function plainRunExtent(
-  runs: readonly OccupancyRunSpan[],
-  taskStart: Date,
-  taskEnd: Date,
-  snapshot: ScaleSnapshot,
-): { left: number; width: number } | null {
-  const plainSegments = runs
-    .filter((run) => run.stateClass === PLAIN_OCCUPANCY_STATE)
-    .map((run) => ({ start: isoToLocalDate(run.startDate), duration: run.days }));
-  if (plainSegments.length === 0) return null;
-  return connectorRun(segmentPieces(plainSegments, taskStart, taskEnd, 0, snapshot));
+  // the pieces keeps it ending at the last occurrence instead of the bar end.
+  return { kind: 'spine', ...connectorRun(boxes) };
 }
 
 function localDayIso(date: Date): string {
@@ -315,13 +363,9 @@ function localDayIso(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function nextDayIso(iso: string): string {
-  const [year, month, day] = iso.split('-').map(Number) as [number, number, number];
-  const shifted = new Date(Date.UTC(year, month - 1, day) + 86_400_000);
-  const y = shifted.getUTCFullYear();
-  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(shifted.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+/** The local-day key one day after `iso`. */
+export function nextDayIso(iso: string): string {
+  return addDaysIso(iso, 1);
 }
 
 function isoToLocalDate(iso: string): Date {

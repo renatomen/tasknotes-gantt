@@ -45,16 +45,35 @@ row. Intentional, not a duplicate. The piece on the parent sits on the child's
 **scheduled** day, falling back to its occurrence date when that scheduled
 value is missing or unparseable.
 
-When two occurrences of one task fall on the same day, the Gantt draws **one
+When two occurrences of one task start on the same day, the Gantt draws **one
 piece** in the higher-precedence state — completed, then skipped, then
 materialized, then next, then projected. Hover and click reach that piece.
 
-An occurrence the TaskNotes calendar would draw across several days when
-spans are on is **one day** in the Gantt.
+**Each instance runs its full length.** An instance lasts as long as the task's
+scheduled→due span: a task scheduled Monday and due Thursday draws every
+weekly instance Monday to Thursday. A task with no due date draws one-day
+instances. A materialized instance uses its own note's scheduled→due span.
 
-**Coarse zoom:** pieces only tile at **hour**/**day** zoom. Week/month falls
-back to a **dashed spine** across first-to-last instance — never a solid bar,
-because a solid bar would claim continuous occupancy the data doesn't have.
+**When instances overlap, the later one wins the shared days.** A weekly task
+whose instances last ten days would otherwise stack on itself, so each instance
+gives up its last days to the next one. The instance that was cut short keeps
+a mark of how long it really runs:
+
+- a small **square** inside its right end, and
+- an **overrun line** that drops below the bar and runs on to the end of its
+  real due day.
+
+Hover the cut instance to read that due date. A bar too narrow to hold the
+square shows the line alone. The row stretches far enough to show the last
+overrun line.
+
+![A weekly task due ten days after it starts: each instance is cut short by the next, with a square at the cut end and a line running on to its real due day](https://raw.githubusercontent.com/renatomen/tasknotes-gantt/main/docs/media/recurring-overrun.png)
+
+**Every zoom draws the instances.** At **hour** and **day** zoom the pieces sit
+on exact day edges. At **week** and **month** zoom the same pieces stay, with
+edges accurate to about a day. An external calendar series is different: at
+week and month zoom it falls back to a **dashed spine** across its first-to-last
+occurrence.
 
 **Turning the family off** restores the plain scheduled→due bar; a recorded
 instance outside that span still renders alongside it, not instead of it.
@@ -127,7 +146,8 @@ It's still one plain read-only bar underneath, not a task: see
 
 ## Everything here is read-only
 
-Non-task items and a recurring row's occupancy pieces/spine never drag,
+Non-task items, a recurring row's instance pieces and overrun lines, and an
+external series' spine never drag,
 resize, or write back — their geometry is derived, not editable. Edit the
 underlying task, time entry, timeblock, or note the usual way — through
 [the editor](editing.md), the grid, or the note itself.
@@ -158,7 +178,9 @@ view, resets on reopen, and is never written to the view's settings.
 
 The Gantt is **verified against stock TaskNotes 5.1.2**. With no TaskNotes
 vault time zone set, recurring days follow the TaskNotes 5.1.2 calendar's rules
-under the same show-recurring, show-completed, and show-skipped toggles. Known
+with its scheduled-to-due spans turned on, under the same show-recurring,
+show-completed, and show-skipped toggles. The Gantt always draws those spans,
+whatever the calendar's own span setting says. Known
 differences include a limited date range: the Gantt derives occurrences only
 over a window around its tasks and the coming year, and keeps at most 1,000
 occurrence days of a series, so very distant or very long-running series can

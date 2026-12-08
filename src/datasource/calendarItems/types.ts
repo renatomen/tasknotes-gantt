@@ -107,7 +107,7 @@ export interface CalendarItem {
    * The local days a multi-occurrence series actually occupies inside its
    * span, ascending. Present only when the item stands for a recurring series
    * touching more than one day — the renderer pieces the bar per occupied day
-   * (the way recurring-task occupancy renders) instead of drawing the span
+   * instead of drawing the span
    * solid. Absent = solid span.
    */
   occupancyDays?: readonly LocalDay[];
@@ -149,6 +149,12 @@ export interface CalendarOccupancy {
    * pieces without one route to the owning task.
    */
   notePath?: string;
+  /**
+   * The real due day of the recurring instance this day belongs to, set when
+   * the instance spans more than one day. It can lie past the instance's last
+   * occupied day when the next instance takes over the shared days.
+   */
+  instanceDue?: LocalDay;
 }
 
 /** The two-channel output of one source derivation. */

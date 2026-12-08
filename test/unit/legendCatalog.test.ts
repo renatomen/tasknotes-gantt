@@ -50,6 +50,17 @@ function entry(context: GanttLegendContext, semanticId: GanttVisualSemanticId): 
   return found;
 }
 
+function listsRow(context: GanttLegendContext, semanticId: GanttVisualSemanticId): boolean {
+  return entries(context).some((candidate) => candidate.semanticId === semanticId);
+}
+
+const showingRecurringTasks = (overrides: Partial<GanttLegendContext> = {}): GanttLegendContext =>
+  baseContext({
+    taskNotesPresent: true,
+    calendarItems: { ...baseContext().calendarItems, showRecurring: true },
+    ...overrides,
+  });
+
 describe('buildLegendCatalog', () => {
   it('threads effective calendar fill, priority strip, and status icon paint into one composite sample', () => {
     const context = baseContext({
@@ -384,8 +395,10 @@ describe('buildLegendCatalog', () => {
     });
   });
 
-  it('shows the complete semantic catalogue in every gantt context', () => {
-    expect(entries(baseContext()).map((candidate) => candidate.semanticId)).toEqual(
+  it('should list the whole catalogue when every cue can be drawn', () => {
+    const everyCue = showingRecurringTasks({ externalCalendarsEnabled: true });
+
+    expect(entries(everyCue).map((candidate) => candidate.semanticId)).toEqual(
       [...GANTT_VISUAL_SEMANTIC_IDS],
     );
   });
@@ -508,33 +521,6 @@ describe('buildLegendCatalog', () => {
     }
   });
 
-  it('defers a recurring series spine to the production accent in strip-only mode', () => {
-    const context = baseContext({
-      taskNotesPresent: true,
-      barFillSource: 'none',
-      barStripSource: 'status',
-      statusColors: [{ value: 'Doing', color: '#2563eb', isCompleted: false }],
-      calendarItems: { ...baseContext().calendarItems, showRecurring: true },
-    });
-
-    expect(
-      entry(context, 'occurrence-series-spine').sample.cssVariables?.['--og-ghost-fill'],
-    ).toBeUndefined();
-  });
-
-  it('paints a recurring series spine with the owned fill representative', () => {
-    const context = baseContext({
-      taskNotesPresent: true,
-      barFillSource: 'status',
-      statusColors: [{ value: 'Doing', color: '#2563eb', isCompleted: false }],
-      calendarItems: { ...baseContext().calendarItems, showRecurring: true },
-    });
-
-    expect(
-      entry(context, 'occurrence-series-spine').sample.cssVariables?.['--og-ghost-fill'],
-    ).toBe('#2563eb');
-  });
-
   it('uses the production default child fill when both bar channels are off', () => {
     const context = baseContext({
       taskNotesPresent: true,
@@ -546,9 +532,6 @@ describe('buildLegendCatalog', () => {
     expect(entry(context, 'bar-treatment').sample.cssVariables?.['--og-ghost-fill']).toBe(
       '#1f6feb',
     );
-    expect(
-      entry(context, 'occurrence-series-spine').sample.cssVariables?.['--og-ghost-fill'],
-    ).toBe('#1f6feb');
   });
 
   it('derives recorded recurring occupancy only from the recurring family and recorded states', () => {
@@ -804,6 +787,33 @@ describe('buildLegendCatalog', () => {
   });
 });
 
+describe('buildLegendCatalog — overrun of a cut instance', () => {
+  it('should explain the overrun mark when recurring tasks are shown', () => {
+    expect(listsRow(showingRecurringTasks(), 'occurrence-overrun')).toBe(true);
+  });
+
+  it('should leave the overrun mark out when no recurring task can be drawn', () => {
+    expect(listsRow(baseContext({ externalCalendarsEnabled: true }), 'occurrence-overrun')).toBe(false);
+  });
+});
+
+describe('buildLegendCatalog — series spine of an external calendar series', () => {
+  it('should leave the series spine out when only recurring tasks are shown', () => {
+    expect(listsRow(showingRecurringTasks(), 'occurrence-series-spine')).toBe(false);
+  });
+
+  it('should paint the series spine in the external colour when recurring tasks are shown too', () => {
+    const context = showingRecurringTasks({
+      externalCalendarsEnabled: true,
+      externalOccurrenceColor: '#0ea5e9',
+      barFillSource: 'status',
+      statusColors: [{ value: 'Doing', color: '#2563eb', isCompleted: false }],
+    });
+
+    expect(entry(context, 'occurrence-series-spine').sample.cssVariables?.['--og-ghost-fill']).toBe('#0ea5e9');
+  });
+});
+
 describe('legend semantic exhaustiveness', () => {
   it('gives every production-owned semantic an explanation and sample descriptor', () => {
     const expectedStyleBySemantic: Record<
@@ -830,6 +840,7 @@ describe('legend semantic exhaustiveness', () => {
       'occurrence-completed': { group: 'occurrences', sampleKind: 'bar' },
       'occurrence-skipped': { group: 'occurrences', sampleKind: 'bar' },
       'occurrence-materialized': { group: 'occurrences', sampleKind: 'bar' },
+      'occurrence-overrun': { group: 'occurrences', sampleKind: 'overrun' },
       'occurrence-external': { group: 'occurrences', sampleKind: 'bar' },
       'occurrence-series-spine': { group: 'occurrences', sampleKind: 'line' },
       'replicated-task': { group: 'structure', sampleKind: 'decoration' },

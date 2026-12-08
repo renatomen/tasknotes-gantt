@@ -44,6 +44,7 @@ export type LegendSampleKind =
   | 'marker'
   | 'pieces'
   | 'line'
+  | 'overrun'
   | 'decoration';
 
 /** One normalized horizontal piece within a composite legend sample. */
@@ -120,6 +121,7 @@ type LegendStyleId =
   | 'occurrence-pieces'
   | 'occurrence-bar'
   | 'series-line'
+  | 'overrun-mark'
   | 'structure-decoration';
 
 interface LegendStyleDefinition {
@@ -140,6 +142,7 @@ const LEGEND_STYLE_DEFINITIONS = {
   'occurrence-pieces': { group: 'occurrences', sampleKind: 'pieces' },
   'occurrence-bar': { group: 'occurrences', sampleKind: 'bar' },
   'series-line': { group: 'occurrences', sampleKind: 'line' },
+  'overrun-mark': { group: 'occurrences', sampleKind: 'overrun' },
   'structure-decoration': { group: 'structure', sampleKind: 'decoration' },
 } as const satisfies Record<LegendStyleId, LegendStyleDefinition>;
 
@@ -170,6 +173,7 @@ export const LEGEND_CATALOGUE_ROWS = {
   'occurrence-completed': ['occurrence-bar', { name: 'Completed occurrence', meaning: 'A dimmed struck piece is a completed recurring instance.' }],
   'occurrence-skipped': ['occurrence-bar', { name: 'Skipped occurrence', meaning: 'A muted hatched piece is a recurring instance that was deliberately skipped.' }],
   'occurrence-materialized': ['occurrence-bar', { name: 'Materialized occurrence', meaning: 'An outlined piece means that occurrence has its own note.' }],
+  'occurrence-overrun': ['overrun-mark', { name: 'Overrun', meaning: 'A square inside the end of an instance means the next instance cut it short; the line below runs on to its real due day.' }],
   'occurrence-external': ['occurrence-bar', { name: 'External occurrence', meaning: 'A solid source-coloured piece is one occurrence of an external calendar series.' }],
   'occurrence-series-spine': ['series-line', { name: 'Series spine', meaning: 'At coarse zoom, a dashed spine shows the first-to-last occurrence envelope.' }],
   'replicated-task': ['structure-decoration', { name: 'Replicated task', meaning: 'A diagonal hatch means the same note appears in more than one tree position.' }],
@@ -223,6 +227,10 @@ function isEntryApplicable(
       return context.showDateIndicators && context.hasNonAuthoredEdges;
     case 'date-status-fill':
       return context.showDateIndicators;
+    case 'occurrence-overrun':
+      return hasRecurring(context);
+    case 'occurrence-series-spine':
+      return context.externalCalendarsEnabled;
     default:
       return true;
   }
@@ -408,28 +416,11 @@ function contextAwareOccurrenceSampleFor(
       };
     }
     case 'occurrence-series-spine':
-      return occurrenceSeriesSpineSample(context, kind, classTokens);
     case 'occurrence-external':
       return externalOccurrenceSample(context, kind, classTokens);
     default:
       return null;
   }
-}
-
-function occurrenceSeriesSpineSample(
-  context: GanttLegendContext,
-  kind: LegendSampleKind,
-  classTokens: string[],
-): LegendSampleDescriptor {
-  const externalOnly = !hasRecurring(context) && context.externalCalendarsEnabled;
-  const color = externalOnly
-    ? (context.externalOccurrenceColor ?? representativeUnclassifiedBarGhostFill(context))
-    : representativeBarBodyColor(context);
-  return {
-    kind,
-    classTokens,
-    ...(color ? { cssVariables: { '--og-ghost-fill': color } } : {}),
-  };
 }
 
 function externalOccurrenceSample(
@@ -710,6 +701,8 @@ function classTokensFor(semanticId: GanttVisualSemanticId): string[] {
       return [classes.occurrence, classes.occurrenceSkipped];
     case 'occurrence-materialized':
       return [classes.occurrence, classes.occurrenceMaterialized];
+    case 'occurrence-overrun':
+      return [classes.occurrence, classes.occurrenceNext];
     case 'occurrence-external':
       return [classes.occurrence, classes.occurrenceExternal];
     case 'occurrence-series-spine':

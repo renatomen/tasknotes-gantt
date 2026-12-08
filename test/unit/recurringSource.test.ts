@@ -75,6 +75,24 @@ async function collectStates(
   return (batch.occupancyByTaskPath.get(path) ?? []).map((o) => [o.day, o.stateClass]);
 }
 
+/** Collect a task's occupancy as [day, owning instance date] pairs. */
+async function collectDayOwners(
+  tasks: readonly TaskNotesTaskInfo[],
+  path: string = STANDUP_PATH,
+): Promise<Array<[string, string]>> {
+  const batch = await makeSource(tasks).collect(queryContext());
+  const prefix = `${makeCalendarItemId('recurring-instance', path)}@`;
+  return (batch.occupancyByTaskPath.get(path) ?? []).map((o) => {
+    if (!o.itemId.startsWith(prefix)) throw new Error(`${path} occupancy names an unknown instance: ${o.itemId}`);
+    return [o.day, decodeURIComponent(o.itemId.slice(prefix.length))];
+  });
+}
+
+/** Every day from `first` through `last` inclusive, each owned by `instance`. */
+function ownedDays(first: string, last: string, instance: string): Array<[string, string]> {
+  return instanceDays(first, last, instance);
+}
+
 describe('recurringSource — weekly expansion over the derivation window', () => {
   it('yields next + projected instances on the hand-computed Tuesdays, excluding the boundary day', async () => {
     const states = await collectStates([weeklyTask()]);
@@ -106,6 +124,141 @@ describe('recurringSource — weekly expansion over the derivation window', () =
     const batch = await makeSource([weeklyTask()]).collect(queryContext());
 
     expect(batch.plainBarSuppressedTaskPaths?.has(STANDUP_PATH)).toBe(true);
+  });
+});
+
+/** Every day from `first` through `last` inclusive, each paired with `state`. */
+function instanceDays(first: string, last: string, state: string): Array<[string, string]> {
+  const days: Array<[string, string]> = [];
+  for (let day = new Date(`${first}T00:00:00Z`); day <= new Date(`${last}T00:00:00Z`); day.setUTCDate(day.getUTCDate() + 1)) {
+    days.push([day.toISOString().slice(0, 10), state]);
+  }
+  return days;
+}
+
+describe('recurringSource — full-length instances', () => {
+  it("should occupy every day from each instance's scheduled day through its due day", async () => {
+    const states = await collectStates([weeklyTask({ scheduled: '2026-01-06', due: '2026-01-09' })]);
+
+    expect(states).toEqual([
+      ...instanceDays('2026-01-06', '2026-01-09', 'next'),
+      ...instanceDays('2026-01-13', '2026-01-16', 'projected'),
+      ...instanceDays('2026-01-20', '2026-01-23', 'projected'),
+      ...instanceDays('2026-01-27', '2026-01-30', 'projected'),
+    ]);
+  });
+
+  it("should occupy every day of a timed instance's span", async () => {
+    const states = await collectStates([
+      weeklyTask({ scheduled: '2026-01-06T09:00', due: '2026-01-09T17:00' }),
+    ]);
+
+    expect(states).toEqual([
+      ...instanceDays('2026-01-06', '2026-01-09', 'next'),
+      ...instanceDays('2026-01-13', '2026-01-16', 'projected'),
+      ...instanceDays('2026-01-20', '2026-01-23', 'projected'),
+      ...instanceDays('2026-01-27', '2026-01-30', 'projected'),
+    ]);
+  });
+
+  it('should keep the in-window days of instances that cross the window edges', async () => {
+    const states = await collectStates([
+      weeklyTask({ recurrence: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU', scheduled: '2025-12-30', due: '2026-01-07' }),
+    ]);
+
+    expect(states).toEqual([
+      ...instanceDays('2026-01-05', '2026-01-07', 'next'),
+      ...instanceDays('2026-01-13', '2026-01-21', 'projected'),
+      ...instanceDays('2026-01-27', '2026-02-02', 'projected'),
+    ]);
+  });
+
+  it('should draw each instance as a single day when the series has no due date', async () => {
+    const states = await collectStates([weeklyTask({ scheduled: '2026-01-06', due: undefined })]);
+
+    expect(states).toEqual([
+      ['2026-01-06', 'next'],
+      ['2026-01-13', 'projected'],
+      ['2026-01-20', 'projected'],
+      ['2026-01-27', 'projected'],
+    ]);
+  });
+
+  it('should draw each instance as a single day when its due date falls before its scheduled date', async () => {
+    const states = await collectStates([weeklyTask({ scheduled: '2026-01-06', due: '2026-01-02' })]);
+
+    expect(states).toEqual([
+      ['2026-01-06', 'next'],
+      ['2026-01-13', 'projected'],
+      ['2026-01-20', 'projected'],
+      ['2026-01-27', 'projected'],
+    ]);
+  });
+});
+
+describe('recurringSource — overlapping instances', () => {
+  it('should give the days two instances share to the instance that starts later', async () => {
+    const owners = await collectDayOwners([weeklyTask({ scheduled: '2026-01-06', due: '2026-01-16' })]);
+
+    expect(owners).toEqual([
+      ...ownedDays('2026-01-06', '2026-01-12', '2026-01-06'),
+      ...ownedDays('2026-01-13', '2026-01-19', '2026-01-13'),
+      ...ownedDays('2026-01-20', '2026-01-26', '2026-01-20'),
+      ...ownedDays('2026-01-27', '2026-02-02', '2026-01-27'),
+    ]);
+  });
+
+  it('should give the first window day to the later of two timed instances that both start before the window', async () => {
+    const owners = await collectDayOwners([
+      weeklyTask({ scheduled: '2025-12-23T09:00', due: '2026-01-06T17:00' }),
+    ]);
+
+    expect(owners).toEqual([
+      ['2026-01-05', '2025-12-30'],
+      ...ownedDays('2026-01-06', '2026-01-12', '2026-01-06'),
+      ...ownedDays('2026-01-13', '2026-01-19', '2026-01-13'),
+      ...ownedDays('2026-01-20', '2026-01-26', '2026-01-20'),
+      ...ownedDays('2026-01-27', '2026-02-02', '2026-01-27'),
+    ]);
+  });
+
+  it('should keep the real due day of an instance the next instance cuts short', async () => {
+    const batch = await makeSource([weeklyTask({ scheduled: '2026-01-06', due: '2026-01-16' })]).collect(
+      queryContext(),
+    );
+    const firstInstance = (batch.occupancyByTaskPath.get(STANDUP_PATH) ?? []).filter(
+      (o) => o.itemId === makeCalendarItemId('recurring-instance', STANDUP_PATH, '2026-01-06'),
+    );
+
+    expect(firstInstance.map((o) => [o.day, o.instanceDue])).toEqual(
+      instanceDays('2026-01-06', '2026-01-12', '2026-01-16'),
+    );
+  });
+
+  it('should keep the real due day of a timed instance that runs past the window', async () => {
+    const batch = await makeSource([weeklyTask({ scheduled: '2026-01-06T09:00', due: '2026-01-13T17:00' })]).collect(
+      queryContext(),
+    );
+    const lastInstance = (batch.occupancyByTaskPath.get(STANDUP_PATH) ?? []).filter(
+      (o) => o.itemId === makeCalendarItemId('recurring-instance', STANDUP_PATH, '2026-01-27'),
+    );
+
+    expect(lastInstance.map((o) => [o.day, o.instanceDue])).toEqual(
+      instanceDays('2026-01-27', '2026-02-02', '2026-02-03'),
+    );
+  });
+
+  it("should give a completed instance's overlapping days to the next instance", async () => {
+    const states = await collectStates([
+      weeklyTask({ scheduled: '2026-01-13', due: '2026-01-22', complete_instances: ['2026-01-06'] }),
+    ]);
+
+    expect(states).toEqual([
+      ...instanceDays('2026-01-06', '2026-01-12', 'completed'),
+      ...instanceDays('2026-01-13', '2026-01-19', 'next'),
+      ...instanceDays('2026-01-20', '2026-01-26', 'projected'),
+      ...instanceDays('2026-01-27', '2026-02-02', 'projected'),
+    ]);
   });
 });
 
@@ -236,6 +389,60 @@ describe('recurringSource — materialized occurrences', () => {
     expect(batch.occupancyByTaskPath.has(materializedNote.path)).toBe(false);
   });
 
+  it('should occupy a materialized instance from its own scheduled day through its own due day', async () => {
+    const ownDates = { ...materializedNote, scheduled: '2026-01-13', due: '2026-01-17' };
+    const states = await collectStates(
+      [weeklyTask({ scheduled: '2026-01-06', due: '2026-01-08' }), ownDates],
+      {},
+      { resolveTaskReference },
+    );
+
+    expect(states).toEqual([
+      ...instanceDays('2026-01-06', '2026-01-08', 'next'),
+      ...instanceDays('2026-01-13', '2026-01-17', 'materialized'),
+      ...instanceDays('2026-01-20', '2026-01-22', 'projected'),
+      ...instanceDays('2026-01-27', '2026-01-29', 'projected'),
+    ]);
+  });
+
+  it('should keep only the in-window days of a materialized instance that starts before the window', async () => {
+    const earlyChild = {
+      ...materializedNote,
+      path: 'routines/standup 2026-01-06.md',
+      occurrence_date: '2026-01-06',
+      scheduled: '2026-01-02',
+      due: '2026-01-07',
+    };
+    const batch = await makeSource([weeklyTask(), earlyChild], {}, { resolveTaskReference }).collect(queryContext());
+    const childDays = (batch.occupancyByTaskPath.get(STANDUP_PATH) ?? [])
+      .filter((o) => o.stateClass === 'materialized')
+      .map((o) => o.day);
+
+    expect(childDays).toEqual(['2026-01-05', '2026-01-06', '2026-01-07']);
+  });
+
+  it('should end a materialized instance due centuries away at the window', async () => {
+    const farChild = { ...materializedNote, scheduled: '2026-01-13', due: '2226-01-31' };
+    const batch = await makeSource([weeklyTask(), farChild], {}, { resolveTaskReference }).collect(queryContext());
+    const childDays = (batch.occupancyByTaskPath.get(STANDUP_PATH) ?? [])
+      .filter((o) => o.stateClass === 'materialized')
+      .map((o) => o.day);
+
+    expect(childDays.at(-1)).toBe('2026-02-02');
+  });
+
+  it('should draw a materialized instance as a single day when its own due date is impossible', async () => {
+    const impossibleDue = { ...materializedNote, scheduled: '2026-01-13', due: '2026-01-32' };
+    const states = await collectStates([weeklyTask(), impossibleDue], {}, { resolveTaskReference });
+
+    expect(states).toEqual([
+      ['2026-01-06', 'next'],
+      ['2026-01-13', 'materialized'],
+      ['2026-01-20', 'projected'],
+      ['2026-01-27', 'projected'],
+    ]);
+  });
+
   it('replaces a recorded instance too when its date is materialized', async () => {
     const states = await collectStates(
       [weeklyTask({ complete_instances: ['2026-01-13'] }), materializedNote],
@@ -313,6 +520,17 @@ describe('recurringSource — guards', () => {
     expect(occupancy.at(-1)?.day).toBe('2029-12-31');
   });
 
+  it('should keep the latest 1,000 occupied days of a long-lived series of multi-day instances', async () => {
+    const batch = await makeSource([
+      weeklyTask({ scheduled: '2000-01-04', due: '2000-01-06' }),
+    ]).collect(
+      queryContext({ startDate: '2000-01-01', endDateExclusive: '2030-01-01' }),
+    );
+
+    const occupancy = batch.occupancyByTaskPath.get(STANDUP_PATH) ?? [];
+    expect([occupancy.length, occupancy[0]?.day, occupancy.at(-1)?.day]).toEqual([1_000, '2023-08-10', '2029-12-27']);
+  });
+
   it('finishes a multi-year daily series within the stated budget', () => {
     const started = performance.now();
     const batch = expandRecurringOccupancy({
@@ -326,6 +544,23 @@ describe('recurringSource — guards', () => {
 
     expect(batch.occupancyByTaskPath.get(STANDUP_PATH)).toHaveLength(1_000);
     expect(elapsed).toBeLessThan(5_000);
+  });
+
+  it('should derive a weekly series due two centuries after it starts within the stated budget', () => {
+    const started = performance.now();
+    const batch = expandRecurringOccupancy({
+      tasks: [weeklyTask({ scheduled: '2026-01-06', due: '2226-01-06' })],
+      window: WINDOW,
+      toggles: DEFAULT_TOGGLES,
+      timezone: 'UTC',
+      now: '2026-01-01T00:00:00Z',
+    });
+    const elapsed = performance.now() - started;
+
+    expect(batch.occupancyByTaskPath.get(STANDUP_PATH)?.map((o) => o.day)).toEqual(
+      instanceDays('2026-01-06', '2026-02-02', '').map(([day]) => day),
+    );
+    expect(elapsed).toBeLessThan(500);
   });
 });
 

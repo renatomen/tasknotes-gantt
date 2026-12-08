@@ -14,7 +14,13 @@
 import type { RenderInstance } from '../controller/InstanceExpansion';
 import { isoToLocalDate, isoToLocalEndOfDay, localIso } from '../controller/calendar/stretch';
 import type { CalendarOccupancy } from '../datasource/calendarItems';
-import { PLAIN_OCCUPANCY_STATE, type OccupancyRunSpan } from '../render/segmentLayout';
+import {
+  PLAIN_OCCUPANCY_STATE,
+  isoDayUtcMs,
+  nextDayIso,
+  type OccupancyPiece,
+  type OccupancyRunSpan,
+} from '../render/segmentLayout';
 
 export { PLAIN_OCCUPANCY_STATE };
 
@@ -43,16 +49,16 @@ export function resolveOccupancyDisplay(
   occupancy: readonly CalendarOccupancy[],
 ): OccupancyDisplay {
   if (occupancy.length === 0) return { envelope: null, occupancyRuns: undefined };
-  const runs = occupancy.map(toOccupancyRun);
+  const runs = toOccupancyRuns(occupancy);
   if (inst.plainBarSuppressed === true) {
-    return { envelope: occupancyEnvelope(occupancy), occupancyRuns: runs };
+    return { envelope: occupancyEnvelope(occupancy, runs), occupancyRuns: runs };
   }
   if (!(inst.start instanceof Date) || !(inst.end instanceof Date)) {
     return { envelope: null, occupancyRuns: runs };
   }
   const plainStart = localIso(inst.start);
   const plainEnd = localIso(inst.end);
-  const occupied = occupancyDayBounds(occupancy);
+  const occupied = occupancyDayBounds(occupancy, runs);
   if (occupied.first >= plainStart && occupied.last <= plainEnd) {
     return { envelope: null, occupancyRuns: runs };
   }
@@ -84,8 +90,15 @@ export function recurringOccupancyFlag(
   return occupancy.length > 0 && !inst.calendarItem ? true : undefined;
 }
 
-/** Earliest and latest occupied day (local-day ISO keys order chronologically). */
-function occupancyDayBounds(occupancy: readonly CalendarOccupancy[]): {
+/**
+ * Earliest occupied day and latest occupied-or-overrun day (local-day ISO keys
+ * order chronologically). An overrun reaches past the cut run's last day, and
+ * the bar is the ruler it is measured against, so the bar spans it too.
+ */
+function occupancyDayBounds(
+  occupancy: readonly CalendarOccupancy[],
+  runs: readonly OccupancyRunSpan[],
+): {
   first: string;
   last: string;
 } {
@@ -95,12 +108,18 @@ function occupancyDayBounds(occupancy: readonly CalendarOccupancy[]): {
     if (entry.day < first) first = entry.day;
     if (entry.day > last) last = entry.day;
   }
+  for (const run of runs) {
+    if (run.overrunEnd !== undefined && run.overrunEnd > last) last = run.overrunEnd;
+  }
   return { first, last };
 }
 
-/** The occupancy envelope: earliest occupied day 00:00 → latest day end-of-day. */
-function occupancyEnvelope(occupancy: readonly CalendarOccupancy[]): { start: Date; end: Date } {
-  const { first, last } = occupancyDayBounds(occupancy);
+/** The occupancy envelope: earliest occupied day 00:00 → latest occupied-or-overrun day end-of-day. */
+function occupancyEnvelope(
+  occupancy: readonly CalendarOccupancy[],
+  runs: readonly OccupancyRunSpan[],
+): { start: Date; end: Date } {
+  const { first, last } = occupancyDayBounds(occupancy, runs);
   return { start: isoToLocalDate(first), end: isoToLocalEndOfDay(last) };
 }
 
@@ -109,14 +128,48 @@ function inclusiveDayCount(startIso: string, endIso: string): number {
   return Math.round((isoDayUtcMs(endIso) - isoDayUtcMs(startIso)) / 86_400_000) + 1;
 }
 
-function isoDayUtcMs(iso: string): number {
-  const [year, month, day] = iso.split('-').map(Number) as [number, number, number];
-  return Date.UTC(year, month - 1, day);
+
+/**
+ * Whole-day runs for the piece layer. Consecutive days of one recurring
+ * instance in one state merge into a single run, so the instance draws as one
+ * bar; every other fact stays a one-day run.
+ */
+function toOccupancyRuns(occupancy: readonly CalendarOccupancy[]): OccupancyRunSpan[] {
+  const runs: OccupancyRunSpan[] = [];
+  let previous: CalendarOccupancy | undefined;
+  for (const entry of occupancy) {
+    const current = runs[runs.length - 1];
+    if (current && previous && continuesInstance(previous, entry)) {
+      current.days += 1;
+    } else {
+      if (current && previous && cutsShort(previous, entry)) current.overrunEnd = previous.instanceDue;
+      runs.push({ startDate: entry.day, days: 1, stateClass: entry.stateClass, notePath: entry.notePath });
+    }
+    previous = entry;
+  }
+  return runs;
 }
 
-/** One occupancy fact as a whole-day run (day granularity: whole-day pieces). */
-function toOccupancyRun(entry: CalendarOccupancy): OccupancyRunSpan {
-  return { startDate: entry.day, days: 1, stateClass: entry.stateClass, notePath: entry.notePath };
+/** `entry` is another instance taking over the day after `previous`, whose own due day lies further on. */
+function cutsShort(previous: CalendarOccupancy, entry: CalendarOccupancy): boolean {
+  return (
+    previous.instanceDue !== undefined &&
+    previous.instanceDue > previous.day &&
+    entry.family === 'recurring-instance' &&
+    entry.itemId !== previous.itemId &&
+    entry.day === nextDayIso(previous.day)
+  );
+}
+
+function continuesInstance(previous: CalendarOccupancy, entry: CalendarOccupancy): boolean {
+  return (
+    entry.family === 'recurring-instance' &&
+    previous.family === entry.family &&
+    previous.itemId === entry.itemId &&
+    previous.stateClass === entry.stateClass &&
+    previous.notePath === entry.notePath &&
+    entry.day === nextDayIso(previous.day)
+  );
 }
 
 /**
@@ -131,10 +184,18 @@ export function resolveOccupancyActivationPath(
   return piece.stateClass === 'materialized' && piece.notePath ? piece.notePath : taskSourcePath;
 }
 
+/** What hovering an occupancy piece shows: its day and state, and the real due date of a cut instance. */
+export function occupancyPieceTitle(piece: Pick<OccupancyPiece, 'day' | 'stateClass' | 'overrun'>): string {
+  const parts = [piece.day];
+  if (piece.stateClass) parts.push(piece.stateClass);
+  if (piece.overrun) parts.push(`due ${piece.overrun.due}`);
+  return parts.join(' — ');
+}
+
 /** Deterministic fingerprint of a bar's occupancy runs (order-preserving). */
 export function occupancyRunsKey(runs: readonly OccupancyRunSpan[] | undefined): string {
   if (!runs?.length) return '';
   return runs
-    .map((run) => `${run.startDate}~${run.days}~${run.stateClass ?? ''}~${run.notePath ?? ''}`)
+    .map((run) => `${run.startDate}~${run.days}~${run.stateClass ?? ''}~${run.notePath ?? ''}~${run.overrunEnd ?? ''}`)
     .join('|');
 }

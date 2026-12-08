@@ -14,10 +14,10 @@
   // the scale snapshot is unavailable the bar degrades to its continuous form.
   //
   // A row with per-instance occupancy (custom.occupancyRuns — the recurring
-  // family) renders on the same substrate: one whole-day piece per instance
-  // with a state class, gaps unrendered so the calendar shading reads through;
-  // at zooms coarser than day/hour a dashed series spine spans first→last
-  // instance instead. The host goes transparent only when the occupancy
+  // family) renders on the same substrate: one piece per instance with a
+  // state class, gaps unrendered so the calendar shading reads through; an
+  // external series row at zooms coarser than day/hour draws a dashed series
+  // spine from first to last occurrence instead. The host goes transparent only when the occupancy
   // ENVELOPE replaced the plain bar (custom.occupancyEnvelope).
   //
   // Passed once as a stable prop to `<Gantt>` (see GanttContainer) — SVAR's
@@ -32,6 +32,7 @@
   import { endFromExclusiveBoundary } from '../controller/datePolicy';
   import {
     canTileSubSpans,
+    fitsOverrunSquare,
     ghostRunSegments,
     occupancyRender,
     segmentPieces,
@@ -39,7 +40,7 @@
     type OccupancyPiece,
     type OccupancyRunSpan,
   } from '../render/segmentLayout';
-  import { resolveOccupancyActivationPath } from './occupancyDisplay';
+  import { occupancyPieceTitle, resolveOccupancyActivationPath } from './occupancyDisplay';
   import { findHostBar, stampOnHostBar } from './hostBarStamp';
   import {
     GANTT_VISUAL_CLASS_TOKENS as visualClasses,
@@ -56,12 +57,15 @@
       text?: string;
       start?: Date | null;
       end?: Date | null;
+      /** SVAR's rendered bar width in pixels. */
+      $w?: number;
       custom?: {
         sourceTaskId?: string;
         barIcon?: IconSpec | null;
         ghostRuns?: readonly GhostRunSpan[];
         occupancyRuns?: readonly OccupancyRunSpan[];
         occupancyEnvelope?: boolean;
+        calendarItemFamily?: string;
         calendarItemColor?: string;
         dateStatusToken?: string;
         interpretationOverridden?: EstimateMeaning;
@@ -113,9 +117,10 @@
     }));
   });
 
-  // Per-instance occupancy (recurring rows): tiled whole-day pieces at day/hour
-  // zoom, a dashed series spine at coarser zooms — never a solid continuous
-  // claim. Null (no runs / no usable scale) falls through to the other branches.
+  // Per-instance occupancy: recurring rows draw their instance pieces at every
+  // zoom (indicative edges past day/hour); an external series row falls back to
+  // a dashed series spine at coarser zooms — never a solid continuous claim.
+  // Null (no runs / no usable scale) falls through to the other branches.
   const occupancyView = $derived.by(() => {
     const runs = data?.custom?.occupancyRuns;
     if (!runs?.length || !(data.start instanceof Date) || !(data.end instanceof Date) || !api) {
@@ -123,7 +128,19 @@
     }
     const snapshot = scaleSnapshot(api);
     if (!snapshot) return null;
-    return occupancyRender(runs, data.start, endFromExclusiveBoundary(data.end), snapshot);
+    return occupancyRender(runs, data.start, endFromExclusiveBoundary(data.end), {
+      snapshot,
+      seriesSpine: data.custom?.calendarItemFamily !== undefined,
+    });
+  });
+
+  // The first cut end that holds an overrun square: the label stops short of it.
+  const labelLimit = $derived.by(() => {
+    if (occupancyView?.kind !== 'pieces') return null;
+    const first = occupancyView.pieces.find(
+      (piece) => piece.overrun && fitsOverrunSquare(piece.width, data.$w ?? 0),
+    );
+    return first ? first.left + first.width : null;
   });
 
   // Where the torn body actually paints (matrix in the re-seat plan): the plain
@@ -147,9 +164,6 @@
       ] ?? `og-instance-${piece.stateClass}`;
     return `${visualClasses.occurrence} ${stateClass}`;
   };
-
-  const pieceTitle = (piece: OccupancyPiece): string =>
-    piece.stateClass ? `${piece.day} — ${piece.stateClass}` : piece.day;
 
   /** The path this piece activates: its materialized note, else the owning task. */
   const pieceActivatePath = (piece: OccupancyPiece): string | undefined => {
@@ -285,6 +299,8 @@
   <div
     class="wx-content"
     class:og-ghost-label={Boolean(ghostPieces) || Boolean(occupancyView)}
+    class:og-label-limited={labelLimit !== null}
+    style:--og-label-limit={labelLimit === null ? undefined : pct(labelLimit)}
     {@attach colorCalendarItemBar(data?.custom?.calendarItemColor)}
     {@attach markBarDateStatus(data?.custom?.dateStatusToken)}
     {@attach markBarOverridden(overrideTooltip)}
@@ -316,22 +332,31 @@
           class={pieceClass(piece)}
           class:og-piece-first={index === 0}
           class:og-piece-last={index === occupancyView.pieces.length - 1}
-          title={pieceTitle(piece)}
+          class:og-indicative={occupancyView.indicative}
+          title={occupancyPieceTitle(piece)}
           data-og-instance={piece.day}
           data-og-activate-path={pieceActivatePath(piece)}
           style="left:{pct(piece.left)};width:{pct(piece.width)};"
           {@attach stopDragEventsWhen(data?.custom?.occupancyEnvelope === true)}
         ></div>
+        {#if piece.overrun}
+          {@const squareFits = fitsOverrunSquare(piece.width, data.$w ?? 0)}
+          {#if squareFits}
+            <div
+              class="og-overrun-square"
+              data-og-overrun-of={piece.day}
+              style="left:{pct(piece.overrun.left)};"
+            ></div>
+          {/if}
+          <div
+            class="og-overrun-line"
+            class:og-overrun-bare={!squareFits}
+            data-og-overrun-of={piece.day}
+            style="left:{pct(piece.overrun.left)};width:{pct(piece.overrun.width)};"
+          ></div>
+        {/if}
       {/each}
     {:else}
-      {#if occupancyView.plain}
-        <!-- The kept plain scheduled→due bar at coarse zoom: indicative precision, exactly like the spine. -->
-        <div
-          class="og-instance og-instance-plain og-indicative og-piece-first og-piece-last"
-          style="left:{pct(occupancyView.plain.left)};width:{pct(occupancyView.plain.width)};"
-          {@attach stopDragEventsWhen(data?.custom?.occupancyEnvelope === true)}
-        ></div>
-      {/if}
       <!-- Coarse-zoom envelope geometry: block the drag-gesture exactly like the
            day/hour pieces (an authored-span overlay, occupancyEnvelope false,
            stays editable and passes the gesture through to its bar). -->

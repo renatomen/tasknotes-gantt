@@ -79,6 +79,74 @@ function occ(day: string, stateClass: string, notePath?: string): CalendarOccupa
   };
 }
 
+/**
+ * One recurring instance's owned days, `first` through `last`, every day naming
+ * the instance that starts on `first`; `due` is the instance's real due day.
+ */
+function instanceOcc(first: string, last: string, stateClass: string, due: string = last): CalendarOccupancy[] {
+  const entries: CalendarOccupancy[] = [];
+  for (let day = new Date(`${first}T00:00:00Z`); day <= new Date(`${last}T00:00:00Z`); day.setUTCDate(day.getUTCDate() + 1)) {
+    entries.push({
+      family: 'recurring-instance',
+      itemId: makeCalendarItemId('recurring-instance', STANDUP_PATH, first),
+      day: day.toISOString().slice(0, 10),
+      minutes: null,
+      stateClass,
+      ...(due > first ? { instanceDue: due } : {}),
+    });
+  }
+  return entries;
+}
+
+/** The suppressed recurring row built from `occupancy`. */
+function recurringRow(occupancy: CalendarOccupancy[]) {
+  const [task] = buildSvarTasks(
+    inputs({ instances: [inst({ id: STANDUP_PATH, occupancy, plainBarSuppressed: true })] }),
+  );
+  return task!;
+}
+
+describe('buildSvarTasks — full-length recurring instances', () => {
+  it('should draw each instance as one run across the days it owns', () => {
+    const row = recurringRow([
+      ...instanceOcc('2026-01-06', '2026-01-09', 'next'),
+      ...instanceOcc('2026-01-13', '2026-01-16', 'projected'),
+      ...instanceOcc('2026-01-20', '2026-01-23', 'projected'),
+      ...instanceOcc('2026-01-27', '2026-01-30', 'projected'),
+    ]);
+
+    expect(row.custom.occupancyRuns).toEqual([
+      { startDate: '2026-01-06', days: 4, stateClass: 'next', notePath: undefined },
+      { startDate: '2026-01-13', days: 4, stateClass: 'projected', notePath: undefined },
+      { startDate: '2026-01-20', days: 4, stateClass: 'projected', notePath: undefined },
+      { startDate: '2026-01-27', days: 4, stateClass: 'projected', notePath: undefined },
+    ]);
+  });
+
+  it('should carry the real due day of an instance the next instance cuts short', () => {
+    const row = recurringRow([
+      ...instanceOcc('2026-01-06', '2026-01-12', 'next', '2026-01-16'),
+      ...instanceOcc('2026-01-13', '2026-01-19', 'projected', '2026-01-23'),
+      ...instanceOcc('2026-01-20', '2026-01-30', 'projected'),
+    ]);
+
+    expect(row.custom.occupancyRuns?.map((run) => [run.startDate, run.overrunEnd])).toEqual([
+      ['2026-01-06', '2026-01-16'],
+      ['2026-01-13', '2026-01-23'],
+      ['2026-01-20', undefined],
+    ]);
+  });
+
+  it("should stretch the row to the cut instance's due day when it lies past the last drawn day", () => {
+    const row = recurringRow([
+      ...instanceOcc('2026-01-06', '2026-01-12', 'next', '2026-01-20'),
+      ...instanceOcc('2026-01-13', '2026-01-14', 'projected'),
+    ]);
+
+    expect([row.start, row.end]).toEqual([new Date(2026, 0, 6), new Date(2026, 0, 21)]);
+  });
+});
+
 describe('buildSvarTasks — occupancy envelope (family on, plain bar suppressed)', () => {
   it('replaces a suppressed row\'s plain span with the envelope, ending at end-of-day', () => {
     const [task] = buildSvarTasks(
@@ -358,6 +426,16 @@ describe('union + ganttSync pipeline — external series event rows (occupancyDa
     };
     return buildSvarTasks(inputs({ instances: [...unionCalendarBatches([], [batch])] }))[0]!;
   }
+
+  it('should keep an external series on consecutive days as one run per occurrence', () => {
+    const row = buildSeriesRow(['2026-01-10', '2026-01-11', '2026-01-12']);
+
+    expect(row.custom.occupancyRuns).toEqual([
+      { startDate: '2026-01-10', days: 1, stateClass: EXTERNAL_OCCUPANCY_STATE, notePath: undefined },
+      { startDate: '2026-01-11', days: 1, stateClass: EXTERNAL_OCCUPANCY_STATE, notePath: undefined },
+      { startDate: '2026-01-12', days: 1, stateClass: EXTERNAL_OCCUPANCY_STATE, notePath: undefined },
+    ]);
+  });
 
   it('renders the series through the suppressed-envelope path: one external run per occupied day', () => {
     const row = buildSeriesRow(['2026-01-10', '2026-01-12', '2026-01-14']);

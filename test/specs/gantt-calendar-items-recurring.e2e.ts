@@ -29,16 +29,20 @@ import { waitUntilOrExplain } from "./helpers/waitReady";
  *  3. recurring OFF   → the union envelope is RETAINED: the plain-span piece
  *                       (`og-instance-plain`) joins the recorded pieces;
  *                       projected/next pieces are gone;
- *  4. overlay editing → with recorded pieces inside the authored task span and
- *                       recurring OFF, resizing the task writes its due date;
+ *  4. widened row     → an ordinary row's end drag moves its due; with recorded
+ *                       occurrences inside the authored task span, full-length
+ *                       occurrences reach past its due, so the row refuses a
+ *                       resize or a move by its label and the dates stay;
  *  5. time entries ON → read-only `og-event` rows; a drag gesture on one leaves
  *                       its geometry unchanged and its mutating affordances hidden;
- *  6. month scale     → the recurring row shows the dashed series spine, no
- *                       per-day pieces (separate base pinned at month zoom);
+ *  6. month scale     → the recurring row draws its instance pieces with
+ *                       indicative edges and no series spine (separate base
+ *                       pinned at month zoom);
  *  7. torn overlay    → a row that is BOTH an occupancy overlay and torn takes
  *                       the cut on its piece wrapper (`og-occupancy-overlay`),
  *                       leaves its recorded pieces whole, and keeps SVAR's
- *                       progress fill (separate base + fixture note).
+ *                       progress fill (separate base + fixture note); drawn
+ *                       from its own dates, it still moves by its label.
  *
  * SELECTOR NOTES (owned by this plugin unless stated):
  *  - `.wx-bar` (SVAR) carries our cue classes: `og-recurring` (occupancy
@@ -46,7 +50,8 @@ import { waitUntilOrExplain } from "./helpers/waitReady";
  *    when the occupancy ENVELOPE replaced the plain bar's fill.
  *  - instance pieces: `.og-instance.og-instance-<state>` inside the host bar
  *    (states: next | projected | completed | skipped | materialized).
- *  - coarse-zoom fallback: `.og-series-spine` inside the host bar.
+ *  - coarse-zoom pieces carry `og-indicative`; an external series row falls
+ *    back to `.og-series-spine` inside the host bar instead.
  */
 
 const __filename = fileURLToPath(import.meta.url);
@@ -59,6 +64,11 @@ const TORN_BASE = "CalendarItemsTorn.base";
 const RECURRING_NOTE = "Weekly Standup.md";
 const TORN_OVERLAY_NOTE = "Torn Overlay.md";
 const OCCURRENCE_NOTE = "Standup 2026-03-23.md";
+const RECURRING_SCHEDULED = "2026-03-02";
+/** A due that puts every recorded Weekly Standup occurrence inside the task's own span. */
+const WIDENED_DUE = "2026-03-24";
+/** Days from RECURRING_SCHEDULED through WIDENED_DUE, inclusive. */
+const AUTHORED_SPAN_DAYS = 23;
 const TRACKED_NOTE = "Tracked Work.md";
 const TASK_NOTES = [RECURRING_NOTE, OCCURRENCE_NOTE, TRACKED_NOTE];
 
@@ -209,6 +219,7 @@ interface RecurringRowState {
   hasRecurringCue: boolean;
   hasEnvelope: boolean;
   pieceStates: string[];
+  indicativeCount: number;
   spineCount: number;
 }
 
@@ -219,7 +230,7 @@ async function recurringRowState(): Promise<RecurringRowState> {
       (b.getAttribute("data-id") ?? "").endsWith(noteName),
     );
     if (!bar) {
-      return { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], spineCount: 0 };
+      return { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], indicativeCount: 0, spineCount: 0 };
     }
     const pieceStates = (Array.from(bar.querySelectorAll(".og-instance")) as HTMLElement[]).map(
       (piece) =>
@@ -230,9 +241,165 @@ async function recurringRowState(): Promise<RecurringRowState> {
       hasRecurringCue: bar.classList.contains("og-recurring"),
       hasEnvelope: bar.classList.contains("wx-split"),
       pieceStates,
+      indicativeCount: bar.querySelectorAll(".og-instance.og-indicative").length,
       spineCount: bar.querySelectorAll(".og-series-spine").length,
     };
   }, RECURRING_NOTE);
+}
+
+/** One drawn instance of the recurring row, in days. */
+interface DrawnInstance {
+  instance: string;
+  days: number;
+  /** The instance's state as drawn: next, projected, completed, skipped, materialized, or plain. */
+  state: string;
+}
+
+/** How far a cut instance's overrun mark says it really runs. */
+interface DrawnOverrun {
+  instance: string;
+  /** Whole days the overrun line runs past the instance's cut end. */
+  daysPastCut: number;
+  /** Where the overrun square sits: inside the cut end of the instance's own bar, elsewhere, or nowhere. */
+  square: "inside-cut-end" | "misplaced" | "none";
+  /** What hovering the instance shows. */
+  tooltip: string;
+}
+
+interface RecurringOverruns {
+  instances: DrawnInstance[];
+  overruns: DrawnOverrun[];
+  /** Whether the bar's visible label stays clear of every overrun square, reaches over one, or is not drawn. */
+  label: "clear-of-squares" | "covers-a-square" | "absent";
+}
+
+const NO_RECURRING_OVERRUNS: RecurringOverruns = { instances: [], overruns: [], label: "absent" };
+
+/**
+ * The recurring row's instances and overrun marks as the chart draws them,
+ * measured against the day scale so callers reason in days, not pixels.
+ */
+async function recurringOverruns(): Promise<RecurringOverruns> {
+  return browser.execute(
+    (noteName: string, absent: RecurringOverruns) => {
+      const root = document.querySelector(".og-bases-gantt");
+      const bar = (Array.from(root?.querySelectorAll(".wx-bar") ?? []) as HTMLElement[]).find((candidate) =>
+        (candidate.getAttribute("data-id") ?? "").endsWith(noteName),
+      );
+      const scaleRows = root?.querySelectorAll(".wx-scale .wx-row") ?? [];
+      const dayCell = scaleRows[scaleRows.length - 1]?.querySelector(".wx-cell") as HTMLElement | null;
+      const pxPerDay = dayCell?.getBoundingClientRect().width ?? 0;
+      if (!bar || pxPerDay <= 0) return absent;
+      const rects = (
+        selector: string,
+        key: string,
+      ): Map<string, { left: number; right: number; width: number; top: number; bottom: number }> =>
+        new Map(
+          (Array.from(bar.querySelectorAll(selector)) as HTMLElement[]).map((element) => [
+            element.getAttribute(key) ?? "",
+            element.getBoundingClientRect(),
+          ]),
+        );
+      const pieces = rects(".og-instance", "data-og-instance");
+      const labelRect = bar.querySelector(".og-bar-text")?.getBoundingClientRect();
+      const labelAgainst = (squareRects: Array<{ left: number }>): "clear-of-squares" | "covers-a-square" | "absent" => {
+        if (!labelRect || labelRect.width <= 0) return "absent";
+        return squareRects.some((square) => square.left < labelRect.right) ? "covers-a-square" : "clear-of-squares";
+      };
+      const squares = rects(".og-overrun-square", "data-og-overrun-of");
+      const lines = rects(".og-overrun-line", "data-og-overrun-of");
+      const marked = Array.from(new Set([...lines.keys(), ...squares.keys()]));
+      const overruns = marked.map((instance) => {
+        const piece = pieces.get(instance);
+        const cutEnd = piece?.right ?? Number.NaN;
+        const line = lines.get(instance);
+        const square = squares.get(instance);
+        const squareAt = (): "inside-cut-end" | "misplaced" | "none" => {
+          if (!square) return "none";
+          const atCutEnd = cutEnd - square.right >= 0 && cutEnd - square.right < 4;
+          const withinBar = !!piece && square.top >= piece.top && square.bottom <= piece.bottom;
+          return atCutEnd && withinBar ? "inside-cut-end" : "misplaced";
+        };
+        return {
+          instance,
+          daysPastCut: line ? Math.round((line.right - cutEnd) / pxPerDay) : Number.NaN,
+          square: squareAt(),
+          tooltip: bar.querySelector(`.og-instance[data-og-instance="${instance}"]`)?.getAttribute("title") ?? "",
+        };
+      });
+      return {
+        instances: Array.from(pieces).map(([instance, rect]) => ({
+          instance,
+          days: Math.round(rect.width / pxPerDay),
+          state:
+            Array.from(bar.querySelector(`.og-instance[data-og-instance="${instance}"]`)?.classList ?? [])
+              .find((cls) => cls.startsWith("og-instance-"))
+              ?.slice("og-instance-".length) ?? "",
+        })),
+        overruns,
+        label: labelAgainst(Array.from(squares.values())),
+      };
+    },
+    RECURRING_NOTE,
+    NO_RECURRING_OVERRUNS,
+  );
+}
+
+/** The fixture series' own rule: weekly on Mondays. */
+const WEEKLY_ON_MONDAYS = "FREQ=WEEKLY;BYDAY=MO";
+
+async function setRecurringRule(recurrence: string): Promise<void> {
+  await browser.executeObsidian(async ({ app }, args) => {
+    const file = app.vault.getAbstractFileByPath(args.notePath);
+    if (!file) throw new Error(`${args.notePath} missing`);
+    await app.fileManager.processFrontMatter(file as never, (frontmatter: Record<string, unknown>) => {
+      frontmatter.recurrence = args.recurrence;
+    });
+  }, { notePath: RECURRING_NOTE, recurrence });
+}
+
+/**
+ * Show the recurring series due on `due` (weekly on Mondays, on the day base,
+ * unless told otherwise) and return what the chart draws once `until` holds.
+ */
+async function showRecurring(
+  { due, recurrence = WEEKLY_ON_MONDAYS, base = DAY_BASE }: { due: string; recurrence?: string; base?: string },
+  until: (drawn: RecurringOverruns) => boolean,
+): Promise<RecurringOverruns> {
+  await switchBase(base);
+  await setRecurringRule(recurrence);
+  await setRecurringDue(due);
+  const fired = await fireConfigToggle("tngantt_showRecurring", true);
+  expect(fired.set && fired.configChanged).toBe(true);
+  let drawn = NO_RECURRING_OVERRUNS;
+  await waitUntilOrExplain(
+    async () => {
+      await activateBaseLeaf();
+      drawn = await recurringOverruns();
+      return until(drawn);
+    },
+    () => `the ${recurrence} series due ${due} never settled; last: ${JSON.stringify({ ...drawn, instances: drawn.instances.slice(0, 4) })}`,
+    { timeout: 20000 },
+  );
+  return drawn;
+}
+
+/** Settled once `instance` draws as the series' next instance, `days` long. */
+function drawsNextInstance(instance: string, days: number): (drawn: RecurringOverruns) => boolean {
+  return (drawn) =>
+    drawn.instances.some(
+      (candidate) => candidate.instance === instance && candidate.state === "next" && candidate.days === days,
+    );
+}
+
+/** The overrun drawn for `instance`, if it was cut. */
+function overrunOf(drawn: RecurringOverruns, instance: string): DrawnOverrun | undefined {
+  return drawn.overruns.find((overrun) => overrun.instance === instance);
+}
+
+/** Settled once `instance`'s tooltip names `due`: the chart has drawn that due date. */
+function showsDue(instance: string, due: string): (drawn: RecurringOverruns) => boolean {
+  return (drawn) => overrunOf(drawn, instance)?.tooltip.includes(`due ${due}`) ?? false;
 }
 
 /** How the one torn occupancy-OVERLAY row composes its two treatments. */
@@ -307,58 +474,221 @@ async function calendarItemFootprint(): Promise<{ pieces: number; events: number
 
 /** Make every recorded occurrence fall inside the task's authored span. */
 async function setRecurringDue(due: string): Promise<void> {
+  await setDue(RECURRING_NOTE, due);
+}
+
+async function setDue(notePath: string, due: string): Promise<void> {
   await browser.executeObsidian(async ({ app }, args) => {
     const file = app.vault.getAbstractFileByPath(args.notePath);
     if (!file) throw new Error(`${args.notePath} missing`);
     await app.fileManager.processFrontMatter(file as never, (frontmatter: Record<string, unknown>) => {
       frontmatter.due = args.due;
     });
-  }, { notePath: RECURRING_NOTE, due });
+  }, { notePath, due });
 }
 
-/** Read the persisted due value from the note cache. */
-async function recurringDue(): Promise<string | null> {
-  return browser.executeObsidian(({ app }, notePath) => {
-    const file = app.vault.getAbstractFileByPath(notePath);
-    if (!file) return null;
-    const cache = app.metadataCache.getFileCache(file as never);
-    const value = cache?.frontmatter?.due;
-    return typeof value === "string" ? value : null;
-  }, RECURRING_NOTE);
+/** A note's persisted task dates, read from the note cache. */
+interface TaskDates {
+  scheduled: string | null;
+  due: string | null;
 }
 
-/** Resize the recurring task's authored end edge through SVAR's real mouse path. */
-async function resizeRecurringEnd(days: number): Promise<{ pxPerDay: number; beforeWidth: number }> {
-  return browser.execute((args) => {
+async function taskDates(notePath: string): Promise<TaskDates> {
+  return browser.executeObsidian(({ app }, notePathInVault) => {
+    const file = app.vault.getAbstractFileByPath(notePathInVault);
+    const frontmatter = file ? app.metadataCache.getFileCache(file as never)?.frontmatter : undefined;
+    const read = (value: unknown): string | null => (typeof value === "string" ? value : null);
+    return { scheduled: read(frontmatter?.scheduled), due: read(frontmatter?.due) };
+  }, notePath);
+}
+
+/** Where a row's bar sits on the timeline (scroll-independent), with the width of one day column. */
+interface RowGeometry {
+  left: number;
+  width: number;
+  pxPerDay: number;
+}
+
+async function rowGeometry(notePath: string): Promise<RowGeometry | null> {
+  return browser.execute((notePathInVault: string) => {
+    const root = document.querySelector(".og-bases-gantt");
+    const bar = (Array.from(root?.querySelectorAll(".wx-bar") ?? []) as HTMLElement[]).find((candidate) =>
+      (candidate.getAttribute("data-id") ?? "").endsWith(notePathInVault),
+    );
+    const scaleRows = root?.querySelectorAll(".wx-scale .wx-row") ?? [];
+    const dayCell = scaleRows[scaleRows.length - 1]?.querySelector(".wx-cell") as HTMLElement | null;
+    const pxPerDay = dayCell?.getBoundingClientRect().width ?? 0;
+    if (!bar || pxPerDay <= 0) return null;
+    const rect = bar.getBoundingClientRect();
+    const chart = bar.closest(".wx-chart") as HTMLElement | null;
+    const scrolled = chart ? chart.scrollLeft - chart.getBoundingClientRect().left : 0;
+    return { left: rect.left + scrolled, width: rect.width, pxPerDay };
+  }, notePath);
+}
+
+function sameGeometry(a: RowGeometry | null, b: RowGeometry | null): boolean {
+  return a !== null && b !== null && Math.abs(a.left - b.left) < 1 && Math.abs(a.width - b.width) < 1;
+}
+
+function spannedDays(geometry: RowGeometry | null): number {
+  return geometry ? Math.round(geometry.width / geometry.pxPerDay) : 0;
+}
+
+/** Wait until TaskNotes' recurrence facts have reached the chart: the recorded occurrences are drawn. */
+async function waitForRecordedOccurrences(): Promise<void> {
+  const recorded = ["og-instance-completed", "og-instance-skipped", "og-instance-materialized"];
+  let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], indicativeCount: 0, spineCount: 0 };
+  await waitUntilOrExplain(
+    async () => {
+      await activateBaseLeaf();
+      row = await recurringRowState();
+      return row.found && recorded.every((state) => row.pieceStates.includes(state));
+    },
+    () => `recorded occurrences never reached the chart; last: ${JSON.stringify(row)}`,
+    { timeout: 20000 },
+  );
+}
+
+/** Wait until a row spans more than `days` and holds still; return where it sits. */
+async function waitForRowWiderThan(notePath: string, days: number): Promise<RowGeometry> {
+  let settledReads = 0;
+  let geometry: RowGeometry | null = null;
+  await waitUntilOrExplain(
+    async () => {
+      await activateBaseLeaf();
+      const next = await rowGeometry(notePath);
+      settledReads = spannedDays(next) > days && sameGeometry(geometry, next) ? settledReads + 1 : 0;
+      geometry = next;
+      return settledReads >= 2;
+    },
+    () => `${notePath} never settled wider than ${days} days; last: ${spannedDays(geometry)} days`,
+    { timeout: 20000, interval: POLL_INTERVAL_MS },
+  );
+  return geometry!;
+}
+
+/**
+ * Wait until the torn row's recorded occurrence overlays it, so a drag reaches
+ * an overlay row; with `dueDrawn`, also until an authored due has closed its torn end.
+ */
+async function waitForTornOverlayOccurrence({ dueDrawn = false } = {}): Promise<void> {
+  let row: TornOverlayRow = ABSENT_TORN_OVERLAY_ROW;
+  await waitUntilOrExplain(
+    async () => {
+      await activateBaseLeaf();
+      row = await tornOverlayRow();
+      const overlaid = row.found && row.pieceMaskImages.length > 0 && row.wrapperClass.includes("og-occupancy-overlay");
+      return overlaid && (!dueDrawn || !row.torn);
+    },
+    () => `the recorded occurrence never overlaid ${TORN_OVERLAY_NOTE}; last: ${JSON.stringify(row)}`,
+    { timeout: 20000 },
+  );
+}
+
+/** Wait until a row's bar is on the chart. */
+async function waitForRowDrawn(notePath: string): Promise<void> {
+  await waitUntilOrExplain(
+    async () => {
+      await activateBaseLeaf();
+      return (await rowGeometry(notePath)) !== null;
+    },
+    () => `${notePath} never appeared on the chart`,
+    { timeout: 20000 },
+  );
+}
+
+/** Poll one of the note's dates until it reads `expected`; return the last value read. */
+async function dateOnceItSettles(notePath: string, field: keyof TaskDates, expected: string): Promise<string | null> {
+  let value: string | null = null;
+  await waitUntilOrExplain(
+    async () => {
+      value = (await taskDates(notePath))[field];
+      return value === expected;
+    },
+    () => `${notePath} ${field} never became ${expected}; last: ${JSON.stringify(value)}`,
+    { timeout: 15000, interval: POLL_INTERVAL_MS },
+  );
+  return value;
+}
+
+/** Reads, POLL_INTERVAL_MS apart, a refused drag must hold still for: about two seconds. */
+const REFUSAL_WINDOW_READS = 5;
+const POLL_INTERVAL_MS = 400;
+
+/**
+ * Wait for the row to stay where it was and the note to keep its dates for the
+ * whole refusal window (a wrongly accepted drag repaints and writes within it),
+ * then return the dates the note holds.
+ */
+async function datesAfterRefusedDrag(notePath: string, before: RowGeometry, dates: TaskDates): Promise<TaskDates> {
+  let stableReads = 0;
+  let after: RowGeometry | null = null;
+  let written: TaskDates = { scheduled: null, due: null };
+  await waitUntilOrExplain(
+    async () => {
+      await activateBaseLeaf();
+      after = await rowGeometry(notePath);
+      written = await taskDates(notePath);
+      const unchanged = written.scheduled === dates.scheduled && written.due === dates.due && sameGeometry(before, after);
+      stableReads = unchanged ? stableReads + 1 : 0;
+      return stableReads >= REFUSAL_WINDOW_READS;
+    },
+    () => `${notePath} accepted a drag: dates=${JSON.stringify(written)} before=${JSON.stringify(before)} after=${JSON.stringify(after)}`,
+    { timeout: 15000, interval: POLL_INTERVAL_MS },
+  );
+  return written;
+}
+
+/** Where a drag takes hold of a row: its right edge (a resize) or its label (a move). */
+type DragGrip = "end" | "label";
+
+/**
+ * Drag a row through SVAR's real mouse path. The press goes to whatever element
+ * a real pointer would hit at the grip point, so every guard on the way runs.
+ */
+async function dragRow(notePath: string, grip: DragGrip, days: number): Promise<void> {
+  await browser.execute((args) => {
     const root = document.querySelector(".og-bases-gantt");
     const bar = (Array.from(root?.querySelectorAll(".wx-bar") ?? []) as HTMLElement[]).find((candidate) =>
       (candidate.getAttribute("data-id") ?? "").endsWith(args.notePath),
     );
     if (!bar) throw new Error(`no bar for ${args.notePath}`);
     const bars = bar.closest(".wx-bars") as HTMLElement | null;
-    if (!bars) throw new Error("recurring bar is not inside .wx-bars");
+    if (!bars) throw new Error("bar is not inside .wx-bars");
     const scaleRows = root?.querySelectorAll(".wx-scale .wx-row") ?? [];
     const dayCell = scaleRows[scaleRows.length - 1]?.querySelector(".wx-cell") as HTMLElement | null;
     const pxPerDay = dayCell?.getBoundingClientRect().width ?? 0;
     if (pxPerDay <= 0) throw new Error("could not measure a day column");
 
+    const gripX = (): number => {
+      if (args.grip === "end") return bar.getBoundingClientRect().right - 2;
+      const label = bar.querySelector(".og-bar-text") as HTMLElement | null;
+      if (!label) throw new Error(`no label on ${args.notePath}`);
+      const labelRect = label.getBoundingClientRect();
+      return labelRect.left + labelRect.width / 2;
+    };
+    const chart = bar.closest(".wx-chart") as HTMLElement | null;
+    // Centre the grip in the chart, clear of the zoom controls that overlay its right side.
+    if (chart) {
+      const visible = chart.getBoundingClientRect();
+      chart.scrollLeft += gripX() - (visible.left + visible.width / 2);
+    }
     const rect = bar.getBoundingClientRect();
-    const startX = rect.right - 2;
     const y = rect.top + rect.height / 2;
-    const occupancyTarget = bar.querySelector(".og-instance") as HTMLElement | null;
-    if (!occupancyTarget) throw new Error("recurring bar has no occupancy overlay target");
+    const startX = gripX();
+    const target = document.elementFromPoint(startX, y);
+    if (!target || !bar.contains(target)) throw new Error(`grip point is not on ${args.notePath}'s bar`);
     const dx = args.days * pxPerDay;
-    const send = (target: EventTarget, type: string, clientX: number): void => {
-      target.dispatchEvent(
+    const send = (eventTarget: EventTarget, type: string, clientX: number): void => {
+      eventTarget.dispatchEvent(
         new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX, clientY: y }),
       );
     };
-    send(occupancyTarget, "mousedown", startX);
+    send(target, "mousedown", startX);
     send(bars, "mousemove", startX + Math.sign(dx) * Math.max(Math.abs(dx), 21));
     send(bars, "mousemove", startX + dx);
     window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    return { pxPerDay, beforeWidth: rect.width };
-  }, { notePath: RECURRING_NOTE, days });
+  }, { notePath, grip, days });
 }
 
 describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", () => {
@@ -466,7 +796,7 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
       "og-instance-skipped",
       "og-instance-materialized",
     ];
-    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], spineCount: 0 };
+    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], indicativeCount: 0, spineCount: 0 };
     await waitUntilOrExplain(
       async () => {
         await activateBaseLeaf();
@@ -542,7 +872,7 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     // recorded/derived states on the recurring row (completed 03-09, skipped
     // 03-16, next 03-02, materialized 03-23), plus at least one projected
     // pattern Monday.
-    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], spineCount: 0 };
+    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], indicativeCount: 0, spineCount: 0 };
     const wanted = [
       "og-instance-next",
       "og-instance-projected",
@@ -581,7 +911,7 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     // and the virtual (next/projected) pieces are gone. Recorded pieces sit
     // outside the plain scheduled→due span, so the row RETAINS the union
     // envelope; only the suppression — and with it the virtual pieces — ends.
-    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], spineCount: 0 };
+    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], indicativeCount: 0, spineCount: 0 };
     await waitUntilOrExplain(
       async () => {
         await activateBaseLeaf();
@@ -611,42 +941,44 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     expect(row.pieceStates).not.toContain("og-instance-projected");
   });
 
-  it("keeps an authored recurring overlay row editable while the family is disabled", async () => {
-    // Put every recorded occurrence inside the authored scheduled→due span.
-    // The pieces must become overlays on the ordinary task bar: no derived
-    // envelope, but occupancyRuns still present — the exact regression case.
-    await setRecurringDue("2026-03-24");
-    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: true, pieceStates: [], spineCount: 0 };
-    await waitUntilOrExplain(
-      async () => {
-        await activateBaseLeaf();
-        row = await recurringRowState();
-        return (
-          row.found
-          && !row.hasEnvelope
-          && row.pieceStates.includes("og-instance-completed")
-          && row.pieceStates.includes("og-instance-skipped")
-          && row.pieceStates.includes("og-instance-materialized")
-        );
-      },
-      () => `recorded pieces never became authored-span overlays; last: ${JSON.stringify(row)}`,
-      { timeout: 20000 },
-    );
-    expect(await recurringDue()).toBe("2026-03-24");
+  it("should move an ordinary task's due date when its row's end is dragged", async () => {
+    // Given an ordinary task due 2026-03-05, drawn from its own dates.
+    await waitForRowDrawn(TRACKED_NOTE);
 
-    const drag = await resizeRecurringEnd(2);
-    expect(drag.pxPerDay).toBeGreaterThan(0);
-    expect(drag.beforeWidth).toBeGreaterThan(0);
-    let due: string | null = null;
-    await waitUntilOrExplain(
-      async () => {
-        due = await recurringDue();
-        return due === "2026-03-26";
-      },
-      () => `authored overlay resize did not persist: due=${JSON.stringify(due)}`,
-      { timeout: 15000, interval: 300 },
-    );
-    expect(due).toBe("2026-03-26");
+    // When the user drags the row's end two days later.
+    await dragRow(TRACKED_NOTE, "end", 2);
+
+    // Then the task's due date moves by those two days.
+    expect(await dateOnceItSettles(TRACKED_NOTE, "due", "2026-03-07")).toBe("2026-03-07");
+  });
+
+  it("should keep a recurring task's due date when its row is widened past it by full-length occurrences", async () => {
+    // Given every recorded occurrence sits inside the task's own span, so each
+    // full-length occurrence reaches past the task's due (2026-03-02 → 03-24).
+    await waitForRecordedOccurrences();
+    await setRecurringDue(WIDENED_DUE);
+    const widened = await waitForRowWiderThan(RECURRING_NOTE, AUTHORED_SPAN_DAYS);
+
+    // When the user drags the row's end two days later.
+    await dragRow(RECURRING_NOTE, "end", 2);
+
+    // Then the row stays put and the task keeps its dates.
+    const kept = { scheduled: RECURRING_SCHEDULED, due: WIDENED_DUE };
+    expect(await datesAfterRefusedDrag(RECURRING_NOTE, widened, kept)).toEqual(kept);
+  });
+
+  it("should keep a recurring task's dates when its widened row is dragged by its label", async () => {
+    // Given the row reaches past the task's due, as in the resize case above.
+    await waitForRecordedOccurrences();
+    await setRecurringDue(WIDENED_DUE);
+    const widened = await waitForRowWiderThan(RECURRING_NOTE, AUTHORED_SPAN_DAYS);
+
+    // When the user drags the whole row two days later by its label.
+    await dragRow(RECURRING_NOTE, "label", 2);
+
+    // Then the row stays put and the task keeps both dates.
+    const kept = { scheduled: RECURRING_SCHEDULED, due: WIDENED_DUE };
+    expect(await datesAfterRefusedDrag(RECURRING_NOTE, widened, kept)).toEqual(kept);
   });
 
   it("renders read-only time-entry event rows that refuse a drag", async () => {
@@ -738,26 +1070,26 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     expect(after).toEqual(before);
   });
 
-  it("renders the series spine instead of pieces at month scale", async () => {
+  it("should draw the recurring instances as indicative pieces, not a series spine, at month scale", async () => {
     // The month base pins `tngantt_defaultScale: month` + `tngantt_showRecurring:
-    // true` in its own view config, so the coarse-zoom fallback is deterministic
-    // (no zoom-gesture simulation).
+    // true` in its own view config, so the coarse zoom is deterministic (no
+    // zoom-gesture simulation).
     await switchBase(MONTH_BASE);
 
-    // Readiness keyed on the spine itself — the exact element this assertion
-    // consumes — then assert pieces are absent on the same observed state.
-    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], spineCount: 0 };
+    // Readiness keyed on the indicative pieces themselves — the exact elements
+    // this assertion consumes — then assert the spine is absent on the same
+    // observed state.
+    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], indicativeCount: 0, spineCount: 0 };
     await waitUntilOrExplain(
       async () => {
         await activateBaseLeaf();
         row = await recurringRowState();
-        return row.found && row.spineCount > 0;
+        return row.found && row.indicativeCount > 0;
       },
-      () => `series spine never rendered at month scale; last: ${JSON.stringify(row)}`,
+      () => `indicative instance pieces never rendered at month scale; last: ${JSON.stringify(row)}`,
       { timeout: 20000 },
     );
-    expect(row.spineCount).toBeGreaterThan(0);
-    expect(row.pieceStates).toEqual([]);
+    expect([row.indicativeCount, row.spineCount]).toEqual([row.pieceStates.length, 0]);
     expect(row.hasRecurringCue).toBe(true);
   });
 
@@ -811,5 +1143,87 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     // stretch spec pins the other half: a piece-bearing bar hides it.)
     expect(row.progressRendered).toBe(true);
     expect(row.progressDisplay).toBe("block");
+  });
+
+  it("should move a recurring task's due date when its row stays inside its own dates and its end is dragged", async () => {
+    // Given a recurring task due 2026-03-06 whose only recorded occurrence sits
+    // on its own scheduled day, so the occurrence overlays a row drawn from the
+    // task's own dates.
+    await switchBase(TORN_BASE);
+    await setDue(TORN_OVERLAY_NOTE, "2026-03-06");
+    await waitForTornOverlayOccurrence({ dueDrawn: true });
+
+    // When the user drags the row's end two days later.
+    await dragRow(TORN_OVERLAY_NOTE, "end", 2);
+
+    // Then the task's due date moves by those two days.
+    expect(await dateOnceItSettles(TORN_OVERLAY_NOTE, "due", "2026-03-08")).toBe("2026-03-08");
+  });
+
+  it("should move a recurring task whose occurrences stay inside its own dates when dragged by its label", async () => {
+    // Given a recurring task whose only recorded occurrence sits on its own
+    // scheduled day, so its row is drawn from the task's own dates.
+    await switchBase(TORN_BASE);
+    await waitForTornOverlayOccurrence();
+
+    // When the user drags the row two days later by its label.
+    await dragRow(TORN_OVERLAY_NOTE, "label", 2);
+
+    // Then the task's scheduled date moves by those two days.
+    expect(await dateOnceItSettles(TORN_OVERLAY_NOTE, "scheduled", "2026-03-04")).toBe("2026-03-04");
+  });
+
+  it("should run a cut instance's overrun line to the end of its real due day", async () => {
+    // Scheduled 03-02, due 03-12: each weekly instance lasts eleven days, so the
+    // 03-09 instance cuts the 03-02 one short four days before its due day ends.
+    const drawn = await showRecurring({ due: "2026-03-12" }, showsDue("2026-03-02", "2026-03-12"));
+
+    expect(overrunOf(drawn, "2026-03-02")?.daysPastCut).toBe(4);
+  });
+
+  it("should mark a cut instance's overrun with a square inside its right end", async () => {
+    const drawn = await showRecurring({ due: "2026-03-12" }, showsDue("2026-03-02", "2026-03-12"));
+
+    expect(overrunOf(drawn, "2026-03-02")?.square).toBe("inside-cut-end");
+  });
+
+  it("should draw no overrun mark on instances that end before the next one starts", async () => {
+    // Due 03-05: each weekly instance lasts four days and ends three days
+    // before the next begins.
+    const drawn = await showRecurring({ due: "2026-03-05" }, drawsNextInstance("2026-03-02", 4));
+
+    expect(drawn.overruns).toEqual([]);
+  });
+
+  it("should leave the overrun square out of a cut instance too narrow to hold it", async () => {
+    // Daily, due three days after scheduled: the next day's instance cuts each
+    // one to a single day, a few pixels wide at month zoom.
+    const drawn = await showRecurring(
+      { due: "2026-03-05", recurrence: "FREQ=DAILY", base: MONTH_BASE },
+      (candidate) => candidate.overruns.length > 0,
+    );
+
+    expect(drawn.overruns.filter((overrun) => overrun.square !== "none")).toEqual([]);
+  });
+
+  it("should keep the bar's label from reaching over an overrun square", async () => {
+    // Daily, due three days after scheduled: the first square sits one day in,
+    // well inside where the series' title would run.
+    const drawn = await showRecurring(
+      { due: "2026-03-05", recurrence: "FREQ=DAILY" },
+      (candidate) => candidate.overruns.some((overrun) => overrun.square === "inside-cut-end"),
+    );
+
+    expect(drawn.label).toBe("clear-of-squares");
+  });
+
+  it("should show a cut instance's real due date when hovering it", async () => {
+    // Settled on the line reaching the due day, so the tooltip is read off the same drawing.
+    const drawn = await showRecurring(
+      { due: "2026-03-12" },
+      (candidate) => overrunOf(candidate, "2026-03-02")?.daysPastCut === 4,
+    );
+
+    expect(overrunOf(drawn, "2026-03-02")?.tooltip).toContain("due 2026-03-12");
   });
 });

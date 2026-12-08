@@ -2407,9 +2407,9 @@ function occupancyEqual(
     if (x.family !== y.family || x.itemId !== y.itemId || x.day !== y.day || x.minutes !== y.minutes) {
       return false;
     }
-    // A day can flip state (projected→completed) or gain a materialized note
-    // under an unchanged id — both redraw the day's piece, so both notify.
-    if (x.stateClass !== y.stateClass || x.notePath !== y.notePath) {
+    // A day can flip state, gain a materialized note, or move its instance's
+    // due (a cut instance's overrun) under an unchanged id — all redraw it.
+    if (x.stateClass !== y.stateClass || x.notePath !== y.notePath || x.instanceDue !== y.instanceDue) {
       return false;
     }
   }

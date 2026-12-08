@@ -9,10 +9,10 @@ import {
 } from '../../src/render/segmentLayout';
 import {
   canTileSubSpans,
+  fitsOverrunSquare,
   ghostRunSegments,
   occupancyRender,
   occupancySegments,
-  PLAIN_OCCUPANCY_STATE,
   type OccupancyRunSpan,
 } from '../../src/render/segmentLayout';
 
@@ -77,6 +77,15 @@ describe('ghostRunSegments — stretched-bar decomposition', () => {
       [11, 2, true],
       [13, 2, false],
     ]);
+  });
+
+  it('should keep a one-day bar in a three-digit year to its one day', () => {
+    const day = new Date(500, 2, 2);
+    const endOfThatDay = new Date(500, 2, 2, 23, 59, 59, 999);
+
+    const runs = ghostRunSegments([{ startDate: '500-03-02', days: 1 }], day, endOfThatDay);
+
+    expect(runs.map((run) => [run.duration, run.blocked])).toEqual([[1, true]]);
   });
 
   it('handles a blocked anchor (run starts blocked)', () => {
@@ -213,13 +222,17 @@ describe('occupancySegments — occupied days only', () => {
   });
 });
 
-describe('occupancyRender — tiling vs spine', () => {
+describe('occupancyRender — tiling vs series spine', () => {
   const local = (month: number, day: number): Date => new Date(2026, month - 1, day);
   const endOfDay = (month: number, day: number): Date =>
     new Date(2026, month - 1, day, 23, 59, 59, 999);
   const runs: OccupancyRunSpan[] = [
     { startDate: '2026-04-02', days: 1, stateClass: 'next' },
     { startDate: '2026-04-09', days: 1, stateClass: 'projected' },
+  ];
+  const seriesRuns: OccupancyRunSpan[] = [
+    { startDate: '2026-04-02', days: 1, stateClass: 'external' },
+    { startDate: '2026-04-09', days: 1, stateClass: 'external' },
   ];
   // Bar: Apr 2 00:00 → Apr 11 end-of-day = 10 inclusive days under plainDiff.
   const barStart = local(4, 2);
@@ -233,10 +246,11 @@ describe('occupancyRender — tiling vs spine', () => {
   };
 
   it('tiles per-day pieces at day zoom with hand-computed fractions', () => {
-    const render = occupancyRender(runs, barStart, barEnd, snap(plainDiff));
+    const render = occupancyRender(runs, barStart, barEnd, { snapshot: snap(plainDiff), seriesSpine: false });
 
     expect(render?.kind).toBe('pieces');
     if (render?.kind !== 'pieces') return;
+    expect(render.indicative).toBe(false);
     expect(render.pieces).toHaveLength(2);
     const [first, second] = render.pieces;
     expect(first!.left).toBeCloseTo(0);
@@ -248,18 +262,18 @@ describe('occupancyRender — tiling vs spine', () => {
     expect(second!.stateClass).toBe('projected');
   });
 
-  it('degrades to a dashed-spine descriptor spanning first→last instance at coarser zooms', () => {
-    const render = occupancyRender(runs, barStart, barEnd, weekSnap);
+  it('should degrade an external series to a dashed spine spanning first→last occurrence at coarser zooms', () => {
+    const render = occupancyRender(seriesRuns, barStart, barEnd, { snapshot: weekSnap, seriesSpine: true });
 
     expect(render?.kind).toBe('spine');
     if (render?.kind !== 'spine') return;
     expect(render.left).toBeCloseTo(0);
-    // Ends at the last instance's right edge, NOT the bar end — never a solid
+    // Ends at the last occurrence's right edge, NOT the bar end — never a solid
     // claim of continuous occupancy across the whole span.
     expect(render.left + render.width).toBeCloseTo(0.8);
   });
 
-  it('renders the spine, never tiled pieces, under the month-zoom live-store shape', () => {
+  it('should render an external series as the spine, never tiled pieces, under the month-zoom live-store shape', () => {
     // The exact state the live store reports at month zoom: the rendered cell
     // unit is 'month' while the config lengthUnit remains 'day' (SVAR keeps a
     // length unit measurable within the min unit).
@@ -270,36 +284,9 @@ describe('occupancyRender — tiling vs spine', () => {
       durationUnit: 'day',
     };
 
-    const render = occupancyRender(runs, barStart, barEnd, monthSnap);
+    const render = occupancyRender(seriesRuns, barStart, barEnd, { snapshot: monthSnap, seriesSpine: true });
 
     expect(render?.kind).toBe('spine');
-  });
-
-  it('carries the plain run extent as one solid indicative piece under the spine (union rows)', () => {
-    // A family-off union row: the synthetic plain run (the kept scheduled→due
-    // bar) rides FIRST among the per-instance runs.
-    const unionRuns: OccupancyRunSpan[] = [
-      { startDate: '2026-04-02', days: 4, stateClass: PLAIN_OCCUPANCY_STATE },
-      { startDate: '2026-04-02', days: 1, stateClass: 'completed' },
-      { startDate: '2026-04-09', days: 1, stateClass: 'projected' },
-    ];
-
-    const render = occupancyRender(unionRuns, barStart, barEnd, weekSnap);
-
-    expect(render?.kind).toBe('spine');
-    if (render?.kind !== 'spine') return;
-    // The plain span Apr 2–5 covers 4 of the bar's 10 inclusive days from the
-    // left edge — the FULL kept bar, not just the days no instance claimed.
-    expect(render.plain?.left).toBeCloseTo(0);
-    expect(render.plain?.width).toBeCloseTo(0.4);
-  });
-
-  it('emits no plain piece for a spine without a plain run (suppressed envelope)', () => {
-    const render = occupancyRender(runs, barStart, barEnd, weekSnap);
-
-    expect(render?.kind).toBe('spine');
-    if (render?.kind !== 'spine') return;
-    expect(render.plain).toBeNull();
   });
 
   it('yields nothing when no occupied day falls inside the bar span', () => {
@@ -307,9 +294,69 @@ describe('occupancyRender — tiling vs spine', () => {
       [{ startDate: '2026-05-01', days: 1, stateClass: 'projected' }],
       barStart,
       barEnd,
-      snap(plainDiff),
+      { snapshot: snap(plainDiff), seriesSpine: false },
     );
     expect(render).toBeNull();
+  });
+});
+
+describe('occupancyRender — recurring rows at every zoom', () => {
+  // Bar: Apr 2 00:00 → Apr 11 end-of-day = 10 inclusive days under plainDiff.
+  const barStart = new Date(2026, 3, 2);
+  const barEnd = new Date(2026, 3, 11, 23, 59, 59, 999);
+  const monthSnap: ScaleSnapshot = { diff: plainDiff, lengthUnit: 'day', minUnit: 'month', durationUnit: 'day' };
+
+  it('should draw recurring instances as indicative pieces at month zoom', () => {
+    const render = occupancyRender(
+      [
+        { startDate: '2026-04-02', days: 4, stateClass: 'next' },
+        { startDate: '2026-04-09', days: 3, stateClass: 'projected' },
+      ],
+      barStart,
+      barEnd,
+      { snapshot: monthSnap, seriesSpine: false },
+    );
+
+    expect(render).toEqual({
+      kind: 'pieces',
+      indicative: true,
+      pieces: [
+        expect.objectContaining({ left: 0, width: 0.4, stateClass: 'next' }),
+        expect.objectContaining({ left: 0.7, width: 0.3, stateClass: 'projected' }),
+      ],
+    });
+  });
+});
+
+describe('occupancyRender — overrun of a cut instance', () => {
+  // Bar: Apr 2 00:00 → Apr 11 end-of-day = 10 inclusive days under plainDiff.
+  const barStart = new Date(2026, 3, 2);
+  const barEnd = new Date(2026, 3, 11, 23, 59, 59, 999);
+
+  it("should run a cut instance's overrun from its piece's right edge to the end of its due day", () => {
+    const render = occupancyRender(
+      [
+        { startDate: '2026-04-02', days: 4, stateClass: 'next', overrunEnd: '2026-04-07' },
+        { startDate: '2026-04-06', days: 6, stateClass: 'projected' },
+      ],
+      barStart,
+      barEnd,
+      { snapshot: snap(plainDiff), seriesSpine: false },
+    );
+
+    const overruns = render?.kind === 'pieces' ? render.pieces.map((piece) => piece.overrun) : [];
+    expect(overruns).toEqual([{ left: 0.4, width: 0.2, due: '2026-04-07' }, undefined]);
+  });
+});
+
+describe('fitsOverrunSquare — the cut end holds the square', () => {
+  // A 200px bar: a fraction of 0.06 is 12px.
+  it('should fit the square in a cut piece at least 12px wide', () => {
+    expect(fitsOverrunSquare(0.06, 200)).toBe(true);
+  });
+
+  it('should leave the square out of a cut piece narrower than 12px', () => {
+    expect(fitsOverrunSquare(0.055, 200)).toBe(false);
   });
 });
 

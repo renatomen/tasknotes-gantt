@@ -248,6 +248,14 @@
     <div class="og-legend-line-frame" style={descriptorStyle(descriptor)}>
       <span class={className(descriptor.classTokens)}></span>
     </div>
+  {:else if descriptor.kind === 'overrun'}
+    <div class="og-legend-overrun-frame" style={descriptorStyle(descriptor)}>
+      <div class="og-legend-overrun-bar">
+        <span class={className(descriptor.classTokens)}></span>
+        <span class={classes.overrunSquare}></span>
+        <span class={classes.overrunLine}></span>
+      </div>
+    </div>
   {/if}
 {/snippet}
 
@@ -520,6 +528,11 @@
   .og-legend-pieces { position: relative; height: 100%; }
   .og-legend-marker-frame :global(.og-marker) { position: absolute; left: 50%; top: 0; width: 2px; height: 100%; background: var(--og-marker-color, var(--interactive-accent)); }
   .og-legend-line-frame :global(.og-series-spine) { left: 5%; width: 90%; }
+  .og-legend-overrun-frame { position: relative; height: 100%; }
+  .og-legend-overrun-bar { position: absolute; top: 7px; left: 0; right: 0; height: 20px; }
+  .og-legend-overrun-bar :global(.og-instance) { position: absolute; top: 0; left: 5%; width: 55%; height: 100%; }
+  .og-legend-overrun-bar :global(:is(.og-overrun-square, .og-overrun-line)) { left: 60%; }
+  .og-legend-overrun-bar :global(.og-overrun-line) { width: 30%; }
   .og-legend-pieces :global(.og-ghost-run),
   .og-legend-pieces :global(.og-instance) { position: absolute; top: 7px; height: 20px; }
   .og-legend-pieces :global(.og-piece-painted)::before { content: none !important; }

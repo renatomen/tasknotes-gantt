@@ -71,6 +71,8 @@ export function canTileSubSpans(snapshot: ScaleSnapshot): boolean {
 
 When it returns false, `BarContent` returns null and the bar renders its normal continuous form. **Principle: graceful feature-off, never silently wrong.** This is the second instance of the day/hour-only gate pattern — the first is [svar-gantt-highlighttime-header-cell-zoom-gating.md](../integration-issues/svar-gantt-highlighttime-header-cell-zoom-gating.md), where cell shading self-gates the same way.
 
+**Exception, by maintainer decision (2026-12-08):** recurring instance pieces do not switch off at coarse zoom. A Gantt row that showed one dashed spine for a series of multi-day instances hid what the row exists to show, so `occupancyRender` keeps drawing a recurring row's pieces under any scale and marks them `indicative` (edges within about a day, the same precision the coarse plain piece had). External calendar series still fall back to the dashed spine. See `docs/plans/2026-12-08-001-feat-recurring-full-length-bars-plan.md`, KTD5.
+
 ### 3. Composite pieces over a transparent host bar can't inherit the host's `background-color` — thread paint through a CSS custom property
 
 Ghost rendering forces the host bar transparent (`.wx-bar.wx-split { background-color: transparent !important; }` in `GanttContainer.svelte`), so a fill-treatment rule that sets `background-color` on the bar never shows on the pieces — a stretched task silently reverted to the default SVAR blue. `background-color` does not inherit through the DOM; custom properties do. The generated fill rule in `barTreatment.ts` therefore *also* publishes the colour as an inherited property:

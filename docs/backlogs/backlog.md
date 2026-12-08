@@ -647,41 +647,122 @@ instrumented ordinary-CI executions or six weeks from the seam-observation merge
 `e2e-repeat.yml` dispatch (`executions=24`) at a pinned instrumented SHA is
 pre-authorized (window-cutoff convention).
 
-### P1 — Draw each recurring instance as its own scheduled-to-due bar (2026-12-08)
-
-The maintainer ruled on 2026-12-08 that a recurring task's instances
-should appear in full in the Gantt, each with its start, duration and
-due date, and that this is the next fix to prioritise (not immediately).
-Today, with **Show recurring tasks** on, instances draw as one-day
-pieces on their start days (one piece per day; a dashed spine at week
-and month zoom):
-`src/datasource/calendarItems/recurringModelCalendar.ts` asks the
-bundled TaskNotes model for entries with `showScheduledToDueSpan: false`
-(KTD3 in
-`docs/plans/2026-11-26-001-feat-tasknotes-5-0-5-compatibility-plan.md`),
-and the occupancy model keeps one fact per day. KTD3 settled this as a
-technical choice and the one-day difference was documented, but it
-carries no maintainer-approval record as a product decision; the
-question had been open since
-`docs/plans/2026-08-03-001-feat-calendar-view-union-plan.md`, which
-deferred whether the span toggle needs recurring-specific handling. The
-0.1.0-beta.12 notes list this under Known limitations: once beta.12 is
-cut they are a published record, so announce the fix in the next
-release's notes (if the fix lands before the cut, remove the entry
-instead). When the fix ships, also update the website's Recurring task
-instances section (the "one day" sentence, one piece per day, and the
-first-to-last spine) and CONCEPTS.md's "Occupancy run" and "Series
-spine". Open questions for the plan: how each instance's due date is
-derived (the series' scheduled-to-due offset, or a recorded instance's
-own dates); whether spans are always drawn or follow TaskNotes' own
-calendar span setting, which defaults off, so that the verified parity
-with TaskNotes' default calendar holds; how overlapping instances draw
-on one row; and what the week/month spine shows. First raised as a
-residual in peer review of the 0.1.0-beta.12 notes PR (#558).
-
 ---
 
 ## Medium priority
+
+### P2 — Full-length recurring bars: review findings deferred to the maintainer (2026-12-08)
+Layer-one review of the full-length recurring bars branch
+(`docs/plans/2026-12-08-001-feat-recurring-full-length-bars-plan.md`) left these
+open. Each needs a product call or design work beyond the PR, and none is accepted
+until the maintainer rules on it.
+- **Chained overlap shrinks the label.** When a span is as long as the interval
+  (a daily task due the next day), every instance is cut to one day. The label stops
+  at the first overrun square, so it shrinks to one day's width, and the overrun
+  marks stack on one baseline (`src/bases/BarContent.svelte` label limit). The
+  tooltip still names each instance. Options: skip the limit below a readable width,
+  or thin the marks.
+- **A cut instance can resume.** When a later instance is shorter than the one it
+  cuts (a materialized child with its own due, or a single-day projected instance
+  inside a long materialized one), the earlier instance takes the days back after
+  it, and each stretch draws its own overrun line to the same due.
+- **Timed spans fan out per day.** The model returns one entry per day of a timed
+  span, and the read range reaches up to 366 days past each window edge, so a long
+  timed span on a frequent series multiplies the work. A long-span timed daily
+  series is untested. Fix: ask the model without spans and add each instance's
+  span offset to its start.
+- **Coarse-zoom geometry and themes are thinly tested.** Week and month piece and
+  overrun geometry are checked only against a linear test double. The overrun mark
+  is checked only on the `next` state in one theme (plan U6 asked for every state in
+  light and dark), and a default-view row's plain run split at coarse zoom has no test.
+- **Torn overlay rows clip the overrun line.** With recurring projections off, a
+  parent whose materialized children overlap inside its span draws the overrun
+  inside `.og-occupancy-overlay`, whose torn-edge mask ends at the bar: the square
+  shows, but the line and due tick below the bar are cut off. The overlay-row
+  ruling (2026-12-08, "accept": a row widened past its due is read-only) does not
+  settle it, since this row keeps its own dates. (Cross-model peer, round 1.)
+- **Widened-row drag tests share state and watch a short window.** The two refusal
+  tests in `gantt-calendar-items-recurring.e2e.ts` watch for about two seconds
+  after the drag, so a wrongly accepted write that lands later would pass. They
+  also leave Weekly Standup's due at 2026-03-24 for later tests, and, like the
+  test they replaced, rely on Show recurring being off. The Torn Overlay end-drag
+  and label-drag controls leave it scheduled 2026-03-04 and due 2026-03-10, and
+  the ordinary end-drag control leaves Tracked Work's due at 2026-03-07. (Layer-one review of the ruling
+  commits.)
+- **The spec's drag helper duplicates the shared gesture helper.** `dragRow` in
+  `gantt-calendar-items-recurring.e2e.ts` presses on the element a real pointer
+  hits; `test/helpers/ganttGesture.ts` (`performGanttGesture`) does the same job
+  for other specs without that hit test. Fold the press-where-the-pointer-lands
+  grip into the shared helper and move the other specs onto it. (Layer-one review
+  of the ruling commits.)
+- **The overrun browser tests expire with the wall clock.** From about
+  2028-01-01 the derivation window's latest 1,000 occupied days of the unbounded
+  weekly fixture no longer include 2026-03-02, so the overrun tests that wait for
+  that instance would time out on correct code. A finite recurrence (a COUNT or
+  UNTIL) keeps the fixture dates in range. (Cross-model peer, round 4; not yet
+  reproduced.)
+- **The due-line test reads only the line's box.** `.og-overrun-line` hidden with
+  `visibility: hidden` keeps its bounding box, so the four-days-past-cut check
+  still passes with no visible elbow or due tick. It also measures the line
+  against the piece's own cut end, so a piece and line both shifted by whole
+  days still read four days past the cut; the March 12 column's right edge is
+  the independent reference. (Cross-model peer, rounds 4 and 5.)
+- **Extreme spans are bounded only by the window.** A typo'd due centuries out on a
+  long-lived series still lists every in-window day of every instance before the
+  1,000-day cap, so a derivation window that itself reaches the due allocates
+  millions of facts. A timed span longer than 366 days reads its due from the
+  capped margin, so its overrun line and tooltip name an early due.
+  (Cross-model peer, round 1.)
+- **Year zoom paints weekly pieces as one band.** At the 100 px year zoom, weekly
+  starts sit about 2 px apart, and each one-day piece paints at least its two 2 px
+  side borders, so a weekly task with no due reads as continuous. Coarse zoom now
+  sends recurring pieces through this path (R13). The same holds at the 60 px
+  month zoom for a one-day task recurring every other day: starts about 3.9 px
+  apart, borders at least 4 px. (Cross-model peer, rounds 2 and 6.)
+- **A refused-drag test forgives a write that is later undone.** In
+  `gantt-calendar-items-recurring.e2e.ts`, a changed date only resets the
+  refusal window's stable-read count, so a drag that writes and is then restored
+  passes once five unchanged reads follow. An observed write should fail at
+  once. (Cross-model peer, round 6.)
+- **The span fixture oracle drops a child that starts before the window.**
+  `test/unit/recurringSource.fixtures.test.ts` emits only a materialized child's
+  start day, so a span-enabled child scheduled before the window and due inside
+  it expects no days where production correctly emits the in-window ones.
+  (Cross-model peer, round 6.) It also reads each instance's start from the
+  first per-day entry it sees, so two timed instances that both span the range's
+  first day both look as if they start there, and the tie-break can award that
+  day to the earlier one. (Cross-model peer, round 7.)
+- **One day has two key formats.** Calendar items write day keys with a padded
+  four-digit year (`formatLocalDay`), and `segmentLayout.ts` writes them unpadded
+  (`localDayIso`, and `addDaysIso` since `a820af10`, which stopped a runaway day
+  walk). Below year 1000 the two never match as text, so run merging, cut
+  detection (`occupancyDisplay.ts`) and the overrun box miss, and each run loses
+  its first day. Fix: one key format, or compare days as numbers. (Layer-one
+  review of `a820af10`.)
+- **A host date-line jump drops a UTC span day.** `windowDaysThrough` steps with
+  the host-local `shiftLocalDay`, so on a `Pacific/Apia` host a UTC child
+  spanning 2011-12-29 to 12-31 loses 12-30. (Cross-model peer, round 8.)
+- **The overrun mark tests read boxes, not what shows.** Besides the due line
+  above, the square-placement test passes with `.og-overrun-square` at
+  `width: 0`, since its empty box still sits inside the cut end. The fixture
+  oracle also emits only a materialized child's start day for an in-window
+  multi-day child. (Cross-model peer, round 8.)
+- **The hover test reads the tooltip off the attribute.** "should show a cut
+  instance's real due date when hovering it" reads the piece's `title`, so a
+  label covering the piece or `pointer-events: none` on it still passes. It
+  never checks which element the pointer reaches. (Cross-model peer, round 7.)
+- **A clipped instance's tooltip names its first visible day.** A run starts at the
+  first occupied day, so an instance that begins before the derivation window (or
+  loses days to the 1,000-day cap) shows that day on hover instead of its
+  occurrence date. Fix: carry the instance date on the run through to the piece
+  title. (Cross-model peer, round 2.)
+- **A cut at the derivation window's end loses its mark.** When the next instance
+  starts exactly on the window's exclusive end day, its days are filtered out before
+  the cut is detected, so the earlier instance shows no overrun and no real due.
+  (Cross-model peer, round 3.)
+- **Commit `9d522525` changed the recurring e2e spec without the ATDD skills.**
+  Its body says so; the next commit rewrote that spec with `msec:atdd-build` and
+  `msec:atdd-review`. The squash commit keeps only the validated form.
 
 ### P2 — Confirm or skip a recurring successor that a cascade would move (2026-11-28)
 
