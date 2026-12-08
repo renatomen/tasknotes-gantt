@@ -561,14 +561,16 @@ async function waitForRowWiderThan(notePath: string, days: number): Promise<RowG
   return geometry!;
 }
 
-/** Wait until a row's bar is on the chart. */
-async function waitForRowDrawn(notePath: string): Promise<void> {
+/** Wait until the torn row's recorded occurrence overlays it, so a drag reaches an overlay row. */
+async function waitForTornOverlayOccurrence(): Promise<void> {
+  let row: TornOverlayRow = ABSENT_TORN_OVERLAY_ROW;
   await waitUntilOrExplain(
     async () => {
       await activateBaseLeaf();
-      return (await rowGeometry(notePath)) !== null;
+      row = await tornOverlayRow();
+      return row.found && row.pieceMaskImages.length > 0 && row.wrapperClass.includes("og-occupancy-overlay");
     },
-    () => `${notePath} never appeared on the chart`,
+    () => `the recorded occurrence never overlaid ${TORN_OVERLAY_NOTE}; last: ${JSON.stringify(row)}`,
     { timeout: 20000 },
   );
 }
@@ -1114,7 +1116,7 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     // Given a recurring task whose only recorded occurrence sits on its own
     // scheduled day, so its row is drawn from the task's own dates.
     await switchBase(TORN_BASE);
-    await waitForRowDrawn(TORN_OVERLAY_NOTE);
+    await waitForTornOverlayOccurrence();
 
     // When the user drags the row two days later by its label.
     await dragRow(TORN_OVERLAY_NOTE, "label", 2);
