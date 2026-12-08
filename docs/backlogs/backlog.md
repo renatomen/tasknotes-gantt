@@ -1434,22 +1434,19 @@ format them. Its downloadable language packs are off in ordinary builds; leave
 them out here too, since this plugin promises no network access.
 
 Things to settle when this is picked up:
-- Start with an inventory of who owns each visible string, because the owner
-  decides who translates it. The plugin supplies its own text, including
-  fallback labels and scale formats that sit inside the grid and timeline.
-  TaskNotes owns its task menu and editor, which the Gantt opens instead of
-  SVAR's, so TaskNotes' language setting translates those. The Base supplies
-  column names, which stay as the user wrote them. SVAR supplies the rest.
-  Decide whether the Gantt follows TaskNotes' chosen language so the two
-  never disagree.
+- Inventory who owns each visible string before translating any, because the
+  owner decides who translates it: this plugin, the Base (column names stay as
+  written), TaskNotes (the menu and editor the Gantt opens), Obsidian (any
+  menu left to the host) or SVAR. Build the inventory from the running view,
+  not from this entry. Decide whether the Gantt follows TaskNotes' chosen
+  language so the two never disagree.
 - For the SVAR share: `@svar-ui/core-locales` and `@svar-ui/editor-locales`
   ship es and ru, but the installed `@svar-ui/gantt-locales` 2.8.3 and
   `@svar-ui/grid-locales` ship only en and cn, so those strings would need our
   own catalogue or an upstream contribution.
-- Date and duration display should follow the chosen language, through the same
-  formatting path the views already use.
-- Settings, notices, modals and commands are the plugin's own strings and the
-  bulk of the work.
+- Dates keep the system's regional locale for display and entry, as the inline
+  editing plan rules (`docs/plans/2026-07-11-001-feat-gantt-inline-cell-editing-plan.md`):
+  the interface language translates words, never date order.
 
 Source: TaskNotes `I18N_GUIDE.md` and `docs/development/translations.md`, read on
 2026-12-08 at `4d960b20`.
