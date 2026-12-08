@@ -40,8 +40,8 @@ export interface RecurringModelInput {
 
 const MAX_OCCUPANCY_DAYS_PER_SERIES = 1_000;
 
-/** How far before the window an instance's own start is still read; a span longer than this starts at the lead's edge. */
-const MAX_INSTANCE_LEAD_DAYS = 366;
+/** How far past each window edge an instance's own days are still read; a longer span is cut at that margin. */
+const MAX_INSTANCE_MARGIN_DAYS = 366;
 
 const MS_PER_DAY = 86_400_000;
 
@@ -323,14 +323,14 @@ function daysFrom(first: LocalDay, last: LocalDay): number {
 }
 
 /**
- * A timed span arrives one entry per in-range day, so an instance that began
- * before the window would look as if it began on the window's first day. Reading
- * from one series span earlier keeps each instance's own start.
+ * A timed span arrives one entry per in-range day, so an instance crossing a
+ * window edge would look as if it began or ended there. Reading one series
+ * span past each edge keeps each instance's own start and due.
  */
-function instanceLeadDays(task: CalendarTask, timezone: string): number {
+function instanceMarginDays(task: CalendarTask, timezone: string): number {
   if (!task.scheduled || !task.due) return 0;
   const span = daysFrom(placementDay(task.scheduled, timezone), placementDay(task.due, timezone));
-  return Math.min(Math.max(span, 0), MAX_INSTANCE_LEAD_DAYS);
+  return Math.min(Math.max(span, 0), MAX_INSTANCE_MARGIN_DAYS);
 }
 
 function toOccupancy(taskPath: string, facts: readonly OccupancyFact[]): CalendarOccupancy[] {
@@ -362,11 +362,12 @@ export function deriveRecurringOccupancy(input: RecurringModelInput): {
     try {
       const projected = projectTask(task, timezone);
       if (!projected.scheduled) continue;
+      const margin = instanceMarginDays(projected, timezone);
       const entries = buildCalendarEntries({
         tasks: [projected],
         range: {
-          start: shiftLocalDay(input.window.startDate, -instanceLeadDays(projected, timezone)),
-          end: input.window.endDateExclusive,
+          start: shiftLocalDay(input.window.startDate, -margin),
+          end: shiftLocalDay(input.window.endDateExclusive, margin),
         },
         timezone,
         now,
