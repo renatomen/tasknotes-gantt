@@ -37,6 +37,7 @@ import {
   type CalendarItemQueryContext,
   type CalendarItemSource,
   type CalendarOccupancy,
+  type LocalDay,
 } from '../../src/datasource/calendarItems';
 
 /** Concise SourceTask factory. */
@@ -445,6 +446,46 @@ describe('calendar-item union — epoch staleness signal', () => {
     expect((await controller.getInstances())[0]!.calendarItem?.occupancyDays).toEqual([
       '2026-01-12',
     ]);
+  });
+});
+
+describe('calendar-item union — recurring instance changes', () => {
+  /** A batch where `a.md`'s instance owns Jan 6 and is due on `due`. */
+  function instanceDueBatch(due: LocalDay): CalendarItemBatch {
+    return {
+      items: [],
+      occupancyByTaskPath: new Map([
+        [
+          'a.md',
+          [
+            {
+              family: 'recurring-instance',
+              itemId: makeCalendarItemId('recurring-instance', 'a.md', '2026-01-06'),
+              day: '2026-01-06',
+              minutes: null,
+              stateClass: 'next',
+              instanceDue: due,
+            },
+          ],
+        ],
+      ]),
+    };
+  }
+
+  it("should notify when only a cut instance's due day changes", async () => {
+    const source = new FakeCalendarSource('recurring-instance', instanceDueBatch('2026-01-16'));
+    const controller = makeController({ tasks: [task({ path: 'a.md' })], calendarSources: [source] });
+    await controller.init();
+    let notifications = 0;
+    controller.onChange(() => {
+      notifications += 1;
+    });
+
+    source.batch = instanceDueBatch('2026-01-18');
+    source.epochValue += 1;
+    await controller.refreshSource();
+
+    expect(notifications).toBe(1);
   });
 });
 
