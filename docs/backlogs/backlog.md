@@ -695,6 +695,10 @@ until the maintainer rules on it.
   loses days to the 1,000-day cap) shows that day on hover instead of its
   occurrence date. Fix: carry the instance date on the run through to the piece
   title. (Cross-model peer, round 2.)
+- **A cut at the derivation window's end loses its mark.** When the next instance
+  starts exactly on the window's exclusive end day, its days are filtered out before
+  the cut is detected, so the earlier instance shows no overrun and no real due.
+  (Cross-model peer, round 3.)
 - **Commit `9d522525` changed the recurring e2e spec without the ATDD skills.**
   Its body says so; the next commit rewrote that spec with `msec:atdd-build` and
   `msec:atdd-review`. The squash commit keeps only the validated form.
