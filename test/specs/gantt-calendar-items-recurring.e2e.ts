@@ -906,6 +906,20 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     expect(await datesAfterRefusedDrag(RECURRING_NOTE, widened, kept)).toEqual(kept);
   });
 
+  it("should keep a recurring task's dates when its widened row is dragged by its label", async () => {
+    // Given the row reaches past the task's due, as in the resize case above.
+    await waitForRecordedOccurrences();
+    await setRecurringDue(WIDENED_DUE);
+    const widened = await waitForRowWiderThan(RECURRING_NOTE, AUTHORED_SPAN_DAYS);
+
+    // When the user drags the whole row two days later by its label.
+    await dragRow(RECURRING_NOTE, "label", 2);
+
+    // Then the row stays put and the task keeps both dates.
+    const kept = { scheduled: RECURRING_SCHEDULED, due: WIDENED_DUE };
+    expect(await datesAfterRefusedDrag(RECURRING_NOTE, widened, kept)).toEqual(kept);
+  });
+
   it("renders read-only time-entry event rows that refuse a drag", async () => {
     const fired = await fireConfigToggle("tngantt_showTimeEntries", true);
     expect(fired.set && fired.configChanged).toBe(true);
