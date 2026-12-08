@@ -79,6 +79,15 @@ describe('ghostRunSegments — stretched-bar decomposition', () => {
     ]);
   });
 
+  it('should keep a one-day bar in a three-digit year to its one day', () => {
+    const day = new Date(500, 2, 2);
+    const endOfThatDay = new Date(500, 2, 2, 23, 59, 59, 999);
+
+    const runs = ghostRunSegments([{ startDate: '500-03-02', days: 1 }], day, endOfThatDay);
+
+    expect(runs.map((run) => [run.duration, run.blocked])).toEqual([[1, true]]);
+  });
+
   it('handles a blocked anchor (run starts blocked)', () => {
     const runs = ghostRunSegments(
       [{ startDate: '2026-04-10', days: 3 }],

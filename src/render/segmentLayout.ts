@@ -263,8 +263,12 @@ export function isoDayUtcMs(iso: string): number {
   return Date.UTC(year, month - 1, day);
 }
 
+/** Keys keep localDayIso's unpadded year: the day walks compare them as text. */
 function addDaysIso(iso: string, days: number): string {
-  return new Date(isoDayUtcMs(iso) + days * MS_PER_DAY).toISOString().slice(0, 10);
+  const shifted = new Date(isoDayUtcMs(iso) + days * MS_PER_DAY);
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${shifted.getUTCFullYear()}-${month}-${day}`;
 }
 
 /** One occupancy piece's render box plus its instance identity. */
