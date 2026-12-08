@@ -195,6 +195,9 @@ The inverse of a ghost run: a contiguous run of days a recurring series actually
 ### Series spine
 The honest degraded form of a recurring row at zoom levels where per-instance pieces cannot tile faithfully: a dashed line spanning first-to-last instance, asserting only the series' extent — never a solid bar, which would claim continuous occupancy.
 
+### Overrun mark
+The sign that a recurring instance runs past the start of the next instance: its bar is cut where the next instance begins, a small square sits inside the cut bar's right end, and a thin elbow line runs from it under the row to a tick at the instance's real due date. Distinct from a dependency link, which ends in an arrowhead.
+
 ## Column sort
 
 ### Ephemeral column sort
