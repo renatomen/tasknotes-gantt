@@ -1437,8 +1437,10 @@ Things to settle when this is picked up:
 - Inventory who owns each visible string before translating any, because the
   owner decides who translates it: this plugin, the Base (column names stay as
   written), TaskNotes (the menu and editor the Gantt opens), Obsidian (any
-  menu left to the host) or SVAR. Build the inventory from the running view,
-  not from this entry. Decide whether the Gantt follows TaskNotes' chosen
+  menu left to the host) or SVAR. The inventory covers every surface the
+  plugin registers (views, commands, settings, notices, modals), and its
+  method belongs to the plan for this work; this list only names the owners.
+  Decide whether the Gantt follows TaskNotes' chosen
   language so the two never disagree.
 - For the SVAR share: `@svar-ui/core-locales` and `@svar-ui/editor-locales`
   ship es and ru, but the installed `@svar-ui/gantt-locales` 2.8.3 and
