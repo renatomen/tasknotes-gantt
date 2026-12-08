@@ -313,6 +313,27 @@ describe('occupancyRender — tiling vs spine', () => {
   });
 });
 
+describe('occupancyRender — overrun of a cut instance', () => {
+  // Bar: Apr 2 00:00 → Apr 11 end-of-day = 10 inclusive days under plainDiff.
+  const barStart = new Date(2026, 3, 2);
+  const barEnd = new Date(2026, 3, 11, 23, 59, 59, 999);
+
+  it("should run a cut instance's overrun from its piece's right edge to the end of its due day", () => {
+    const render = occupancyRender(
+      [
+        { startDate: '2026-04-02', days: 4, stateClass: 'next', overrunEnd: '2026-04-07' },
+        { startDate: '2026-04-06', days: 6, stateClass: 'projected' },
+      ],
+      barStart,
+      barEnd,
+      snap(plainDiff),
+    );
+
+    const overruns = render?.kind === 'pieces' ? render.pieces.map((piece) => piece.overrun) : [];
+    expect(overruns).toEqual([{ left: 0.4, width: 0.2 }, undefined]);
+  });
+});
+
 describe('segmentPieces — geometry', () => {
   it('a segment spanning the whole task fills the whole bar under EITHER diff semantics', () => {
     // The semantics-independence proof: numerator and denominator share the

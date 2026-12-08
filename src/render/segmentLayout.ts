@@ -197,6 +197,8 @@ export type OccupancySegment = SegmentSpan & {
   day: string;
   stateClass?: string;
   notePath?: string;
+  /** The cut instance's due day, on the segment that ends where its run ends. */
+  overrunEnd?: string;
 };
 
 /**
@@ -214,31 +216,57 @@ export function occupancySegments(
   taskStart: Date,
   taskEnd: Date,
 ): OccupancySegment[] {
-  const byDay = new Map<string, { stateClass?: string; notePath?: string }>();
+  const byDay = new Map<string, RunIdentity>();
   for (const run of runs) {
     // One shared identity object per run: consecutive days of the SAME run
     // merge downstream (`===` in dayValueRuns); a day overwritten by a later
     // run breaks the stretch apart.
-    const identity = { stateClass: run.stateClass, notePath: run.notePath };
+    const identity: RunIdentity = { stateClass: run.stateClass, notePath: run.notePath, lastDay: run.startDate };
     let day = run.startDate;
     for (let i = 0; i < run.days; i += 1) {
       byDay.set(day, identity);
+      identity.lastDay = day;
       day = nextDayIso(day);
     }
+    identity.overrunEnd = run.overrunEnd;
   }
 
   const segments: OccupancySegment[] = [];
   for (const run of dayValueRuns(taskStart, taskEnd, (day) => byDay.get(day) ?? null)) {
     if (run.value === null) continue;
+    const endsRun = addDaysIso(run.startIso, run.days - 1) === run.value.lastDay;
     segments.push({
       start: isoToLocalDate(run.startIso),
       duration: run.days,
       day: run.startIso,
       stateClass: run.value.stateClass,
       notePath: run.value.notePath,
+      ...(endsRun && run.value.overrunEnd !== undefined ? { overrunEnd: run.value.overrunEnd } : {}),
     });
   }
   return segments;
+}
+
+/** What one run contributes to each day it covers. */
+interface RunIdentity {
+  stateClass?: string;
+  notePath?: string;
+  lastDay: string;
+  overrunEnd?: string;
+}
+
+const MS_PER_DAY = 86_400_000;
+
+/** UTC midnight of a local-day key: whole-day arithmetic with no DST drift. */
+function isoDayUtcMs(iso: string): number {
+  const [year, month, day] = iso.split('-').map(Number) as [number, number, number];
+  return Date.UTC(year, month - 1, day);
+}
+
+function addDaysIso(iso: string, days: number): string {
+  let day = iso;
+  for (let i = 0; i < days; i += 1) day = nextDayIso(day);
+  return day;
 }
 
 /** One occupancy piece's render box plus its instance identity. */
@@ -248,6 +276,26 @@ export interface OccupancyPiece {
   day: string;
   stateClass?: string;
   notePath?: string;
+  /** A cut instance's overrun: from the piece's right edge to the end of its due day, as bar fractions. */
+  overrun?: { left: number; width: number };
+}
+
+/**
+ * The overrun box of a segment whose instance the next instance cut short:
+ * the days after the segment through the due day, measured on the same ruler.
+ */
+function overrunBox(
+  segment: OccupancySegment,
+  taskStart: Date,
+  taskEnd: Date,
+  snapshot: ScaleSnapshot,
+): { overrun: { left: number; width: number } } | Record<string, never> {
+  if (segment.overrunEnd === undefined) return {};
+  const firstDay = addDaysIso(segment.day, segment.duration);
+  if (segment.overrunEnd < firstDay) return {};
+  const days = Math.round((isoDayUtcMs(segment.overrunEnd) - isoDayUtcMs(firstDay)) / MS_PER_DAY) + 1;
+  const [box] = segmentPieces([{ start: isoToLocalDate(firstDay), duration: days }], taskStart, taskEnd, 0, snapshot);
+  return box ? { overrun: { left: box.left, width: box.width } } : {};
 }
 
 /**
@@ -279,6 +327,7 @@ export function occupancyRender(
         day: segments[index]!.day,
         stateClass: segments[index]!.stateClass,
         notePath: segments[index]!.notePath,
+        ...overrunBox(segments[index]!, taskStart, taskEnd, snapshot),
       })),
     };
   }
