@@ -381,7 +381,7 @@ predates that commit, so it is recorded here as a separate concern.
 "should keep the bar's label from reaching over an overrun square" in
 `test/specs/gantt-calendar-items-recurring.e2e.ts` fails every local run on
 the maintainer's Windows machine, on TaskNotes 5.1.2 and 5.2.0 alike, while
-CI's e2e job passes it. The label is drawn correctly: its `max-width` ends it
+CI's e2e job passed it on 5.1.2. The label is drawn correctly: its `max-width` ends it
 exactly at the first square's left edge. Measured on 2026-12-09, the label's
 right edge was 868.5714731 px and the square's left edge 868.5714722 px, so the
 spec's strict `square.left < labelRect.right` reads a 0.000001 px float tie as
@@ -972,7 +972,7 @@ are recorded, not fixed, in that PR. Source:
 ### P3 — Back the recurring-parity sentence with a day-by-day comparison (2026-12-04)
 
 Under `#verified-tasknotes-version`, the docs say recurring days follow the
-TaskNotes 5.1.1 calendar's rules. The recurring e2e
+verified TaskNotes release's calendar rules. The recurring e2e
 (`test/specs/gantt-calendar-items-recurring.e2e.ts`) asserts instance state
 classes and fixed cases; it does not compare the Gantt's occurrence days
 with TaskNotes' calendar for the same fixture. Either add that comparison or
