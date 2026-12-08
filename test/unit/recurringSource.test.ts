@@ -426,6 +426,17 @@ describe('recurringSource — guards', () => {
     expect(occupancy.at(-1)?.day).toBe('2029-12-31');
   });
 
+  it('should keep the latest 1,000 occupied days of a long-lived series of multi-day instances', async () => {
+    const batch = await makeSource([
+      weeklyTask({ scheduled: '2000-01-04', due: '2000-01-06' }),
+    ]).collect(
+      queryContext({ startDate: '2000-01-01', endDateExclusive: '2030-01-01' }),
+    );
+
+    const occupancy = batch.occupancyByTaskPath.get(STANDUP_PATH) ?? [];
+    expect([occupancy.length, occupancy[0]?.day, occupancy.at(-1)?.day]).toEqual([1_000, '2023-08-10', '2029-12-27']);
+  });
+
   it('finishes a multi-year daily series within the stated budget', () => {
     const started = performance.now();
     const batch = expandRecurringOccupancy({
