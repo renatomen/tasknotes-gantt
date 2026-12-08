@@ -208,6 +208,19 @@ describe('recurringSource — overlapping instances', () => {
     ]);
   });
 
+  it('should keep the real due day of an instance the next instance cuts short', async () => {
+    const batch = await makeSource([weeklyTask({ scheduled: '2026-01-06', due: '2026-01-16' })]).collect(
+      queryContext(),
+    );
+    const firstInstance = (batch.occupancyByTaskPath.get(STANDUP_PATH) ?? []).filter(
+      (o) => o.itemId === makeCalendarItemId('recurring-instance', STANDUP_PATH, '2026-01-06'),
+    );
+
+    expect(firstInstance.map((o) => [o.day, o.instanceDue])).toEqual(
+      instanceDays('2026-01-06', '2026-01-12', '2026-01-16'),
+    );
+  });
+
   it("should give a completed instance's overlapping days to the next instance", async () => {
     const states = await collectStates([
       weeklyTask({ scheduled: '2026-01-13', due: '2026-01-22', complete_instances: ['2026-01-06'] }),

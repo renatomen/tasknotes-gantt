@@ -149,6 +149,12 @@ export interface CalendarOccupancy {
    * pieces without one route to the owning task.
    */
   notePath?: string;
+  /**
+   * The real due day of the recurring instance this day belongs to, set when
+   * the instance spans more than one day. It can lie past the instance's last
+   * occupied day when the next instance takes over the shared days.
+   */
+  instanceDue?: LocalDay;
 }
 
 /** The two-channel output of one source derivation. */

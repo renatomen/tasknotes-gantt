@@ -52,6 +52,8 @@ interface OccupancyFact {
   day: LocalDay;
   /** The first day the fact's instance occupies; on a shared day the later start wins. */
   start: LocalDay;
+  /** The instance's real due day; past its last owned day when a later instance cuts it. */
+  due: LocalDay;
   state: RecurringInstanceState;
   identity: string;
   notePath?: string;
@@ -225,25 +227,23 @@ function materializedFacts(
     const scheduled = scheduledForModel(child.task.scheduled, timezone);
     const placed = scheduled ? placementDay(scheduled, timezone) : child.identity;
     if (!isRealCalendarDay(placed)) continue;
-    for (const day of windowDaysThrough(placed, childDueDay(child.task, timezone), window)) {
-      facts.push({ day, start: placed, state: 'materialized', identity: child.identity, notePath: child.task.path });
+    const due = childDueDay(child.task, placed, timezone);
+    for (const day of windowDaysThrough(placed, due, window)) {
+      facts.push({ day, start: placed, due, state: 'materialized', identity: child.identity, notePath: child.task.path });
     }
   }
   return facts;
 }
 
-function childDueDay(task: TaskNotesTaskInfo, timezone: string): LocalDay | undefined {
+/** The child's own due day; a missing due, or one before `placed`, leaves the single day `placed`. */
+function childDueDay(task: TaskNotesTaskInfo, placed: LocalDay, timezone: string): LocalDay {
   const due = calendarDate(asDateString(task.due), timezone);
-  return due ? placementDay(due, timezone) : undefined;
+  const day = due ? placementDay(due, timezone) : undefined;
+  return day !== undefined && day > placed ? day : placed;
 }
 
-/**
- * The in-window days from `first` through `last` inclusive. A missing or
- * earlier `last` leaves the single day `first`; the window bounds the walk, so
- * a far-off due date cannot run it long.
- */
-function windowDaysThrough(first: LocalDay, last: LocalDay | undefined, window: CalendarDerivationWindow): LocalDay[] {
-  const end = last !== undefined && last > first ? last : first;
+/** The in-window days from `first` through `end` inclusive; the window bounds the walk, so a far-off due date cannot run it long. */
+function windowDaysThrough(first: LocalDay, end: LocalDay, window: CalendarDerivationWindow): LocalDay[] {
   const days: LocalDay[] = [];
   const from = first > window.startDate ? first : window.startDate;
   for (let day = from; day <= end && day < window.endDateExclusive; day = shiftLocalDay(day, 1)) days.push(day);
@@ -282,19 +282,27 @@ function entryFacts(entry: CalendarEntry, timezone: string, window: CalendarDeri
   if (!entry.recurringKind) return [];
   const first = placementDay(entry.start, timezone);
   const identity = entry.instanceDate ?? first;
-  return entryDays(entry, timezone)
+  const days = entryDays(entry, timezone);
+  const due = days[days.length - 1] ?? first;
+  return days
     .filter((day) => isRealCalendarDay(day) && day >= window.startDate && day < window.endDateExclusive)
-    .map((day) => ({ day, start: first, state: stateOf(entry), identity }));
+    .map((day) => ({ day, start: first, due, state: stateOf(entry), identity }));
 }
 
-/** A timed span arrives as one entry per day; every fact of an instance takes the instance's earliest start. */
-function withInstanceStarts(facts: readonly OccupancyFact[]): OccupancyFact[] {
-  const starts = new Map<string, LocalDay>();
+/**
+ * A timed span arrives as one entry per day; every fact of an instance takes
+ * the instance's earliest start and latest due.
+ */
+function withInstanceSpans(facts: readonly OccupancyFact[]): OccupancyFact[] {
+  const spans = new Map<string, { start: LocalDay; due: LocalDay }>();
   for (const fact of facts) {
-    const start = starts.get(fact.identity);
-    if (start === undefined || fact.start < start) starts.set(fact.identity, fact.start);
+    const span = spans.get(fact.identity);
+    spans.set(fact.identity, {
+      start: span === undefined || fact.start < span.start ? fact.start : span.start,
+      due: span === undefined || fact.due > span.due ? fact.due : span.due,
+    });
   }
-  return facts.map((fact) => ({ ...fact, start: starts.get(fact.identity) ?? fact.start }));
+  return facts.map((fact) => ({ ...fact, ...spans.get(fact.identity) }));
 }
 
 function toOccupancy(taskPath: string, facts: readonly OccupancyFact[]): CalendarOccupancy[] {
@@ -305,6 +313,7 @@ function toOccupancy(taskPath: string, facts: readonly OccupancyFact[]): Calenda
     minutes: null,
     stateClass: fact.state,
     ...(fact.notePath === undefined ? {} : { notePath: fact.notePath }),
+    ...(fact.due > fact.start ? { instanceDue: fact.due } : {}),
   }));
 }
 
@@ -343,7 +352,7 @@ export function deriveRecurringOccupancy(input: RecurringModelInput): {
         materializedOccurrences,
       });
       const facts = [
-        ...withInstanceStarts(entries.flatMap((entry) => entryFacts(entry, timezone, input.window))),
+        ...withInstanceSpans(entries.flatMap((entry) => entryFacts(entry, timezone, input.window))),
         ...materializedFacts(materializedChildren, task, input.window, timezone),
       ];
       const chosen = chooseFacts(facts);
