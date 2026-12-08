@@ -250,8 +250,8 @@ interface DrawnOverrun {
   instance: string;
   /** Whole days the overrun line runs past the instance's cut end. */
   daysPastCut: number;
-  /** The square sits inside the cut end of the instance's own bar. */
-  squareInsideCutEnd: boolean;
+  /** Where the overrun square sits: inside the cut end of the instance's own bar, elsewhere, or nowhere. */
+  square: "inside-cut-end" | "misplaced" | "none";
 }
 
 interface RecurringOverruns {
@@ -288,10 +288,14 @@ async function recurringOverruns(): Promise<RecurringOverruns> {
       const overruns = Array.from(rects(".og-overrun-line", "data-og-overrun-of")).map(([instance, line]) => {
         const cutEnd = pieces.get(instance)?.right ?? Number.NaN;
         const square = squares.get(instance);
+        const squareAt = (): "inside-cut-end" | "misplaced" | "none" => {
+          if (!square) return "none";
+          return cutEnd - square.right >= 0 && cutEnd - square.right < 4 ? "inside-cut-end" : "misplaced";
+        };
         return {
           instance,
           daysPastCut: Math.round((line.right - cutEnd) / pxPerDay),
-          squareInsideCutEnd: square !== undefined && cutEnd - square.right >= 0 && cutEnd - square.right < 4,
+          square: squareAt(),
         };
       });
       return {
@@ -307,15 +311,29 @@ async function recurringOverruns(): Promise<RecurringOverruns> {
   );
 }
 
+/** The fixture series' own rule: weekly on Mondays. */
+const WEEKLY_ON_MONDAYS = "FREQ=WEEKLY;BYDAY=MO";
+
+async function setRecurringRule(recurrence: string): Promise<void> {
+  await browser.executeObsidian(async ({ app }, args) => {
+    const file = app.vault.getAbstractFileByPath(args.notePath);
+    if (!file) throw new Error(`${args.notePath} missing`);
+    await app.fileManager.processFrontMatter(file as never, (frontmatter: Record<string, unknown>) => {
+      frontmatter.recurrence = args.recurrence;
+    });
+  }, { notePath: RECURRING_NOTE, recurrence });
+}
+
 /**
- * Show the day base's recurring row with the series due on `due`, and return
- * it once `instance` draws `days` long.
+ * Show the recurring series due on `due` (weekly on Mondays, on the day base,
+ * unless told otherwise) and return what the chart draws once `until` holds.
  */
-async function showRecurringWithDue(
-  due: string,
-  settled: { instance: string; days: number },
+async function showRecurring(
+  { due, recurrence = WEEKLY_ON_MONDAYS, base = DAY_BASE }: { due: string; recurrence?: string; base?: string },
+  until: (drawn: RecurringOverruns) => boolean,
 ): Promise<RecurringOverruns> {
-  await switchBase(DAY_BASE);
+  await switchBase(base);
+  await setRecurringRule(recurrence);
   await setRecurringDue(due);
   const fired = await fireConfigToggle("tngantt_showRecurring", true);
   expect(fired.set && fired.configChanged).toBe(true);
@@ -324,12 +342,17 @@ async function showRecurringWithDue(
     async () => {
       await activateBaseLeaf();
       drawn = await recurringOverruns();
-      return drawn.instances.some((candidate) => candidate.instance === settled.instance && candidate.days === settled.days);
+      return until(drawn);
     },
-    () => `instance ${settled.instance} never drew ${settled.days} days with due ${due}; last: ${JSON.stringify({ ...drawn, instances: drawn.instances.slice(0, 4) })}`,
+    () => `the ${recurrence} series due ${due} never settled; last: ${JSON.stringify({ ...drawn, instances: drawn.instances.slice(0, 4) })}`,
     { timeout: 20000 },
   );
   return drawn;
+}
+
+/** Settled once `instance` draws `days` long on the day scale. */
+function drawsInstance(instance: string, days: number): (drawn: RecurringOverruns) => boolean {
+  return (drawn) => drawn.instances.some((candidate) => candidate.instance === instance && candidate.days === days);
 }
 
 /** How the one torn occupancy-OVERLAY row composes its two treatments. */
@@ -912,22 +935,33 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
   it("should run a cut instance's overrun line to the end of its real due day", async () => {
     // Scheduled 03-02, due 03-12: each weekly instance lasts eleven days, so the
     // 03-09 instance cuts the 03-02 one short four days before its due day ends.
-    const drawn = await showRecurringWithDue("2026-03-12", { instance: "2026-03-02", days: 7 });
+    const drawn = await showRecurring({ due: "2026-03-12" }, drawsInstance("2026-03-02", 7));
 
     expect(drawn.overruns.find((overrun) => overrun.instance === "2026-03-02")?.daysPastCut).toBe(4);
   });
 
   it("should mark a cut instance's overrun with a square inside its right end", async () => {
-    const drawn = await showRecurringWithDue("2026-03-12", { instance: "2026-03-02", days: 7 });
+    const drawn = await showRecurring({ due: "2026-03-12" }, drawsInstance("2026-03-02", 7));
 
-    expect(drawn.overruns.find((overrun) => overrun.instance === "2026-03-02")?.squareInsideCutEnd).toBe(true);
+    expect(drawn.overruns.find((overrun) => overrun.instance === "2026-03-02")?.square).toBe("inside-cut-end");
   });
 
   it("should draw no overrun mark on instances that end before the next one starts", async () => {
     // Due 03-05: each weekly instance lasts four days and ends three days
     // before the next begins.
-    const drawn = await showRecurringWithDue("2026-03-05", { instance: "2026-03-02", days: 4 });
+    const drawn = await showRecurring({ due: "2026-03-05" }, drawsInstance("2026-03-02", 4));
 
     expect(drawn.overruns).toEqual([]);
+  });
+
+  it("should leave the overrun square out of a cut instance too narrow to hold it", async () => {
+    // Daily, due three days after scheduled: the next day's instance cuts each
+    // one to a single day, a few pixels wide at month zoom.
+    const drawn = await showRecurring(
+      { due: "2026-03-05", recurrence: "FREQ=DAILY", base: MONTH_BASE },
+      (candidate) => candidate.overruns.length > 0,
+    );
+
+    expect(drawn.overruns.filter((overrun) => overrun.square !== "none")).toEqual([]);
   });
 });

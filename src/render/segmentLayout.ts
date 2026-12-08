@@ -280,6 +280,14 @@ export interface OccupancyPiece {
   overrun?: { left: number; width: number };
 }
 
+/** The narrowest cut piece, in pixels, whose right end still holds the overrun square. */
+export const OVERRUN_SQUARE_MIN_PIECE_PX = 12;
+
+/** Whether a cut piece of `pieceWidth` (a fraction of the bar) is wide enough for the overrun square. */
+export function fitsOverrunSquare(pieceWidth: number, barWidthPx: number): boolean {
+  return pieceWidth * barWidthPx >= OVERRUN_SQUARE_MIN_PIECE_PX;
+}
+
 /**
  * The overrun box of a segment whose instance the next instance cut short:
  * the days after the segment through the due day, measured on the same ruler.

@@ -9,6 +9,7 @@ import {
 } from '../../src/render/segmentLayout';
 import {
   canTileSubSpans,
+  fitsOverrunSquare,
   ghostRunSegments,
   occupancyRender,
   occupancySegments,
@@ -336,6 +337,17 @@ describe('occupancyRender — overrun of a cut instance', () => {
 
     const overruns = render?.kind === 'pieces' ? render.pieces.map((piece) => piece.overrun) : [];
     expect(overruns).toEqual([{ left: 0.4, width: 0.2 }, undefined]);
+  });
+});
+
+describe('fitsOverrunSquare — the cut end holds the square', () => {
+  // A 200px bar: a fraction of 0.06 is 12px.
+  it('should fit the square in a cut piece at least 12px wide', () => {
+    expect(fitsOverrunSquare(0.06, 200)).toBe(true);
+  });
+
+  it('should leave the square out of a cut piece narrower than 12px', () => {
+    expect(fitsOverrunSquare(0.055, 200)).toBe(false);
   });
 });
 

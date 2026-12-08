@@ -1052,6 +1052,11 @@
     pointer-events: none;
     z-index: 2;
   }
+  /* A cut bar too narrow for the square: the line starts at the bar's right end. */
+  .og-bases-gantt :global(.og-overrun-line.og-overrun-bare) {
+    --og-overrun-square-size: 0px;
+    --og-overrun-square-inset: 0px;
+  }
   .og-bases-gantt :global(.og-overrun-line::after) {
     content: '';
     position: absolute;

@@ -32,6 +32,7 @@
   import { endFromExclusiveBoundary } from '../controller/datePolicy';
   import {
     canTileSubSpans,
+    fitsOverrunSquare,
     ghostRunSegments,
     occupancyRender,
     segmentPieces,
@@ -56,6 +57,8 @@
       text?: string;
       start?: Date | null;
       end?: Date | null;
+      /** SVAR's rendered bar width in pixels. */
+      $w?: number;
       custom?: {
         sourceTaskId?: string;
         barIcon?: IconSpec | null;
@@ -329,13 +332,17 @@
           {@attach stopDragEventsWhen(data?.custom?.occupancyEnvelope === true)}
         ></div>
         {#if piece.overrun}
-          <div
-            class="og-overrun-square"
-            data-og-overrun-of={piece.day}
-            style="left:{pct(piece.overrun.left)};"
-          ></div>
+          {@const squareFits = fitsOverrunSquare(piece.width, data.$w ?? 0)}
+          {#if squareFits}
+            <div
+              class="og-overrun-square"
+              data-og-overrun-of={piece.day}
+              style="left:{pct(piece.overrun.left)};"
+            ></div>
+          {/if}
           <div
             class="og-overrun-line"
+            class:og-overrun-bare={!squareFits}
             data-og-overrun-of={piece.day}
             style="left:{pct(piece.overrun.left)};width:{pct(piece.overrun.width)};"
           ></div>
