@@ -365,6 +365,18 @@ describe('recurringSource — materialized occurrences', () => {
     ]);
   });
 
+  it('should draw a materialized instance as a single day when its own due date is impossible', async () => {
+    const impossibleDue = { ...materializedNote, scheduled: '2026-01-13', due: '2026-01-32' };
+    const states = await collectStates([weeklyTask(), impossibleDue], {}, { resolveTaskReference });
+
+    expect(states).toEqual([
+      ['2026-01-06', 'next'],
+      ['2026-01-13', 'materialized'],
+      ['2026-01-20', 'projected'],
+      ['2026-01-27', 'projected'],
+    ]);
+  });
+
   it('replaces a recorded instance too when its date is materialized', async () => {
     const states = await collectStates(
       [weeklyTask({ complete_instances: ['2026-01-13'] }), materializedNote],

@@ -243,7 +243,7 @@ function childDueDay(task: TaskNotesTaskInfo, timezone: string): LocalDay | unde
  * a far-off due date cannot run it long.
  */
 function windowDaysThrough(first: LocalDay, last: LocalDay | undefined, window: CalendarDerivationWindow): LocalDay[] {
-  const end = last !== undefined && isRealCalendarDay(last) && last > first ? last : first;
+  const end = last !== undefined && last > first ? last : first;
   const days: LocalDay[] = [];
   const from = first > window.startDate ? first : window.startDate;
   for (let day = from; day <= end && day < window.endDateExclusive; day = shiftLocalDay(day, 1)) days.push(day);
