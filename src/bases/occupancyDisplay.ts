@@ -14,7 +14,7 @@
 import type { RenderInstance } from '../controller/InstanceExpansion';
 import { isoToLocalDate, isoToLocalEndOfDay, localIso } from '../controller/calendar/stretch';
 import type { CalendarOccupancy } from '../datasource/calendarItems';
-import { PLAIN_OCCUPANCY_STATE, type OccupancyRunSpan } from '../render/segmentLayout';
+import { PLAIN_OCCUPANCY_STATE, type OccupancyPiece, type OccupancyRunSpan } from '../render/segmentLayout';
 
 export { PLAIN_OCCUPANCY_STATE };
 
@@ -184,6 +184,14 @@ export function resolveOccupancyActivationPath(
   taskSourcePath: string,
 ): string {
   return piece.stateClass === 'materialized' && piece.notePath ? piece.notePath : taskSourcePath;
+}
+
+/** What hovering an occupancy piece shows: its day and state, and the real due date of a cut instance. */
+export function occupancyPieceTitle(piece: Pick<OccupancyPiece, 'day' | 'stateClass' | 'overrun'>): string {
+  const parts = [piece.day];
+  if (piece.stateClass) parts.push(piece.stateClass);
+  if (piece.overrun) parts.push(`due ${piece.overrun.due}`);
+  return parts.join(' — ');
 }
 
 /** Deterministic fingerprint of a bar's occupancy runs (order-preserving). */

@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { resolveOccupancyActivationPath } from '../../src/bases/occupancyDisplay';
+import { occupancyPieceTitle, resolveOccupancyActivationPath } from '../../src/bases/occupancyDisplay';
 
 const STANDUP_PATH = 'routines/standup.md';
 
@@ -33,5 +33,17 @@ describe('resolveOccupancyActivationPath — piece click routing', () => {
     expect(resolveOccupancyActivationPath({ stateClass: 'materialized' }, STANDUP_PATH)).toBe(
       STANDUP_PATH,
     );
+  });
+});
+
+describe('occupancyPieceTitle — what hovering an instance shows', () => {
+  it('should name the real due date of an instance the next one cut short', () => {
+    expect(
+      occupancyPieceTitle({
+        day: '2026-03-02',
+        stateClass: 'next',
+        overrun: { left: 0.4, width: 0.2, due: '2026-03-12' },
+      }),
+    ).toBe('2026-03-02 — next — due 2026-03-12');
   });
 });

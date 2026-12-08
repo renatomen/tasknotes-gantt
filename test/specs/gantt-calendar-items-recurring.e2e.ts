@@ -243,6 +243,8 @@ async function recurringRowState(): Promise<RecurringRowState> {
 interface DrawnInstance {
   instance: string;
   days: number;
+  /** The instance's state as drawn: next, projected, completed, skipped, materialized, or plain. */
+  state: string;
 }
 
 /** How far a cut instance's overrun mark says it really runs. */
@@ -252,6 +254,8 @@ interface DrawnOverrun {
   daysPastCut: number;
   /** Where the overrun square sits: inside the cut end of the instance's own bar, elsewhere, or nowhere. */
   square: "inside-cut-end" | "misplaced" | "none";
+  /** What hovering the instance shows. */
+  tooltip: string;
 }
 
 interface RecurringOverruns {
@@ -303,12 +307,17 @@ async function recurringOverruns(): Promise<RecurringOverruns> {
           instance,
           daysPastCut: Math.round((line.right - cutEnd) / pxPerDay),
           square: squareAt(),
+          tooltip: bar.querySelector(`.og-instance[data-og-instance="${instance}"]`)?.getAttribute("title") ?? "",
         };
       });
       return {
         instances: Array.from(pieces).map(([instance, rect]) => ({
           instance,
           days: Math.round(rect.width / pxPerDay),
+          state:
+            Array.from(bar.querySelector(`.og-instance[data-og-instance="${instance}"]`)?.classList ?? [])
+              .find((cls) => cls.startsWith("og-instance-"))
+              ?.slice("og-instance-".length) ?? "",
         })),
         overruns,
         label: labelAgainst(Array.from(squares.values())),
@@ -358,9 +367,22 @@ async function showRecurring(
   return drawn;
 }
 
-/** Settled once `instance` draws `days` long on the day scale. */
-function drawsInstance(instance: string, days: number): (drawn: RecurringOverruns) => boolean {
-  return (drawn) => drawn.instances.some((candidate) => candidate.instance === instance && candidate.days === days);
+/** Settled once `instance` draws as the series' next instance, `days` long. */
+function drawsNextInstance(instance: string, days: number): (drawn: RecurringOverruns) => boolean {
+  return (drawn) =>
+    drawn.instances.some(
+      (candidate) => candidate.instance === instance && candidate.state === "next" && candidate.days === days,
+    );
+}
+
+/** The overrun drawn for `instance`, if it was cut. */
+function overrunOf(drawn: RecurringOverruns, instance: string): DrawnOverrun | undefined {
+  return drawn.overruns.find((overrun) => overrun.instance === instance);
+}
+
+/** Settled once `instance`'s tooltip names `due`: the chart has drawn that due date. */
+function showsDue(instance: string, due: string): (drawn: RecurringOverruns) => boolean {
+  return (drawn) => overrunOf(drawn, instance)?.tooltip.includes(`due ${due}`) ?? false;
 }
 
 /** How the one torn occupancy-OVERLAY row composes its two treatments. */
@@ -943,21 +965,21 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
   it("should run a cut instance's overrun line to the end of its real due day", async () => {
     // Scheduled 03-02, due 03-12: each weekly instance lasts eleven days, so the
     // 03-09 instance cuts the 03-02 one short four days before its due day ends.
-    const drawn = await showRecurring({ due: "2026-03-12" }, drawsInstance("2026-03-02", 7));
+    const drawn = await showRecurring({ due: "2026-03-12" }, showsDue("2026-03-02", "2026-03-12"));
 
-    expect(drawn.overruns.find((overrun) => overrun.instance === "2026-03-02")?.daysPastCut).toBe(4);
+    expect(overrunOf(drawn, "2026-03-02")?.daysPastCut).toBe(4);
   });
 
   it("should mark a cut instance's overrun with a square inside its right end", async () => {
-    const drawn = await showRecurring({ due: "2026-03-12" }, drawsInstance("2026-03-02", 7));
+    const drawn = await showRecurring({ due: "2026-03-12" }, showsDue("2026-03-02", "2026-03-12"));
 
-    expect(drawn.overruns.find((overrun) => overrun.instance === "2026-03-02")?.square).toBe("inside-cut-end");
+    expect(overrunOf(drawn, "2026-03-02")?.square).toBe("inside-cut-end");
   });
 
   it("should draw no overrun mark on instances that end before the next one starts", async () => {
     // Due 03-05: each weekly instance lasts four days and ends three days
     // before the next begins.
-    const drawn = await showRecurring({ due: "2026-03-05" }, drawsInstance("2026-03-02", 4));
+    const drawn = await showRecurring({ due: "2026-03-05" }, drawsNextInstance("2026-03-02", 4));
 
     expect(drawn.overruns).toEqual([]);
   });
@@ -982,5 +1004,15 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     );
 
     expect(drawn.label).toBe("clear-of-squares");
+  });
+
+  it("should show a cut instance's real due date when hovering it", async () => {
+    // Settled on the line reaching the due day, so the tooltip is read off the same drawing.
+    const drawn = await showRecurring(
+      { due: "2026-03-12" },
+      (candidate) => overrunOf(candidate, "2026-03-02")?.daysPastCut === 4,
+    );
+
+    expect(overrunOf(drawn, "2026-03-02")?.tooltip).toContain("due 2026-03-12");
   });
 });

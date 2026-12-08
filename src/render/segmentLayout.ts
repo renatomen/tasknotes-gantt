@@ -276,8 +276,8 @@ export interface OccupancyPiece {
   day: string;
   stateClass?: string;
   notePath?: string;
-  /** A cut instance's overrun: from the piece's right edge to the end of its due day, as bar fractions. */
-  overrun?: { left: number; width: number };
+  /** A cut instance's overrun: from the piece's right edge to the end of its real due day, as bar fractions. */
+  overrun?: { left: number; width: number; due: string };
 }
 
 /** The narrowest cut piece, in pixels, whose right end still holds the overrun square. */
@@ -297,13 +297,13 @@ function overrunBox(
   taskStart: Date,
   taskEnd: Date,
   snapshot: ScaleSnapshot,
-): { overrun: { left: number; width: number } } | Record<string, never> {
+): { overrun: { left: number; width: number; due: string } } | Record<string, never> {
   if (segment.overrunEnd === undefined) return {};
   const firstDay = addDaysIso(segment.day, segment.duration);
   if (segment.overrunEnd < firstDay) return {};
   const days = Math.round((isoDayUtcMs(segment.overrunEnd) - isoDayUtcMs(firstDay)) / MS_PER_DAY) + 1;
   const [box] = segmentPieces([{ start: isoToLocalDate(firstDay), duration: days }], taskStart, taskEnd, 0, snapshot);
-  return box ? { overrun: { left: box.left, width: box.width } } : {};
+  return box ? { overrun: { left: box.left, width: box.width, due: segment.overrunEnd } } : {};
 }
 
 /**

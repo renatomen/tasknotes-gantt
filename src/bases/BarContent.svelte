@@ -40,7 +40,7 @@
     type OccupancyPiece,
     type OccupancyRunSpan,
   } from '../render/segmentLayout';
-  import { resolveOccupancyActivationPath } from './occupancyDisplay';
+  import { occupancyPieceTitle, resolveOccupancyActivationPath } from './occupancyDisplay';
   import { findHostBar, stampOnHostBar } from './hostBarStamp';
   import {
     GANTT_VISUAL_CLASS_TOKENS as visualClasses,
@@ -164,9 +164,6 @@
       ] ?? `og-instance-${piece.stateClass}`;
     return `${visualClasses.occurrence} ${stateClass}`;
   };
-
-  const pieceTitle = (piece: OccupancyPiece): string =>
-    piece.stateClass ? `${piece.day} — ${piece.stateClass}` : piece.day;
 
   /** The path this piece activates: its materialized note, else the owning task. */
   const pieceActivatePath = (piece: OccupancyPiece): string | undefined => {
@@ -336,7 +333,7 @@
           class:og-piece-first={index === 0}
           class:og-piece-last={index === occupancyView.pieces.length - 1}
           class:og-indicative={occupancyView.indicative}
-          title={pieceTitle(piece)}
+          title={occupancyPieceTitle(piece)}
           data-og-instance={piece.day}
           data-og-activate-path={pieceActivatePath(piece)}
           style="left:{pct(piece.left)};width:{pct(piece.width)};"

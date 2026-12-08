@@ -336,7 +336,7 @@ describe('occupancyRender — overrun of a cut instance', () => {
     );
 
     const overruns = render?.kind === 'pieces' ? render.pieces.map((piece) => piece.overrun) : [];
-    expect(overruns).toEqual([{ left: 0.4, width: 0.2 }, undefined]);
+    expect(overruns).toEqual([{ left: 0.4, width: 0.2, due: '2026-04-07' }, undefined]);
   });
 });
 
