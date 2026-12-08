@@ -728,7 +728,14 @@ until the maintainer rules on it.
   `test/unit/recurringSource.fixtures.test.ts` emits only a materialized child's
   start day, so a span-enabled child scheduled before the window and due inside
   it expects no days where production correctly emits the in-window ones.
-  (Cross-model peer, round 6.)
+  (Cross-model peer, round 6.) It also reads each instance's start from the
+  first per-day entry it sees, so two timed instances that both span the range's
+  first day both look as if they start there, and the tie-break can award that
+  day to the earlier one. (Cross-model peer, round 7.)
+- **The hover test reads the tooltip off the attribute.** "should show a cut
+  instance's real due date when hovering it" reads the piece's `title`, so a
+  label covering the piece or `pointer-events: none` on it still passes. It
+  never checks which element the pointer reaches. (Cross-model peer, round 7.)
 - **A clipped instance's tooltip names its first visible day.** A run starts at the
   first occupied day, so an instance that begins before the derivation window (or
   loses days to the 1,000-day cap) shows that day on hover instead of its
