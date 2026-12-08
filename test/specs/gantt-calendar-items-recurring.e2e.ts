@@ -29,8 +29,9 @@ import { waitUntilOrExplain } from "./helpers/waitReady";
  *  3. recurring OFF   → the union envelope is RETAINED: the plain-span piece
  *                       (`og-instance-plain`) joins the recorded pieces;
  *                       projected/next pieces are gone;
- *  4. overlay editing → with recorded pieces inside the authored task span and
- *                       recurring OFF, resizing the task writes its due date;
+ *  4. widened row     → with recorded occurrences inside the authored task span,
+ *                       full-length occurrences reach past its due, so the row
+ *                       refuses a resize and the due date stays;
  *  5. time entries ON → read-only `og-event` rows; a drag gesture on one leaves
  *                       its geometry unchanged and its mutating affordances hidden;
  *  6. month scale     → the recurring row draws its instance pieces with
@@ -486,6 +487,84 @@ async function recurringDue(): Promise<string | null> {
   }, RECURRING_NOTE);
 }
 
+/** Where the recurring row's bar sits on screen. */
+interface BarBox {
+  left: number;
+  width: number;
+}
+
+async function recurringBarBox(): Promise<BarBox | null> {
+  return browser.execute((notePath: string) => {
+    const root = document.querySelector(".og-bases-gantt");
+    const bar = (Array.from(root?.querySelectorAll(".wx-bar") ?? []) as HTMLElement[]).find((candidate) =>
+      (candidate.getAttribute("data-id") ?? "").endsWith(notePath),
+    );
+    if (!bar) return null;
+    const rect = bar.getBoundingClientRect();
+    return { left: rect.left, width: rect.width };
+  }, RECURRING_NOTE);
+}
+
+/** How many days the recurring row's bar spans on screen; 0 when not drawn. */
+async function recurringRowDays(): Promise<number> {
+  return browser.execute((notePath: string) => {
+    const root = document.querySelector(".og-bases-gantt");
+    const bar = (Array.from(root?.querySelectorAll(".wx-bar") ?? []) as HTMLElement[]).find((candidate) =>
+      (candidate.getAttribute("data-id") ?? "").endsWith(notePath),
+    );
+    const scaleRows = root?.querySelectorAll(".wx-scale .wx-row") ?? [];
+    const dayCell = scaleRows[scaleRows.length - 1]?.querySelector(".wx-cell") as HTMLElement | null;
+    const pxPerDay = dayCell?.getBoundingClientRect().width ?? 0;
+    if (!bar || pxPerDay <= 0) return 0;
+    return Math.round(bar.getBoundingClientRect().width / pxPerDay);
+  }, RECURRING_NOTE);
+}
+
+function sameBox(a: BarBox | null, b: BarBox | null): boolean {
+  return a !== null && b !== null && Math.abs(a.left - b.left) < 1 && Math.abs(a.width - b.width) < 1;
+}
+
+/** Wait until the recurring row spans more than `days` and holds still; return where it sits. */
+async function waitForRecurringRowWiderThan(days: number): Promise<BarBox> {
+  let rowDays = 0;
+  let settledReads = 0;
+  let box: BarBox | null = null;
+  await waitUntilOrExplain(
+    async () => {
+      await activateBaseLeaf();
+      rowDays = await recurringRowDays();
+      const next = await recurringBarBox();
+      settledReads = rowDays > days && sameBox(box, next) ? settledReads + 1 : 0;
+      box = next;
+      return settledReads >= 2;
+    },
+    () => `recurring row never settled wider than ${days} days; last: ${rowDays} days`,
+    { timeout: 20000, interval: 400 },
+  );
+  return box!;
+}
+
+/**
+ * Require the row to stay where it was and the note to keep `due` across a
+ * two-second window: a wrongly accepted resize repaints and writes within it.
+ */
+async function expectRecurringRowRefusedResize(before: BarBox, due: string): Promise<void> {
+  let stableReads = 0;
+  let after: BarBox | null = null;
+  let written: string | null = null;
+  await waitUntilOrExplain(
+    async () => {
+      after = await recurringBarBox();
+      written = await recurringDue();
+      stableReads = written === due && sameBox(before, after) ? stableReads + 1 : 0;
+      return stableReads >= 5;
+    },
+    () => `widened row accepted a resize: due=${JSON.stringify(written)} before=${JSON.stringify(before)} after=${JSON.stringify(after)}`,
+    { timeout: 15000, interval: 400 },
+  );
+  expect(written).toBe(due);
+}
+
 /** Resize the recurring task's authored end edge through SVAR's real mouse path. */
 async function resizeRecurringEnd(days: number): Promise<{ pxPerDay: number; beforeWidth: number }> {
   return browser.execute((args) => {
@@ -770,42 +849,17 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     expect(row.pieceStates).not.toContain("og-instance-projected");
   });
 
-  it("keeps an authored recurring overlay row editable while the family is disabled", async () => {
-    // Put every recorded occurrence inside the authored scheduled→due span.
-    // The pieces must become overlays on the ordinary task bar: no derived
-    // envelope, but occupancyRuns still present — the exact regression case.
+  it("should keep a recurring task's due date when its row is widened past it by full-length occurrences", async () => {
+    // Given every recorded occurrence sits inside the task's own span, so each
+    // full-length occurrence reaches past the task's due (2026-03-02 → 03-24).
     await setRecurringDue("2026-03-24");
-    let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: true, pieceStates: [], indicativeCount: 0, spineCount: 0 };
-    await waitUntilOrExplain(
-      async () => {
-        await activateBaseLeaf();
-        row = await recurringRowState();
-        return (
-          row.found
-          && !row.hasEnvelope
-          && row.pieceStates.includes("og-instance-completed")
-          && row.pieceStates.includes("og-instance-skipped")
-          && row.pieceStates.includes("og-instance-materialized")
-        );
-      },
-      () => `recorded pieces never became authored-span overlays; last: ${JSON.stringify(row)}`,
-      { timeout: 20000 },
-    );
-    expect(await recurringDue()).toBe("2026-03-24");
+    const widened = await waitForRecurringRowWiderThan(23);
 
-    const drag = await resizeRecurringEnd(2);
-    expect(drag.pxPerDay).toBeGreaterThan(0);
-    expect(drag.beforeWidth).toBeGreaterThan(0);
-    let due: string | null = null;
-    await waitUntilOrExplain(
-      async () => {
-        due = await recurringDue();
-        return due === "2026-03-26";
-      },
-      () => `authored overlay resize did not persist: due=${JSON.stringify(due)}`,
-      { timeout: 15000, interval: 300 },
-    );
-    expect(due).toBe("2026-03-26");
+    // When the user drags the row's end two days later.
+    await resizeRecurringEnd(2);
+
+    // Then the row stays put and the task keeps its due date.
+    await expectRecurringRowRefusedResize(widened, "2026-03-24");
   });
 
   it("renders read-only time-entry event rows that refuse a drag", async () => {
