@@ -404,6 +404,17 @@ edited or corrupted end time triggers it. Found while verifying the Gantt
 against TaskNotes 5.2.0; check TaskNotes' handling at that time before
 matching it.
 
+### P3 — Nothing ties the docs' verified TaskNotes version to the e2e pin (2026-12-09)
+
+`website/docs/features/calendar-items.md` names the verified TaskNotes release
+by hand under `#verified-tasknotes-version`, while `test/wdio/tasknotes-pin.json`
+names the release the suite runs. Each bump edits both, and nothing fails if
+they drift. A jest case beside `test/unit/tasknotesPin.test.ts` that reads the
+pin and requires the docs section to name the same release would derive the
+docs from the pin; write and review it with the ATDD skills. The docs now name
+the release once, so one literal is left to guard. Raised by the layer-one
+review of the TaskNotes 5.2.0 pin.
+
 ### P2 — The release-note link gate checks repository links by URL shape, not existence (2026-09-25)
 
 `scripts/check-release-note-links.mjs` accepts a github.com issue, pull-request or commit link
