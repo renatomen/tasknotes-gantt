@@ -224,10 +224,30 @@ function materializedFacts(
     if (child.parentKey !== parentKey) continue;
     const scheduled = scheduledForModel(child.task.scheduled, timezone);
     const placed = scheduled ? placementDay(scheduled, timezone) : child.identity;
-    if (!isRealCalendarDay(placed) || placed < window.startDate || placed >= window.endDateExclusive) continue;
-    facts.push({ day: placed, start: placed, state: 'materialized', identity: child.identity, notePath: child.task.path });
+    if (!isRealCalendarDay(placed)) continue;
+    for (const day of windowDaysThrough(placed, childDueDay(child.task, timezone), window)) {
+      facts.push({ day, start: placed, state: 'materialized', identity: child.identity, notePath: child.task.path });
+    }
   }
   return facts;
+}
+
+function childDueDay(task: TaskNotesTaskInfo, timezone: string): LocalDay | undefined {
+  const due = calendarDate(asDateString(task.due), timezone);
+  return due ? placementDay(due, timezone) : undefined;
+}
+
+/**
+ * The in-window days from `first` through `last` inclusive. A missing or
+ * earlier `last` leaves the single day `first`; the window bounds the walk, so
+ * a far-off due date cannot run it long.
+ */
+function windowDaysThrough(first: LocalDay, last: LocalDay | undefined, window: CalendarDerivationWindow): LocalDay[] {
+  const end = last !== undefined && isRealCalendarDay(last) && last > first ? last : first;
+  const days: LocalDay[] = [];
+  const from = first > window.startDate ? first : window.startDate;
+  for (let day = from; day <= end && day < window.endDateExclusive; day = shiftLocalDay(day, 1)) days.push(day);
+  return days;
 }
 
 /** On a shared day the later-starting instance wins; instances starting together fall back to state precedence. */

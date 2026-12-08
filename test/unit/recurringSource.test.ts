@@ -349,6 +349,22 @@ describe('recurringSource — materialized occurrences', () => {
     expect(batch.occupancyByTaskPath.has(materializedNote.path)).toBe(false);
   });
 
+  it('should occupy a materialized instance from its own scheduled day through its own due day', async () => {
+    const ownDates = { ...materializedNote, scheduled: '2026-01-13', due: '2026-01-17' };
+    const states = await collectStates(
+      [weeklyTask({ scheduled: '2026-01-06', due: '2026-01-08' }), ownDates],
+      {},
+      { resolveTaskReference },
+    );
+
+    expect(states).toEqual([
+      ...instanceDays('2026-01-06', '2026-01-08', 'next'),
+      ...instanceDays('2026-01-13', '2026-01-17', 'materialized'),
+      ...instanceDays('2026-01-20', '2026-01-22', 'projected'),
+      ...instanceDays('2026-01-27', '2026-01-29', 'projected'),
+    ]);
+  });
+
   it('replaces a recorded instance too when its date is materialized', async () => {
     const states = await collectStates(
       [weeklyTask({ complete_instances: ['2026-01-13'] }), materializedNote],
