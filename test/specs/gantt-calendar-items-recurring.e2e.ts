@@ -561,6 +561,32 @@ async function waitForRowWiderThan(notePath: string, days: number): Promise<RowG
   return geometry!;
 }
 
+/** Wait until a row's bar is on the chart. */
+async function waitForRowDrawn(notePath: string): Promise<void> {
+  await waitUntilOrExplain(
+    async () => {
+      await activateBaseLeaf();
+      return (await rowGeometry(notePath)) !== null;
+    },
+    () => `${notePath} never appeared on the chart`,
+    { timeout: 20000 },
+  );
+}
+
+/** Poll the note's scheduled date until it reads `expected`; return the last value read. */
+async function scheduledOnceItSettles(notePath: string, expected: string): Promise<string | null> {
+  let scheduled: string | null = null;
+  await waitUntilOrExplain(
+    async () => {
+      scheduled = (await taskDates(notePath)).scheduled;
+      return scheduled === expected;
+    },
+    () => `${notePath} scheduled never became ${expected}; last: ${JSON.stringify(scheduled)}`,
+    { timeout: 15000, interval: POLL_INTERVAL_MS },
+  );
+  return scheduled;
+}
+
 /** Reads, POLL_INTERVAL_MS apart, a refused drag must hold still for: about two seconds. */
 const REFUSAL_WINDOW_READS = 5;
 const POLL_INTERVAL_MS = 400;
@@ -1082,6 +1108,19 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     // stretch spec pins the other half: a piece-bearing bar hides it.)
     expect(row.progressRendered).toBe(true);
     expect(row.progressDisplay).toBe("block");
+  });
+
+  it("should move a recurring task whose occurrences stay inside its own dates when dragged by its label", async () => {
+    // Given a recurring task whose only recorded occurrence sits on its own
+    // scheduled day, so its row is drawn from the task's own dates.
+    await switchBase(TORN_BASE);
+    await waitForRowDrawn(TORN_OVERLAY_NOTE);
+
+    // When the user drags the row two days later by its label.
+    await dragRow(TORN_OVERLAY_NOTE, "label", 2);
+
+    // Then the task's scheduled date moves by those two days.
+    expect(await scheduledOnceItSettles(TORN_OVERLAY_NOTE, "2026-03-04")).toBe("2026-03-04");
   });
 
   it("should run a cut instance's overrun line to the end of its real due day", async () => {
