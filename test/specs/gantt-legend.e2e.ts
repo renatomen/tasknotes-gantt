@@ -2770,7 +2770,6 @@ describe("Gantt (OG) context-aware legend", () => {
     await remountMaximizedFixture();
   }
 
-  // LAST test: it deliberately leaves another leaf active.
   it("should explain the overrun mark with a square inside the end of a cut instance", async () => {
     await openLegend();
     let square: LegendOverrunSquare = "none";
@@ -2801,6 +2800,7 @@ describe("Gantt (OG) context-aware legend", () => {
     expect(rows).not.toContain("occurrence-series-spine");
   });
 
+  // LAST test: it deliberately leaves another leaf active.
   it("deactivates Legend without focusing its hidden trigger when another leaf becomes active", async () => {
     await openLegend();
     await browser.executeObsidian(async ({ app }) => {

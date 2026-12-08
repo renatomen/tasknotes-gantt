@@ -953,8 +953,9 @@
   }
 
   /*
-   * Recurring-instance occupancy pieces (calendar-view union): one whole-day
-   * piece per instance inside the row's envelope; the gaps stay unpainted so
+   * Recurring-instance occupancy pieces (calendar-view union): one piece per
+   * instance, from its scheduled day through its due day (cut where the next
+   * instance starts), inside the row's envelope; the gaps stay unpainted so
    * the non-working shading reads through. Colours are theme variables
    * (accent + backgrounds), so every state reads in light and dark. The base
    * fill follows the bar's treatment (--og-ghost-fill) like the ghost pieces.
