@@ -258,15 +258,13 @@ interface RunIdentity {
 const MS_PER_DAY = 86_400_000;
 
 /** UTC midnight of a local-day key: whole-day arithmetic with no DST drift. */
-function isoDayUtcMs(iso: string): number {
+export function isoDayUtcMs(iso: string): number {
   const [year, month, day] = iso.split('-').map(Number) as [number, number, number];
   return Date.UTC(year, month - 1, day);
 }
 
 function addDaysIso(iso: string, days: number): string {
-  let day = iso;
-  for (let i = 0; i < days; i += 1) day = nextDayIso(day);
-  return day;
+  return new Date(isoDayUtcMs(iso) + days * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
 /** One occupancy piece's render box plus its instance identity. */
@@ -361,13 +359,9 @@ function localDayIso(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function nextDayIso(iso: string): string {
-  const [year, month, day] = iso.split('-').map(Number) as [number, number, number];
-  const shifted = new Date(Date.UTC(year, month - 1, day) + 86_400_000);
-  const y = shifted.getUTCFullYear();
-  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(shifted.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+/** The local-day key one day after `iso`. */
+export function nextDayIso(iso: string): string {
+  return addDaysIso(iso, 1);
 }
 
 function isoToLocalDate(iso: string): Date {

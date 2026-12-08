@@ -14,7 +14,13 @@
 import type { RenderInstance } from '../controller/InstanceExpansion';
 import { isoToLocalDate, isoToLocalEndOfDay, localIso } from '../controller/calendar/stretch';
 import type { CalendarOccupancy } from '../datasource/calendarItems';
-import { PLAIN_OCCUPANCY_STATE, type OccupancyPiece, type OccupancyRunSpan } from '../render/segmentLayout';
+import {
+  PLAIN_OCCUPANCY_STATE,
+  isoDayUtcMs,
+  nextDayIso,
+  type OccupancyPiece,
+  type OccupancyRunSpan,
+} from '../render/segmentLayout';
 
 export { PLAIN_OCCUPANCY_STATE };
 
@@ -122,14 +128,6 @@ function inclusiveDayCount(startIso: string, endIso: string): number {
   return Math.round((isoDayUtcMs(endIso) - isoDayUtcMs(startIso)) / 86_400_000) + 1;
 }
 
-function isoDayUtcMs(iso: string): number {
-  const [year, month, day] = iso.split('-').map(Number) as [number, number, number];
-  return Date.UTC(year, month - 1, day);
-}
-
-function dayAfter(iso: string): string {
-  return new Date(isoDayUtcMs(iso) + 86_400_000).toISOString().slice(0, 10);
-}
 
 /**
  * Whole-day runs for the piece layer. Consecutive days of one recurring
@@ -159,7 +157,7 @@ function cutsShort(previous: CalendarOccupancy, entry: CalendarOccupancy): boole
     previous.instanceDue > previous.day &&
     entry.family === 'recurring-instance' &&
     entry.itemId !== previous.itemId &&
-    entry.day === dayAfter(previous.day)
+    entry.day === nextDayIso(previous.day)
   );
 }
 
@@ -170,7 +168,7 @@ function continuesInstance(previous: CalendarOccupancy, entry: CalendarOccupancy
     previous.itemId === entry.itemId &&
     previous.stateClass === entry.stateClass &&
     previous.notePath === entry.notePath &&
-    entry.day === dayAfter(previous.day)
+    entry.day === nextDayIso(previous.day)
   );
 }
 
