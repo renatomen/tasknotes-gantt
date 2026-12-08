@@ -73,6 +73,6 @@ EXAMPLE (parent = one-line heading; details/thanks as single-line sub-bullets)
 ## Changed
 
 - **The Gantt is now verified against TaskNotes 5.2.0.**
-  - Nothing in TaskNotes 5.2.0 changes how the Gantt reads, places or edits tasks, so no Gantt change was needed.
+  - The Gantt needed no changes for TaskNotes 5.2.0.
 
 ## Fixed
