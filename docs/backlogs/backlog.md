@@ -391,6 +391,19 @@ comparison to ignore sub-pixel ties (the label covers a square only when it
 reaches past the square's left edge by a visible amount), written and reviewed
 with the ATDD skills. Found while verifying the Gantt against TaskNotes 5.2.0.
 
+### P3 — The Gantt drops a time entry whose end cannot be read; TaskNotes 5.2.0 keeps it (2026-12-09)
+
+TaskNotes 5.2.0's `withValidDates` in `src/bases/calendarModelEvents.ts` now
+keeps a time entry whose `endTime` cannot be read, with its end cleared,
+because calendar edits address entries by index (its fix for
+callumalpass/tasknotes#2810). The Gantt's `projectTask` in
+`src/datasource/calendarItems/recurringModelCalendar.ts` still drops such an
+entry, as TaskNotes 5.1.2 did, so a malformed end hides that entry from the
+Gantt's time-entry row while TaskNotes' calendar keeps it. Only a hand-
+edited or corrupted end time triggers it. Found while verifying the Gantt
+against TaskNotes 5.2.0; check TaskNotes' handling at that time before
+matching it.
+
 ### P2 — The release-note link gate checks repository links by URL shape, not existence (2026-09-25)
 
 `scripts/check-release-note-links.mjs` accepts a github.com issue, pull-request or commit link
