@@ -229,6 +229,8 @@ function isEntryApplicable(
       return context.showDateIndicators;
     case 'occurrence-overrun':
       return hasRecurring(context);
+    case 'occurrence-series-spine':
+      return context.externalCalendarsEnabled;
     default:
       return true;
   }
@@ -414,28 +416,11 @@ function contextAwareOccurrenceSampleFor(
       };
     }
     case 'occurrence-series-spine':
-      return occurrenceSeriesSpineSample(context, kind, classTokens);
     case 'occurrence-external':
       return externalOccurrenceSample(context, kind, classTokens);
     default:
       return null;
   }
-}
-
-function occurrenceSeriesSpineSample(
-  context: GanttLegendContext,
-  kind: LegendSampleKind,
-  classTokens: string[],
-): LegendSampleDescriptor {
-  const externalOnly = !hasRecurring(context) && context.externalCalendarsEnabled;
-  const color = externalOnly
-    ? (context.externalOccurrenceColor ?? representativeUnclassifiedBarGhostFill(context))
-    : representativeBarBodyColor(context);
-  return {
-    kind,
-    classTokens,
-    ...(color ? { cssVariables: { '--og-ghost-fill': color } } : {}),
-  };
 }
 
 function externalOccurrenceSample(

@@ -611,6 +611,15 @@ async function closeLegend(): Promise<void> {
   });
 }
 
+/** The legend's rows, by the semantic each explains. */
+async function legendRowIds(): Promise<string[]> {
+  return browser.execute(() =>
+    Array.from(document.querySelectorAll(".og-gantt-legend [data-semantic-id]")).map(
+      (row) => row.getAttribute("data-semantic-id") ?? "",
+    ),
+  );
+}
+
 /** Where the Overrun row's sample draws its square: inside the cut end of its instance, elsewhere, or nowhere. */
 type LegendOverrunSquare = "inside-cut-end" | "misplaced" | "none";
 
@@ -1913,16 +1922,6 @@ describe("Gantt (OG) context-aware legend", () => {
     expect(fallback?.paintWidth).toBeGreaterThan(0);
     expect(fallback?.background).toBe(EXPECTED_DEFAULT_CHILD_FILL);
     expect(fallback?.stripContent).toBe("none");
-
-    await openLegend();
-    const legendSpineColor = await browser.execute(() => {
-      const spine = document.querySelector<HTMLElement>(
-        '[data-semantic-id="occurrence-series-spine"] .og-series-spine',
-      );
-      return spine ? getComputedStyle(spine).borderTopColor : null;
-    });
-    expect(legendSpineColor).toBe(EXPECTED_DEFAULT_CHILD_FILL);
-    await closeLegend();
   });
 
   it("updates estimate and non-working-time explanations from independent view settings", async () => {
@@ -2785,6 +2784,21 @@ describe("Gantt (OG) context-aware legend", () => {
     }
 
     expect(square).toBe("inside-cut-end");
+  });
+
+  it("should leave the series spine out when only recurring tasks are shown", async () => {
+    await openLegend();
+    let rows: string[] = [];
+    try {
+      await browser.waitUntil(
+        async () => (rows = await legendRowIds()).includes("occurrence-overrun"),
+        { timeout: 8000, timeoutMsg: "the legend never listed its occurrence rows" },
+      );
+    } finally {
+      await closeLegend();
+    }
+
+    expect(rows).not.toContain("occurrence-series-spine");
   });
 
   it("deactivates Legend without focusing its hidden trigger when another leaf becomes active", async () => {

@@ -521,33 +521,6 @@ describe('buildLegendCatalog', () => {
     }
   });
 
-  it('defers a recurring series spine to the production accent in strip-only mode', () => {
-    const context = baseContext({
-      taskNotesPresent: true,
-      barFillSource: 'none',
-      barStripSource: 'status',
-      statusColors: [{ value: 'Doing', color: '#2563eb', isCompleted: false }],
-      calendarItems: { ...baseContext().calendarItems, showRecurring: true },
-    });
-
-    expect(
-      entry(context, 'occurrence-series-spine').sample.cssVariables?.['--og-ghost-fill'],
-    ).toBeUndefined();
-  });
-
-  it('paints a recurring series spine with the owned fill representative', () => {
-    const context = baseContext({
-      taskNotesPresent: true,
-      barFillSource: 'status',
-      statusColors: [{ value: 'Doing', color: '#2563eb', isCompleted: false }],
-      calendarItems: { ...baseContext().calendarItems, showRecurring: true },
-    });
-
-    expect(
-      entry(context, 'occurrence-series-spine').sample.cssVariables?.['--og-ghost-fill'],
-    ).toBe('#2563eb');
-  });
-
   it('uses the production default child fill when both bar channels are off', () => {
     const context = baseContext({
       taskNotesPresent: true,
@@ -559,9 +532,6 @@ describe('buildLegendCatalog', () => {
     expect(entry(context, 'bar-treatment').sample.cssVariables?.['--og-ghost-fill']).toBe(
       '#1f6feb',
     );
-    expect(
-      entry(context, 'occurrence-series-spine').sample.cssVariables?.['--og-ghost-fill'],
-    ).toBe('#1f6feb');
   });
 
   it('derives recorded recurring occupancy only from the recurring family and recorded states', () => {
@@ -824,6 +794,23 @@ describe('buildLegendCatalog — overrun of a cut instance', () => {
 
   it('should leave the overrun mark out when no recurring task can be drawn', () => {
     expect(listsRow(baseContext({ externalCalendarsEnabled: true }), 'occurrence-overrun')).toBe(false);
+  });
+});
+
+describe('buildLegendCatalog — series spine of an external calendar series', () => {
+  it('should leave the series spine out when only recurring tasks are shown', () => {
+    expect(listsRow(showingRecurringTasks(), 'occurrence-series-spine')).toBe(false);
+  });
+
+  it('should paint the series spine in the external colour when recurring tasks are shown too', () => {
+    const context = showingRecurringTasks({
+      externalCalendarsEnabled: true,
+      externalOccurrenceColor: '#0ea5e9',
+      barFillSource: 'status',
+      statusColors: [{ value: 'Doing', color: '#2563eb', isCompleted: false }],
+    });
+
+    expect(entry(context, 'occurrence-series-spine').sample.cssVariables?.['--og-ghost-fill']).toBe('#0ea5e9');
   });
 });
 
