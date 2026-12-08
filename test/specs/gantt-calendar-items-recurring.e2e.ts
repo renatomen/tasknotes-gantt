@@ -474,13 +474,17 @@ async function calendarItemFootprint(): Promise<{ pieces: number; events: number
 
 /** Make every recorded occurrence fall inside the task's authored span. */
 async function setRecurringDue(due: string): Promise<void> {
+  await setDue(RECURRING_NOTE, due);
+}
+
+async function setDue(notePath: string, due: string): Promise<void> {
   await browser.executeObsidian(async ({ app }, args) => {
     const file = app.vault.getAbstractFileByPath(args.notePath);
     if (!file) throw new Error(`${args.notePath} missing`);
     await app.fileManager.processFrontMatter(file as never, (frontmatter: Record<string, unknown>) => {
       frontmatter.due = args.due;
     });
-  }, { notePath: RECURRING_NOTE, due });
+  }, { notePath, due });
 }
 
 /** A note's persisted task dates, read from the note cache. */
@@ -563,14 +567,18 @@ async function waitForRowWiderThan(notePath: string, days: number): Promise<RowG
   return geometry!;
 }
 
-/** Wait until the torn row's recorded occurrence overlays it, so a drag reaches an overlay row. */
-async function waitForTornOverlayOccurrence(): Promise<void> {
+/**
+ * Wait until the torn row's recorded occurrence overlays it, so a drag reaches
+ * an overlay row; with `dueDrawn`, also until an authored due has closed its torn end.
+ */
+async function waitForTornOverlayOccurrence({ dueDrawn = false } = {}): Promise<void> {
   let row: TornOverlayRow = ABSENT_TORN_OVERLAY_ROW;
   await waitUntilOrExplain(
     async () => {
       await activateBaseLeaf();
       row = await tornOverlayRow();
-      return row.found && row.pieceMaskImages.length > 0 && row.wrapperClass.includes("og-occupancy-overlay");
+      const overlaid = row.found && row.pieceMaskImages.length > 0 && row.wrapperClass.includes("og-occupancy-overlay");
+      return overlaid && (!dueDrawn || !row.torn);
     },
     () => `the recorded occurrence never overlaid ${TORN_OVERLAY_NOTE}; last: ${JSON.stringify(row)}`,
     { timeout: 20000 },
@@ -1135,6 +1143,21 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
     // stretch spec pins the other half: a piece-bearing bar hides it.)
     expect(row.progressRendered).toBe(true);
     expect(row.progressDisplay).toBe("block");
+  });
+
+  it("should move a recurring task's due date when its row stays inside its own dates and its end is dragged", async () => {
+    // Given a recurring task due 2026-03-06 whose only recorded occurrence sits
+    // on its own scheduled day, so the occurrence overlays a row drawn from the
+    // task's own dates.
+    await switchBase(TORN_BASE);
+    await setDue(TORN_OVERLAY_NOTE, "2026-03-06");
+    await waitForTornOverlayOccurrence({ dueDrawn: true });
+
+    // When the user drags the row's end two days later.
+    await dragRow(TORN_OVERLAY_NOTE, "end", 2);
+
+    // Then the task's due date moves by those two days.
+    expect(await dateOnceItSettles(TORN_OVERLAY_NOTE, "due", "2026-03-08")).toBe("2026-03-08");
   });
 
   it("should move a recurring task whose occurrences stay inside its own dates when dragged by its label", async () => {
