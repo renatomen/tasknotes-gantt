@@ -376,6 +376,21 @@ view, or state the image fetch in the disclosure, in both the README and
 Raised by the cross-model peer on the 0.1.0-beta.12 version commit; it
 predates that commit, so it is recorded here as a separate concern.
 
+### P2 — The overrun-label e2e check fails on a sub-pixel tie on this machine (2026-12-09)
+
+"should keep the bar's label from reaching over an overrun square" in
+`test/specs/gantt-calendar-items-recurring.e2e.ts` fails every local run on
+the maintainer's Windows machine, on TaskNotes 5.1.2 and 5.2.0 alike, while
+CI's e2e job passes it. The label is drawn correctly: its `max-width` ends it
+exactly at the first square's left edge. Measured on 2026-12-09, the label's
+right edge was 868.5714731 px and the square's left edge 868.5714722 px, so the
+spec's strict `square.left < labelRect.right` reads a 0.000001 px float tie as
+"covers-a-square". The bar is 19,470 px wide, so the percentage-based limit
+lands on a fractional pixel that depends on the window width. Fix the
+comparison to ignore sub-pixel ties (the label covers a square only when it
+reaches past the square's left edge by a visible amount), written and reviewed
+with the ATDD skills. Found while verifying the Gantt against TaskNotes 5.2.0.
+
 ### P2 — The release-note link gate checks repository links by URL shape, not existence (2026-09-25)
 
 `scripts/check-release-note-links.mjs` accepts a github.com issue, pull-request or commit link
