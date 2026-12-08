@@ -1434,16 +1434,18 @@ format them. Its downloadable language packs are off in ordinary builds; leave
 them out here too, since this plugin promises no network access.
 
 Things to settle when this is picked up:
-- The task context menu and the task editor are TaskNotes' own
-  (`src/bases/taskNotesInteractions.ts` calls its menu and modal, and
-  `src/bases/svarInterceptors.ts` suppresses SVAR's editor), so TaskNotes'
-  language setting translates them, not this plugin's. Decide whether the
-  Gantt follows TaskNotes' chosen language so the two never disagree.
-- SVAR's own strings, such as grid headers and the timeline scale, need SVAR's
-  locale packages. `@svar-ui/core-locales` and `@svar-ui/editor-locales` ship
-  es and ru, but the installed `@svar-ui/gantt-locales` 2.8.3 and
-  `@svar-ui/grid-locales` ship only en and cn, so the Gantt and grid strings
-  would need our own catalogue or an upstream contribution.
+- Start with an inventory of who owns each visible string, because the owner
+  decides who translates it. The plugin supplies its own text, including
+  fallback labels and scale formats that sit inside the grid and timeline.
+  TaskNotes owns its task menu and editor, which the Gantt opens instead of
+  SVAR's, so TaskNotes' language setting translates those. The Base supplies
+  column names, which stay as the user wrote them. SVAR supplies the rest.
+  Decide whether the Gantt follows TaskNotes' chosen language so the two
+  never disagree.
+- For the SVAR share: `@svar-ui/core-locales` and `@svar-ui/editor-locales`
+  ship es and ru, but the installed `@svar-ui/gantt-locales` 2.8.3 and
+  `@svar-ui/grid-locales` ship only en and cn, so those strings would need our
+  own catalogue or an upstream contribution.
 - Date and duration display should follow the chosen language, through the same
   formatting path the views already use.
 - Settings, notices, modals and commands are the plugin's own strings and the
