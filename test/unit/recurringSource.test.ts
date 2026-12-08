@@ -155,6 +155,17 @@ describe('recurringSource — full-length instances', () => {
     ]);
   });
 
+  it('should draw each instance as a single day when the series has no due date', async () => {
+    const states = await collectStates([weeklyTask({ scheduled: '2026-01-06', due: undefined })]);
+
+    expect(states).toEqual([
+      ['2026-01-06', 'next'],
+      ['2026-01-13', 'projected'],
+      ['2026-01-20', 'projected'],
+      ['2026-01-27', 'projected'],
+    ]);
+  });
+
   it('should draw each instance as a single day when its due date falls before its scheduled date', async () => {
     const states = await collectStates([weeklyTask({ scheduled: '2026-01-06', due: '2026-01-02' })]);
 
