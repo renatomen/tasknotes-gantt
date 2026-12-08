@@ -879,6 +879,8 @@ before fixing; if confirmed, list it with the known differences under
 `#verified-tasknotes-version`. The maintainer ruled on 2026-12-04 that it is
 a separate concern for its own PR. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
+Peer review of the TaskNotes 5.2.0 pin (2026-12-09) raised it again against
+5.2.0's `CalendarView.ts`.
 
 ### P2 — A Gantt drag of a completion-anchored recurring task keeps its recorded instances (2026-12-03)
 
@@ -996,6 +998,8 @@ with the known differences under `#verified-tasknotes-version`. The
 maintainer ruled on 2026-12-04 that findings of this kind are recorded, not
 fixed, in that PR. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
+Peer review of the TaskNotes 5.2.0 pin (2026-12-09) raised it again against
+5.2.0's `calendarModelEvents.ts`.
 
 ### P3 — Make the self-write burst mock honour the forwarded path (2026-12-04)
 
