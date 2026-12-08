@@ -528,6 +528,21 @@ function spannedDays(geometry: RowGeometry | null): number {
   return geometry ? Math.round(geometry.width / geometry.pxPerDay) : 0;
 }
 
+/** Wait until TaskNotes' recurrence facts have reached the chart: the recorded occurrences are drawn. */
+async function waitForRecordedOccurrences(): Promise<void> {
+  const recorded = ["og-instance-completed", "og-instance-skipped", "og-instance-materialized"];
+  let row: RecurringRowState = { found: false, hasRecurringCue: false, hasEnvelope: false, pieceStates: [], indicativeCount: 0, spineCount: 0 };
+  await waitUntilOrExplain(
+    async () => {
+      await activateBaseLeaf();
+      row = await recurringRowState();
+      return row.found && recorded.every((state) => row.pieceStates.includes(state));
+    },
+    () => `recorded occurrences never reached the chart; last: ${JSON.stringify(row)}`,
+    { timeout: 20000 },
+  );
+}
+
 /** Wait until a row spans more than `days` and holds still; return where it sits. */
 async function waitForRowWiderThan(notePath: string, days: number): Promise<RowGeometry> {
   let settledReads = 0;
@@ -879,6 +894,7 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
   it("should keep a recurring task's due date when its row is widened past it by full-length occurrences", async () => {
     // Given every recorded occurrence sits inside the task's own span, so each
     // full-length occurrence reaches past the task's due (2026-03-02 → 03-24).
+    await waitForRecordedOccurrences();
     await setRecurringDue(WIDENED_DUE);
     const widened = await waitForRowWiderThan(RECURRING_NOTE, AUTHORED_SPAN_DAYS);
 
