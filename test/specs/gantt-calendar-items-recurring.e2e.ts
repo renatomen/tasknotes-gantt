@@ -908,6 +908,7 @@ describe("Gantt (OG) calendar items — recurring occupancy + time-entry rows", 
       { timeout: 20000 },
     );
     expect([row.indicativeCount, row.spineCount]).toEqual([row.pieceStates.length, 0]);
+    expect(row.hasRecurringCue).toBe(true);
   });
 
   it("cuts a torn occupancy-OVERLAY row at its wrapper and keeps its progress", async () => {
