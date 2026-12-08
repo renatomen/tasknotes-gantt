@@ -1591,6 +1591,9 @@ describe('taskStateKey — composite sub-key components', () => {
     // A materialized occurrence's backing note decides where a piece click lands;
     // without this the piece keeps opening the note it used to point at.
     notePath: [run({ notePath: 'a.md' }), run({ notePath: 'b.md' })],
+    // A cut instance's due day decides how far its overrun line runs; a due
+    // edit that leaves the owned days alone must still redraw the line.
+    overrunEnd: [run({ overrunEnd: '2026-04-20' }), run({ overrunEnd: '2026-04-21' })],
   };
 
   it.each(Object.entries(OCCUPANCY_RUN))(

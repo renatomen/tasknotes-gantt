@@ -79,8 +79,11 @@ function occ(day: string, stateClass: string, notePath?: string): CalendarOccupa
   };
 }
 
-/** One recurring instance's owned days, `first` through `last`, every day naming the instance that starts on `first`. */
-function instanceOcc(first: string, last: string, stateClass: string): CalendarOccupancy[] {
+/**
+ * One recurring instance's owned days, `first` through `last`, every day naming
+ * the instance that starts on `first`; `due` is the instance's real due day.
+ */
+function instanceOcc(first: string, last: string, stateClass: string, due: string = last): CalendarOccupancy[] {
   const entries: CalendarOccupancy[] = [];
   for (let day = new Date(`${first}T00:00:00Z`); day <= new Date(`${last}T00:00:00Z`); day.setUTCDate(day.getUTCDate() + 1)) {
     entries.push({
@@ -89,6 +92,7 @@ function instanceOcc(first: string, last: string, stateClass: string): CalendarO
       day: day.toISOString().slice(0, 10),
       minutes: null,
       stateClass,
+      ...(due > first ? { instanceDue: due } : {}),
     });
   }
   return entries;
@@ -116,6 +120,20 @@ describe('buildSvarTasks — full-length recurring instances', () => {
       { startDate: '2026-01-13', days: 4, stateClass: 'projected', notePath: undefined },
       { startDate: '2026-01-20', days: 4, stateClass: 'projected', notePath: undefined },
       { startDate: '2026-01-27', days: 4, stateClass: 'projected', notePath: undefined },
+    ]);
+  });
+
+  it('should carry the real due day of an instance the next instance cuts short', () => {
+    const row = recurringRow([
+      ...instanceOcc('2026-01-06', '2026-01-12', 'next', '2026-01-16'),
+      ...instanceOcc('2026-01-13', '2026-01-19', 'projected', '2026-01-23'),
+      ...instanceOcc('2026-01-20', '2026-01-30', 'projected'),
+    ]);
+
+    expect(row.custom.occupancyRuns?.map((run) => [run.startDate, run.overrunEnd])).toEqual([
+      ['2026-01-06', '2026-01-16'],
+      ['2026-01-13', '2026-01-23'],
+      ['2026-01-20', undefined],
     ]);
   });
 });

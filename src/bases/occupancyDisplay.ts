@@ -131,11 +131,23 @@ function toOccupancyRuns(occupancy: readonly CalendarOccupancy[]): OccupancyRunS
     if (current && previous && continuesInstance(previous, entry)) {
       current.days += 1;
     } else {
+      if (current && previous && cutsShort(previous, entry)) current.overrunEnd = previous.instanceDue;
       runs.push({ startDate: entry.day, days: 1, stateClass: entry.stateClass, notePath: entry.notePath });
     }
     previous = entry;
   }
   return runs;
+}
+
+/** `entry` is another instance taking over the day after `previous`, whose own due day lies further on. */
+function cutsShort(previous: CalendarOccupancy, entry: CalendarOccupancy): boolean {
+  return (
+    previous.instanceDue !== undefined &&
+    previous.instanceDue > previous.day &&
+    entry.family === 'recurring-instance' &&
+    entry.itemId !== previous.itemId &&
+    entry.day === dayAfter(previous.day)
+  );
 }
 
 function continuesInstance(previous: CalendarOccupancy, entry: CalendarOccupancy): boolean {
@@ -165,6 +177,6 @@ export function resolveOccupancyActivationPath(
 export function occupancyRunsKey(runs: readonly OccupancyRunSpan[] | undefined): string {
   if (!runs?.length) return '';
   return runs
-    .map((run) => `${run.startDate}~${run.days}~${run.stateClass ?? ''}~${run.notePath ?? ''}`)
+    .map((run) => `${run.startDate}~${run.days}~${run.stateClass ?? ''}~${run.notePath ?? ''}~${run.overrunEnd ?? ''}`)
     .join('|');
 }

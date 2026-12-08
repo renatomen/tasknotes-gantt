@@ -188,6 +188,8 @@ export interface OccupancyRunSpan extends GhostRunSpan {
   stateClass?: string;
   /** Backing note of a materialized instance; piece clicks open it. */
   notePath?: string;
+  /** The real due day of an instance the next instance cut short; the overrun runs to it. */
+  overrunEnd?: string;
 }
 
 /** One occupied whole-day segment; `day` is the piece's first local day. */
