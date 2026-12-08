@@ -611,6 +611,24 @@ async function closeLegend(): Promise<void> {
   });
 }
 
+/** Where the Overrun row's sample draws its square: inside the cut end of its instance, elsewhere, or nowhere. */
+type LegendOverrunSquare = "inside-cut-end" | "misplaced" | "none";
+
+async function legendOverrunSquare(): Promise<LegendOverrunSquare> {
+  return browser.execute((): LegendOverrunSquare => {
+    const sample = document.querySelector('[data-semantic-id="occurrence-overrun"]');
+    const instance = sample?.querySelector(".og-instance")?.getBoundingClientRect();
+    const square = sample?.querySelector(".og-overrun-square")?.getBoundingClientRect();
+    if (!instance || !square || square.width === 0) return "none";
+    const insideRightEnd =
+      square.right <= instance.right &&
+      square.left >= instance.right - square.width * 3 &&
+      square.top >= instance.top &&
+      square.bottom <= instance.bottom;
+    return insideRightEnd ? "inside-cut-end" : "misplaced";
+  });
+}
+
 interface LegendCalendarAxisCopy {
   estimateName: string | null;
   estimateMeaning: string | null;
@@ -2754,6 +2772,21 @@ describe("Gantt (OG) context-aware legend", () => {
   }
 
   // LAST test: it deliberately leaves another leaf active.
+  it("should explain the overrun mark with a square inside the end of a cut instance", async () => {
+    await openLegend();
+    let square: LegendOverrunSquare = "none";
+    try {
+      await browser.waitUntil(async () => (square = await legendOverrunSquare()) !== "none", {
+        timeout: 8000,
+        timeoutMsg: "the legend never drew an Overrun row with a square",
+      });
+    } finally {
+      await closeLegend();
+    }
+
+    expect(square).toBe("inside-cut-end");
+  });
+
   it("deactivates Legend without focusing its hidden trigger when another leaf becomes active", async () => {
     await openLegend();
     await browser.executeObsidian(async ({ app }) => {

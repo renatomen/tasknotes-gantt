@@ -50,6 +50,17 @@ function entry(context: GanttLegendContext, semanticId: GanttVisualSemanticId): 
   return found;
 }
 
+function listsRow(context: GanttLegendContext, semanticId: GanttVisualSemanticId): boolean {
+  return entries(context).some((candidate) => candidate.semanticId === semanticId);
+}
+
+const showingRecurringTasks = (overrides: Partial<GanttLegendContext> = {}): GanttLegendContext =>
+  baseContext({
+    taskNotesPresent: true,
+    calendarItems: { ...baseContext().calendarItems, showRecurring: true },
+    ...overrides,
+  });
+
 describe('buildLegendCatalog', () => {
   it('threads effective calendar fill, priority strip, and status icon paint into one composite sample', () => {
     const context = baseContext({
@@ -384,8 +395,10 @@ describe('buildLegendCatalog', () => {
     });
   });
 
-  it('shows the complete semantic catalogue in every gantt context', () => {
-    expect(entries(baseContext()).map((candidate) => candidate.semanticId)).toEqual(
+  it('should list the whole catalogue when every cue can be drawn', () => {
+    const everyCue = showingRecurringTasks({ externalCalendarsEnabled: true });
+
+    expect(entries(everyCue).map((candidate) => candidate.semanticId)).toEqual(
       [...GANTT_VISUAL_SEMANTIC_IDS],
     );
   });
@@ -804,6 +817,16 @@ describe('buildLegendCatalog', () => {
   });
 });
 
+describe('buildLegendCatalog — overrun of a cut instance', () => {
+  it('should explain the overrun mark when recurring tasks are shown', () => {
+    expect(listsRow(showingRecurringTasks(), 'occurrence-overrun')).toBe(true);
+  });
+
+  it('should leave the overrun mark out when no recurring task can be drawn', () => {
+    expect(listsRow(baseContext({ externalCalendarsEnabled: true }), 'occurrence-overrun')).toBe(false);
+  });
+});
+
 describe('legend semantic exhaustiveness', () => {
   it('gives every production-owned semantic an explanation and sample descriptor', () => {
     const expectedStyleBySemantic: Record<
@@ -830,6 +853,7 @@ describe('legend semantic exhaustiveness', () => {
       'occurrence-completed': { group: 'occurrences', sampleKind: 'bar' },
       'occurrence-skipped': { group: 'occurrences', sampleKind: 'bar' },
       'occurrence-materialized': { group: 'occurrences', sampleKind: 'bar' },
+      'occurrence-overrun': { group: 'occurrences', sampleKind: 'overrun' },
       'occurrence-external': { group: 'occurrences', sampleKind: 'bar' },
       'occurrence-series-spine': { group: 'occurrences', sampleKind: 'line' },
       'replicated-task': { group: 'structure', sampleKind: 'decoration' },
