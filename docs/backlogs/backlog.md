@@ -17,6 +17,21 @@ plausibly wanted. Lightweight alternative to opening GitHub issues prematurely (
 
 ## High priority
 
+### P1 — Next to tackle: an embedded Gantt shows nested scroll bars and clips its floating controls (2026-12-10)
+
+When the Gantt is a Bases view embedded in a note, several vertical scroll bars
+stack at its right edge, and the floating controls (fullscreen, zoom in and out
+and the rest) are clipped or hidden. The maintainer reported it with a
+screenshot on 2026-12-10, on an embed that showed the notice banner "7 undated
+parents kept to show their dated subtasks" at the top. The suspected cause is
+that banner: it adds height above the chart inside an embed whose height is
+fixed, so the chart overflows and both the embed and the chart scroll, pushing
+the controls out of the visible area. That is a guess and has not been checked;
+reproduce it in an embed first, with and without the banner
+(`src/bases/retainedAncestorNotice.ts`). Done means an embedded Gantt has one
+scroll area and its controls stay fully visible, with and without the banner,
+covered by an e2e check written and reviewed with the ATDD skills.
+
 ### Session driver: frozen pending reassessment (2026-12-06)
 The maintainer froze the session driver on 2026-12-06. It grew far past its goal: a
 loop that notices high context, has the session write a ce-handoff hand-over, starts a
