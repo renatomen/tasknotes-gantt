@@ -7,11 +7,17 @@ export interface TaskNotesZoneState {
   mdbaseTimeZone: string | undefined;
 }
 
+/** The slice of TaskNotes' running plugin that holds its vault time zone. */
+export interface TaskNotesPluginHandle {
+  settings: { vaultTimeZone: string };
+  vaultTimeZoneService: { collectionTimeZone: string | undefined };
+}
+
 /**
  * The raw plugin handle, shaped as TaskNotes 5.2.0 exposes it: the setting as
  * typed, and the mdbase.yaml zone already resolved by its VaultTimeZoneService.
  */
-export function startTaskNotes(state: TaskNotesZoneState): unknown {
+export function startTaskNotes(state: TaskNotesZoneState): TaskNotesPluginHandle {
   return {
     settings: { vaultTimeZone: state.settingTimeZone },
     vaultTimeZoneService: { collectionTimeZone: state.mdbaseTimeZone },
@@ -19,8 +25,8 @@ export function startTaskNotes(state: TaskNotesZoneState): unknown {
 }
 
 /** The user picks another zone in TaskNotes' "Vault time zone" setting. */
-export function changeSettingTimeZone(taskNotesPlugin: unknown, zone: string): void {
-  (taskNotesPlugin as { settings: { vaultTimeZone: string } }).settings.vaultTimeZone = zone;
+export function changeSettingTimeZone(taskNotesPlugin: TaskNotesPluginHandle, zone: string): void {
+  taskNotesPlugin.settings.vaultTimeZone = zone;
 }
 
 /** What the Gantt's plugin lookup returns when TaskNotes is not installed. */

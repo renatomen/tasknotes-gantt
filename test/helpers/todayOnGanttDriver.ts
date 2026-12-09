@@ -4,8 +4,6 @@ import { readVaultNow } from '../../src/datasource/vaultTimeZone';
  * Protocol driver for the today-line specs: the only place that knows how the
  * Gantt asks for "now". TaskNotes' side lives in the vault-zone driver.
  */
-export { noTaskNotes, startTaskNotes } from './taskNotesVaultZoneDriver';
-
 export function readTodayLine(taskNotesPlugin: unknown, instantIso: string): string {
   return wallClockOf(readVaultNow(taskNotesPlugin, new Date(instantIso)));
 }

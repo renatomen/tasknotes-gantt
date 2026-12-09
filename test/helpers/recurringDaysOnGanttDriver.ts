@@ -9,8 +9,9 @@ import type { TaskNotesTaskInfo } from '../../src/datasource/TaskNotesSource';
 
 /**
  * Protocol driver for the recurring-day specs: the only place that knows how
- * the Gantt turns TaskNotes' recurring tasks into occurrence days, and how it
- * reuses a batch while a source's epoch stands still.
+ * the Gantt turns TaskNotes' recurring tasks into occurrence days. Every read
+ * is a redraw: it re-provides the sources and, as CalendarItemSource.epoch
+ * promises its consumer, reuses a batch while the source's epoch is unchanged.
  */
 const DERIVATION_WINDOW = { startDate: '2026-03-01', endDateExclusive: '2026-03-15' } as const;
 
