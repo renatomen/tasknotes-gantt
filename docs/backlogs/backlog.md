@@ -53,6 +53,13 @@ it. A related case to cover with it: even with no banner, the floating
 controls are taller than the smallest height the settings allow (112 px), so a
 banner-free embed at that height clips them too (`src/bases/GanttContainer.css`,
 `src/bases/viewOptions.ts`); raised by the cross-model peer on this entry.
+The reviews of this entry raised more inputs for that unit. At default
+settings the controls also outgrow charts of three rows or fewer (four with
+collapse-all), overflow at the top where the embed cuts them, and sit under
+the full-screen and legend toggles. If banners count toward the cap, the
+smallest height with two banners leaves no room for a two-tier scale, so the
+check should pair the smallest height with stacked banners and confirm the
+last row can still be scrolled into view.
 Cover it with an e2e check written and reviewed with the ATDD skills.
 
 ### P2 — The Gantt has no way to jump to today (2026-12-10)
@@ -71,7 +78,10 @@ Both the control and the command must widen the displayed range to include
 today first. In an embed it depends on the controls being visible, so it
 lands after the embedded scroll-bar entry above. It was first parked as a
 toolbar jump-to-today control in `2026-06-21-002`; this entry replaces that
-parked line.
+parked line. The command needs a target rule when a note embeds two Gantts:
+the "Focus on task" command picks the first chart in the active leaf
+(`pickActiveFocusEntry`), so decide which embed the command scrolls and check
+the other keeps its position.
 
 ### Session driver: frozen pending reassessment (2026-12-06)
 The maintainer froze the session driver on 2026-12-06. It grew far past its goal: a
