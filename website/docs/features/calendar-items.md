@@ -191,9 +191,10 @@ hard version check is TaskNotes' general compatibility gate.
 TaskNotes 5.1 can give the vault its own time zone. The Gantt's today line
 follows it: with TaskNotes installed and a vault zone set, the line sits on the
 vault's day and time, as in TaskNotes' calendar. Without TaskNotes, or with no
-vault zone, it follows the device clock. Recurring days and a time that carries
-an explicit offset still use the device clock, so they can land on a different
-day than in TaskNotes' calendar when the two zones differ.
+vault zone, it follows the device clock. Recurring days, a time that carries
+an explicit offset, and the placeholder bar of a task with no dates still use
+the device clock, so they can land on a different day than in TaskNotes'
+calendar, or than the today line, when the two zones differ.
 
 Recurring **placement** follows that release's rules on every TaskNotes, so a 4.x
 calendar may show different days than the Gantt. The usual gaps:
