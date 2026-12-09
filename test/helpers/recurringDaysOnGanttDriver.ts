@@ -17,6 +17,7 @@ const DERIVATION_WINDOW = { startDate: '2026-03-01', endDateExclusive: '2026-03-
 export interface RecurringGantt {
   addDailyTask(firstScheduled: string): void;
   readFirstOccurrenceDay(): Promise<string>;
+  draw(): Promise<void>;
 }
 
 export function readDeviceDay(instantIso: string): string {
@@ -51,6 +52,9 @@ export function openGantt(taskNotesPlugin: unknown): RecurringGantt {
   };
 
   return {
+    draw: async () => {
+      await collectRecurring();
+    },
     addDailyTask: (firstScheduled) => {
       tasks.push({
         path: `tasks/daily-${tasks.length + 1}.md`,

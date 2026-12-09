@@ -19,6 +19,9 @@ export interface DailyTask {
 export interface GanttOnVault {
   addDailyTask(task: DailyTask): void;
   firstOccurrenceDay(): Promise<string>;
+  /** The chart draws its tasks, as when the user opens the view. */
+  show(): Promise<void>;
+  changeVaultTimeZone(zone: string): void;
 }
 
 /** The device's own calendar day at an instant, for specs where the vault zone must not apply. */
@@ -35,5 +38,7 @@ export function ganttOnVault(setup: VaultSetup = {}): GanttOnVault {
   return {
     addDailyTask: (task) => chart.addDailyTask(task.firstAt),
     firstOccurrenceDay: () => chart.readFirstOccurrenceDay(),
+    show: () => chart.draw(),
+    changeVaultTimeZone: (zone) => taskNotes.changeSettingTimeZone(plugin, zone),
   };
 }

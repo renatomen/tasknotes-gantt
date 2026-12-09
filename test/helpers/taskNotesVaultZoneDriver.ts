@@ -18,6 +18,11 @@ export function startTaskNotes(state: TaskNotesZoneState): unknown {
   };
 }
 
+/** The user picks another zone in TaskNotes' "Vault time zone" setting. */
+export function changeSettingTimeZone(taskNotesPlugin: unknown, zone: string): void {
+  (taskNotesPlugin as { settings: { vaultTimeZone: string } }).settings.vaultTimeZone = zone;
+}
+
 /** What the Gantt's plugin lookup returns when TaskNotes is not installed. */
 export function noTaskNotes(): unknown {
   return null;
