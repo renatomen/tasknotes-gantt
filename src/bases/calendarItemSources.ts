@@ -46,6 +46,7 @@ import {
   type TaskReferenceResolver,
 } from '../datasource/calendarItems';
 import type { TaskNotesTaskInfo } from '../datasource/TaskNotesSource';
+import { readVaultTimeZone } from '../datasource/vaultTimeZone';
 import type { TimerScheduler } from './scheduler';
 import {
   calendarItemTogglesSignatureTag,
@@ -279,6 +280,7 @@ export function createCalendarItemSourcesProvider(
         };
       },
       ...(deps.resolveTaskReference ? { resolveTaskReference: deps.resolveTaskReference } : {}),
+      timezone: () => readVaultTimeZone(deps.getTaskNotesPlugin?.()),
     });
 
   const createTimeEntries = (): DisposableCalendarItemSource =>
