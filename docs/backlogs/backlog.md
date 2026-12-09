@@ -39,9 +39,12 @@ explain both the extra scroll bars and the clipped controls, but it is a guess
 and has not been checked. Reproduce it in an embed first, with and
 without the banner (`src/bases/retainedAncestorNotice.ts`), and with the other
 banners drawn in the same place (read-only, calendar, date-mapping). Done means
-an embedded Gantt has one scroll area and its controls stay fully visible,
-with and without a banner, covered by an e2e check written and reviewed with
-the ATDD skills.
+an embedded Gantt, with and without a banner, keeps its controls fully visible
+and keeps the height contract it has today: it stays capped at its maximum
+height (`tngantt_maxHeight`, 400 px by default) and the chart's own scroll
+reaches the last row, rather than growing and leaving the scrolling to the
+note; and a Gantt short enough to fit shows no vertical scroll bar at all.
+Cover it with an e2e check written and reviewed with the ATDD skills.
 
 ### P2 — The Gantt has no way to jump to today (2026-12-10)
 
