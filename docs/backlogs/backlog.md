@@ -825,19 +825,23 @@ settings), and its calendar then places "today" and offset-carrying times on
 the vault-local day. The Gantt's today line follows the vault zone (plan
 `docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md`,
 U1), but recurrence expansion, offset-carrying times and the controller's
-`now` (the placeholder bar of a dateless task and the inferred start or end
-of a one-date task) still use the device zone, so they can show different
+`now` (the placeholder bar of a task with neither date, and the calendar
+derivation window) still use the device zone, so they can show different
 days from TaskNotes, and the placeholder from the today line, when the zones
 differ. Passing the same vault clock to `GanttController`'s `now` option is
 the fix to evaluate for the placeholder (raised in layer-one review of U1).
-Two narrower U1 residuals, acknowledged from its peer review (round 1):
-the vault wall clock is rebuilt as a device-local Date, so on a device whose
-daylight-saving gap spans its midnight the line can land a day late during
-that hour, and in the repeated hour after clocks fall back it sits an hour
-early at the hour scale, even when the vault and device zones match (round
-2); and an idle chart reads the clock only when it redraws, so the
-line stays on the old day past midnight until the next redraw (the device
-clock behaved the same before U1).
+Two narrower U1 residuals, acknowledged from its peer review: the vault
+wall clock is rebuilt as a device-local Date, so during a device
+daylight-saving change the line can sit an hour off at the hour scale for
+the skipped or repeated hour, and a day late when the skipped hour spans
+the device's midnight; and an idle chart reads the clock only when it
+redraws, so the line stays on the old day past midnight until the next
+redraw (the device clock behaved the same before U1).
+The today line also sits at the start of its day column at the day scale,
+because the marker overlay places it with SVAR's whole-day difference; it
+did so on the device clock too. Placing it at its time of day within the
+column is the change to evaluate (peer review of U1, rounds 1 to 3, read
+R1 of the plan as asking for it).
 The docs state this under
 `#verified-tasknotes-version`. The Gantt also opens TaskNotes' task menu
 without `targetDate`, so occurrence actions in that menu use TaskNotes' own
