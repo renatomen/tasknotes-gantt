@@ -17,6 +17,74 @@ plausibly wanted. Lightweight alternative to opening GitHub issues prematurely (
 
 ## High priority
 
+### P1 — Next to tackle: an embedded Gantt shows nested scroll bars and clips its floating controls (2026-12-10)
+
+When the Gantt is a Bases view embedded in a note, several vertical scroll bars
+stack at its right edge, and the floating controls (fullscreen, zoom in and out
+and the rest) are clipped or hidden. The maintainer reported it on 2026-12-10
+with a screenshot that is not in the repository. It showed an embedded Base of
+256 results with the Bases toolbar, the notice banner "7 undated parents kept to
+show their dated subtasks" under it, a tree grid of about eight rows and a day
+scale over October 2026. Three vertical scroll bars sat side by side at the
+right edge, and the floating controls ran past the bottom of the embed, so the
+zoom-out button was cut off. The suspected cause is that banner. Banners are
+drawn inside the chart region (`.og-chart-area`), whose height is fixed in
+pixels by `src/bases/ganttHeight.ts` from the rows and scale alone, with no
+banner term. They stack above the chart cell (`.gtcell`), which is sized at
+100% of the region, so each banner pushes the cell, and the floating controls
+inside it, past the region's bottom (`src/bases/GanttContainer.svelte`,
+`src/bases/GanttContainer.css`). Code comments there say a banner sits above
+the region and pushes the chart down; that model is stale. The overflow would
+explain both the extra scroll bars and the clipped controls, but it is a guess
+and has not been checked. Reproduce it in an embed first, with and
+without the banner (`src/bases/retainedAncestorNotice.ts`), and with the other
+banners drawn in the same place (read-only, calendar, date-mapping). Done means
+an embedded Gantt, with no banner, one banner or all of them at once, keeps its
+controls fully visible and shows at most one vertical scroll bar inside the
+embed: the chart's own, which reaches the last row, and none when the Gantt
+fits. The fix must keep the sizing `resolveHostHeight` in
+`src/bases/ganttHeight.ts` and its unit tests pin today (fit the content, cap
+at `tngantt_maxHeight`, the minimum height winning over the cap), and must not
+lift the cap and leave the scrolling to the note. That contract sizes the chart
+region only; the toolbar already adds its own height above it. Whether banners
+likewise sit outside the cap, or their height enters `resolveHostHeight`, is
+the first decision of the unit that picks this up, and the e2e check follows
+it. A related case to cover with it: even with no banner, the floating
+controls are taller than the smallest height the settings allow (112 px), so a
+banner-free embed at that height clips them too (`src/bases/GanttContainer.css`,
+`src/bases/viewOptions.ts`); raised by the cross-model peer on this entry.
+The reviews of this entry raised more inputs for that unit. The control stack
+is anchored to the bottom and grows upward, so on short charts it also runs
+past the top of the chart region and sits under the full-screen and legend
+toggles; the check should cover every chart height from the 112 px floor up to
+where the stack clears the legend toggle (about 246 px, 292 px with
+collapse-all). If banners count toward the cap, the
+smallest height with two banners leaves no room for a two-tier scale, so the
+check should pair the smallest height with stacked banners and confirm the
+last row can still be scrolled into view.
+Cover it with an e2e check written and reviewed with the ATDD skills.
+
+### P2 — The Gantt has no way to jump to today (2026-12-10)
+
+The maintainer asked on 2026-12-10 for an easy way to bring today into view.
+None exists: the today line is drawn (`src/bases/markerOverlay.ts`), but no
+control, command or opening scroll moves the timeline to it. The crosshair in
+the floating controls is "Focus on task", which asks for a task and scrolls to
+that task, not to today (`src/main.ts`, `GanttContainer.svelte`). Add a "Go to
+today" control beside the others, and a matching command, that brings
+today's column into view, using the same vault clock that draws the today
+line. Scrolling alone is not enough: when today falls outside the drawn span,
+there is no column to scroll to and the today line is not drawn
+(`src/bases/markerOverlay.ts`, covered by `test/unit/markerOverlay.test.ts`).
+Both the control and the command must widen the displayed range to include
+today first. In an embed it depends on the controls being visible, so it
+lands after the embedded scroll-bar entry above. It was first parked as a
+toolbar jump-to-today control in `2026-06-21-002`; this entry replaces that
+parked line. The command needs a target rule when a note embeds two Gantts:
+the "Focus on task" command picks the first registered chart in the active leaf
+(`pickActiveFocusEntry`), so decide which embed the command scrolls and check
+the other keeps its position.
+
 ### Session driver: frozen pending reassessment (2026-12-06)
 The maintainer froze the session driver on 2026-12-06. It grew far past its goal: a
 loop that notices high context, has the session write a ce-handoff hand-over, starts a
@@ -1650,7 +1718,6 @@ Low-value or condition-gated; kept here so nothing is lost. Not actionable until
 - **manifest `minAppVersion` bump** (1.5.0 → 1.10.0+) vs keeping the runtime Bases version guard — `2026-06-16-001`.
 - **Controller targeted-refresh → full diff-based update** if remount proves too coarse — `2026-06-16-001`.
 - **Per-ancestor selection in extend dialog**; **auto-mode undo notice** — `2026-06-17-005`.
-- **Toolbar jump/scroll-to-today** control (not implemented) — `2026-06-21-002`.
 - **`columnSize` × overall grid-pane width** (`tableWidth`) / horizontal-scroll interaction — `2026-06-18-001`.
 - **Multi-parent duplicate-bar de-duplication** / hide-top-level-subtasks default decision —
   `2026-06-17-001`, `docs/brainstorms/2026-06-22-gantt-bases-relationship-expansion-and-sorting-requirements.md`.
