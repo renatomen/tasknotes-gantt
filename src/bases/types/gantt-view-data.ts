@@ -117,6 +117,8 @@ export interface GanttData {
    * at zoom levels where SVAR creates no per-column cells.
    */
   calendarMarkers?: MarkerInput[];
+  /** "Now" for the today line: TaskNotes' vault clock when it holds a zone. Absent = device clock. */
+  todayClock?: () => Date;
   /**
    * The vault's calendars as a bar-colour palette, for the `calendar` colour
    * source. Whole-vault (not just displayed) because the treatment classes are
