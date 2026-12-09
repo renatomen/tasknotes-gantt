@@ -1,4 +1,4 @@
-import { browser, $, $$ } from "@wdio/globals";
+import { browser, $$ } from "@wdio/globals";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -67,17 +67,33 @@ export async function openGantt(): Promise<void> {
   );
 }
 
-export type LinePosition = number;
-
-export async function readTodayLine(): Promise<LinePosition> {
-  return (await $(TODAY_LINE).getLocation("x")) as number;
-}
-
-/** Later days lie to the right on the timeline. */
-export async function todayLineShiftFrom(before: LinePosition): Promise<"later" | "earlier" | "same"> {
-  const now = await readTodayLine();
-  if (now === before) return "same";
-  return now > before ? "later" : "earlier";
+/** The day ("YYYY-MM-DD") of the timeline header cell the today line stands in. */
+export async function readTodayLineDay(): Promise<string> {
+  let day = "";
+  // The header renders only the cells in view, so each try brings the line into view.
+  await waitUntilOrExplain(
+    async () => {
+      const found = await browser.execute((lineSelector) => {
+        const marker = document.querySelector(lineSelector);
+        if (!marker) return null;
+        marker.scrollIntoView({ inline: "center", block: "nearest" });
+        const line = marker.getBoundingClientRect();
+        const x = line.left + line.width / 2;
+        for (const cell of Array.from(document.querySelectorAll(".og-bases-gantt .wx-scale [class*='og-d-']"))) {
+          const box = cell.getBoundingClientRect();
+          if (box.left <= x && x < box.right) {
+            return /og-d-(\d{4}-\d{2}-\d{2})/.exec(cell.className)?.[1] ?? null;
+          }
+        }
+        return null;
+      }, TODAY_LINE);
+      day = found ?? "";
+      return day !== "";
+    },
+    () => "no timeline day cell under the today line",
+    { timeout: SETTLE_TIMEOUT_MS },
+  );
+  return day;
 }
 
 /** Sets mdbase.yaml's zone, as a user would, and waits until TaskNotes holds it. */
