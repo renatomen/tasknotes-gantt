@@ -176,9 +176,8 @@ view, resets on reopen, and is never written to the view's settings.
 
 ## Verified TaskNotes version { #verified-tasknotes-version }
 
-The Gantt is **verified against stock TaskNotes 5.2.0**. With no TaskNotes
-vault time zone set, recurring days follow that release's calendar rules
-with its scheduled-to-due spans turned on, under the same show-recurring,
+The Gantt is **verified against stock TaskNotes 5.2.0**. Recurring days
+follow that release's calendar rules with its scheduled-to-due spans turned on, under the same show-recurring,
 show-completed, and show-skipped toggles. The Gantt always draws those spans,
 whatever the calendar's own span setting says. Known
 differences include a limited date range: the Gantt derives occurrences only
@@ -189,12 +188,14 @@ and dependencies keep working on TaskNotes 4.11 through 4.x; the Gantt's only
 hard version check is TaskNotes' general compatibility gate.
 
 TaskNotes 5.1 can give the vault its own time zone. The Gantt's today line
-follows it: with TaskNotes installed and a vault zone set, the line sits on the
-vault's day, as in TaskNotes' calendar. Without TaskNotes, or with no
-vault zone, it follows the device clock. Recurring days, a time that carries
-an explicit offset, and the placeholder bar of a task with no dates still use
-the device clock, so they can land on a different day than in TaskNotes'
-calendar, or than the today line, when the two zones differ.
+and recurring days follow it: with TaskNotes installed and a vault zone set,
+the line and each occurrence sit on the vault's day, as in TaskNotes'
+calendar, and a date without a time keeps its calendar day. Without
+TaskNotes, or with no vault zone, they follow the device clock. A bar date
+or time entry that carries an explicit offset, and the placeholder bar of a
+task with no dates, still use the device clock, so they can land on a
+different day than in TaskNotes' calendar, or than the today line, when the
+two zones differ.
 
 Recurring **placement** follows that release's rules on every TaskNotes, so a 4.x
 calendar may show different days than the Gantt. The usual gaps:
