@@ -21,16 +21,22 @@ plausibly wanted. Lightweight alternative to opening GitHub issues prematurely (
 
 When the Gantt is a Bases view embedded in a note, several vertical scroll bars
 stack at its right edge, and the floating controls (fullscreen, zoom in and out
-and the rest) are clipped or hidden. The maintainer reported it with a
-screenshot on 2026-12-10, on an embed that showed the notice banner "7 undated
-parents kept to show their dated subtasks" at the top. The suspected cause is
-that banner: it adds height above the chart inside an embed whose height is
-fixed, so the chart overflows and both the embed and the chart scroll, pushing
-the controls out of the visible area. That is a guess and has not been checked;
-reproduce it in an embed first, with and without the banner
-(`src/bases/retainedAncestorNotice.ts`). Done means an embedded Gantt has one
-scroll area and its controls stay fully visible, with and without the banner,
-covered by an e2e check written and reviewed with the ATDD skills.
+and the rest) are clipped or hidden. The maintainer reported it on 2026-12-10
+with a screenshot that is not in the repository. It showed an embedded Base of
+256 results with the Bases toolbar, the notice banner "7 undated parents kept to
+show their dated subtasks" under it, a tree grid of about eight rows and a day
+scale over October 2026. Three vertical scroll bars sat side by side at the
+right edge, and the floating controls ran past the bottom of the embed, so the
+zoom-out button was cut off. The suspected cause is that banner: banners are
+drawn above the chart region and add to its height (`src/bases/GanttContainer.svelte`,
+`src/bases/ganttHeight.ts`), so inside an embed the content overflows and
+both the embed and the chart scroll, pushing the controls out of view. That is
+a guess and has not been checked. Reproduce it in an embed first, with and
+without the banner (`src/bases/retainedAncestorNotice.ts`), and with the other
+banners drawn in the same place (read-only, calendar, date-mapping). Done means
+an embedded Gantt has one scroll area and its controls stay fully visible,
+with and without a banner, covered by an e2e check written and reviewed with
+the ATDD skills.
 
 ### P2 — The Gantt has no way to jump to today (2026-12-10)
 
@@ -39,9 +45,13 @@ None exists: the today line is drawn (`src/bases/markerOverlay.ts`), but no
 control, command or opening scroll moves the timeline to it. The crosshair in
 the floating controls is "Focus on task", which asks for a task and scrolls to
 that task, not to today (`src/main.ts`, `GanttContainer.svelte`). Add a "Go to
-today" control beside the others, and a matching command, that scrolls the
-timeline so today's column is in view, using the same vault clock that draws
-the today line. In an embed it depends on the controls being visible, so it
+today" control beside the others, and a matching command, that brings
+today's column into view, using the same vault clock that draws the today
+line. Scrolling alone is not enough: when today falls outside the drawn span,
+there is no column to scroll to and the today line is not drawn
+(`src/bases/markerOverlay.ts`, covered by `test/unit/markerOverlay.test.ts`).
+Both the control and the command must widen the displayed range to include
+today first. In an embed it depends on the controls being visible, so it
 lands after the embedded scroll-bar entry above. It was first parked as a
 toolbar jump-to-today control in `2026-06-21-002`; this entry replaces that
 parked line.
