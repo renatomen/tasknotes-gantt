@@ -18,7 +18,7 @@ function calendarDayIn(zone: string | undefined, instant: Date): string {
 }
 
 /** Long enough to set the zone, reopen the chart and read the line on one set of days. */
-const STEADY_DAYS_MS = 2 * 60 * 1000;
+const STEADY_DAYS_MS = 30 * 1000;
 
 /** A zone on another day than the device, with no midnight in either for the next few minutes. */
 function zoneOnAnotherSteadyDay(from: Date): { zone: string; day: string } | undefined {
@@ -35,11 +35,15 @@ function zoneOnAnotherSteadyDay(from: Date): { zone: string; day: string } | und
 async function waitForZoneOnAnotherSteadyDay(): Promise<{ zone: string; day: string }> {
   let found: { zone: string; day: string } | undefined;
   await waitUntilOrExplain(
-    () => (found = zoneOnAnotherSteadyDay(new Date())) !== undefined,
+    () => {
+      found = zoneOnAnotherSteadyDay(new Date());
+      return found !== undefined;
+    },
     () => "every candidate zone or the device crosses midnight within the steady window",
-    { timeout: 2 * STEADY_DAYS_MS, interval: 5000 },
+    { timeout: STEADY_DAYS_MS + 10000, interval: 1000 },
   );
-  return found as { zone: string; day: string };
+  if (found === undefined) throw new Error("no zone on another steady day");
+  return found;
 }
 
 export interface GanttWithTaskNotes {
