@@ -1,4 +1,5 @@
 import * as driver from "./todayLineDriver";
+import { waitUntilOrExplain } from "./waitReady";
 
 /**
  * DSL for specs about where the Gantt draws its today line in real Obsidian.
@@ -16,13 +17,29 @@ function calendarDayIn(zone: string | undefined, instant: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(instant);
 }
 
-function zoneOnAnotherDay(instant: Date): { zone: string; day: string } {
-  const deviceDay = calendarDayIn(undefined, instant);
+/** Long enough to set the zone, reopen the chart and read the line on one set of days. */
+const STEADY_DAYS_MS = 2 * 60 * 1000;
+
+/** A zone on another day than the device, with no midnight in either for the next few minutes. */
+function zoneOnAnotherSteadyDay(from: Date): { zone: string; day: string } | undefined {
+  const until = new Date(from.getTime() + STEADY_DAYS_MS);
+  const deviceDay = calendarDayIn(undefined, from);
+  if (calendarDayIn(undefined, until) !== deviceDay) return undefined;
   for (const zone of ZONES_FAR_APART) {
-    const day = calendarDayIn(zone, instant);
-    if (day !== deviceDay) return { zone, day };
+    const day = calendarDayIn(zone, from);
+    if (day !== deviceDay && calendarDayIn(zone, until) === day) return { zone, day };
   }
-  throw new Error(`no zone in ${ZONES_FAR_APART.join(", ")} is on another day than the device`);
+  return undefined;
+}
+
+async function waitForZoneOnAnotherSteadyDay(): Promise<{ zone: string; day: string }> {
+  let found: { zone: string; day: string } | undefined;
+  await waitUntilOrExplain(
+    () => (found = zoneOnAnotherSteadyDay(new Date())) !== undefined,
+    () => "every candidate zone or the device crosses midnight within the steady window",
+    { timeout: 2 * STEADY_DAYS_MS, interval: 5000 },
+  );
+  return found as { zone: string; day: string };
 }
 
 export interface GanttWithTaskNotes {
@@ -37,7 +54,7 @@ export async function openGanttWithTaskNotes(): Promise<GanttWithTaskNotes> {
   await driver.openGantt();
   return {
     async setVaultTimeZoneOnAnotherDay() {
-      const { zone, day } = zoneOnAnotherDay(new Date());
+      const { zone, day } = await waitForZoneOnAnotherSteadyDay();
       await driver.setVaultTimeZone(zone);
       await driver.openGantt();
       return day;

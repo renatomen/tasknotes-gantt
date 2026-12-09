@@ -96,17 +96,26 @@ export async function readTodayLineDay(): Promise<string> {
   return day;
 }
 
-/** Sets mdbase.yaml's zone, as a user would, and waits until TaskNotes holds it. */
+/**
+ * Sets mdbase.yaml's zone, as a user would, and waits until TaskNotes holds it.
+ * TaskNotes 5.2 writes the vault's mdbase.yaml, zone line included, when it
+ * starts; the step edits that line and never writes a config of its own.
+ */
 export async function setVaultTimeZone(zone: string): Promise<void> {
-  await browser.executeObsidian(async ({ app }, wanted) => {
-    const adapter = app.vault.adapter;
-    const current = (await adapter.exists("mdbase.yaml")) ? await adapter.read("mdbase.yaml") : "";
-    const zoneLine = /^(\s*)timezone:.*$/m;
-    const next = zoneLine.test(current)
-      ? current.replace(zoneLine, `$1timezone: ${wanted}`)
-      : `settings:\n  timezone: ${wanted}\n`;
-    await adapter.write("mdbase.yaml", next);
-  }, zone);
+  await waitUntilOrExplain(
+    async () =>
+      browser.executeObsidian(async ({ app }, wanted) => {
+        const adapter = app.vault.adapter;
+        if (!(await adapter.exists("mdbase.yaml"))) return false;
+        const current = await adapter.read("mdbase.yaml");
+        const zoneLine = /^(\s*)timezone:.*$/m;
+        if (!zoneLine.test(current)) return false;
+        await adapter.write("mdbase.yaml", current.replace(zoneLine, `$1timezone: ${wanted}`));
+        return true;
+      }, zone),
+    () => "TaskNotes wrote no mdbase.yaml with a timezone line to edit",
+    { timeout: SETTLE_TIMEOUT_MS },
+  );
   let held: unknown = null;
   await waitUntilOrExplain(
     async () => {
