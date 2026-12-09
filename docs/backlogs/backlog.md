@@ -833,9 +833,11 @@ the fix to evaluate for the placeholder (raised in layer-one review of U1).
 Two narrower U1 residuals, acknowledged from its peer review: the vault
 wall clock is rebuilt as a device-local Date, so during a device
 daylight-saving change the line can sit an hour off for the skipped or
-repeated hour; and an idle chart reads the clock only when it
-redraws, so the line stays on the old day past midnight until the next
-redraw (the device clock behaved the same before U1).
+repeated hour, and a day late when the skipped hour ends at the device's
+midnight (America/Nuuk jumps from 22:59 to 00:00, so a vault time of 23:30
+lands on the next day; measured); and an idle chart reads the
+clock only when it redraws, so the line stays on the old day past midnight
+until the next redraw (the device clock behaved the same before U1).
 The docs state this under
 `#verified-tasknotes-version`. The Gantt also opens TaskNotes' task menu
 without `targetDate`, so occurrence actions in that menu use TaskNotes' own
@@ -853,6 +855,10 @@ raised this as P1; the maintainer ruled on 2026-12-04 that it is a separate
 concern for its own PR. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Scope Boundaries, KTD1).
+A U1 test residual, acknowledged from its peer review: the acceptance
+test's steady window (30 seconds) is shorter than the time it allows the
+zone change and the chart to open (up to about 90 seconds), so a slow open
+across the device's midnight could let a device-clock line pass.
 
 ### P2 — A dateless materialized child is drawn on its occurrence date (2026-12-09)
 
