@@ -17,8 +17,8 @@ import type { TaskNotesTaskInfo } from '../../src/datasource/TaskNotesSource';
 const DERIVATION_WINDOW = { startDate: '2026-03-01', endDateExclusive: '2026-03-15' } as const;
 
 export interface RecurringGantt {
-  addDailyTask(firstScheduled: string): void;
-  readFirstOccurrenceDay(): Promise<string>;
+  addDailyTask(firstScheduled: string, occurrences: number): void;
+  readOccurrenceDays(): Promise<string[]>;
   draw(): Promise<void>;
 }
 
@@ -30,9 +30,14 @@ export function readDeviceDay(instantIso: string): string {
 
 export function openGantt(taskNotesPlugin: unknown): RecurringGantt {
   const tasks: TaskNotesTaskInfo[] = [];
+  const taskNotesListeners = new Set<(eventName: string) => void>();
   const provider = createCalendarItemSourcesProvider({
     toggles: () => ({ ...readCalendarItemToggles(() => undefined), showRecurring: true }),
     listTasks: () => tasks,
+    subscribe: (listener) => {
+      taskNotesListeners.add(listener);
+      return () => taskNotesListeners.delete(listener);
+    },
     getTaskNotesPlugin: () => taskNotesPlugin,
   });
   const cache = new Map<CalendarItemSource, { epoch: number; batch: CalendarItemBatch }>();
@@ -57,19 +62,19 @@ export function openGantt(taskNotesPlugin: unknown): RecurringGantt {
     draw: async () => {
       await collectRecurring();
     },
-    addDailyTask: (firstScheduled) => {
+    addDailyTask: (firstScheduled, occurrences) => {
       tasks.push({
         path: `tasks/daily-${tasks.length + 1}.md`,
         title: 'Daily',
-        recurrence: 'FREQ=DAILY;COUNT=1',
+        recurrence: `FREQ=DAILY;COUNT=${occurrences}`,
         scheduled: firstScheduled,
       });
+      for (const listener of taskNotesListeners) listener('task.updated');
     },
-    readFirstOccurrenceDay: async () => {
+    readOccurrenceDays: async () => {
       const batch = await collectRecurring();
-      const day = [...batch.occupancyByTaskPath.values()].flat()[0]?.day;
-      if (day === undefined) throw new Error('The recurring task has no occurrence in the window');
-      return day;
+      const days = [...batch.occupancyByTaskPath.values()].flat().map((fact) => fact.day);
+      return [...new Set(days)].sort((a, b) => a.localeCompare(b));
     },
   };
 }
