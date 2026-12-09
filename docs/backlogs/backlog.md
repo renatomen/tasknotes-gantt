@@ -822,9 +822,10 @@ TaskNotes' rule instead of keeping a copy. Source:
 
 TaskNotes 5.1 can give the vault its own time zone (from `mdbase.yaml` or its
 settings), and its calendar then places "today" and offset-carrying times on
-the vault-local day. The Gantt's today line follows the vault zone (plan
+the vault-local day. The Gantt's today line (plan
 `docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md`,
-U1), but recurrence expansion, offset-carrying times and the controller's
+U1) and recurring days (U2) follow the vault zone, but offset-carrying
+times and the controller's
 `now` (the placeholder bar of a task with neither date, and the calendar
 derivation window) still use the device zone, so they can show different
 days from TaskNotes, and the placeholder from the today line, when the zones
