@@ -832,16 +832,10 @@ differ. Passing the same vault clock to `GanttController`'s `now` option is
 the fix to evaluate for the placeholder (raised in layer-one review of U1).
 Two narrower U1 residuals, acknowledged from its peer review: the vault
 wall clock is rebuilt as a device-local Date, so during a device
-daylight-saving change the line can sit an hour off at the hour scale for
-the skipped or repeated hour, and a day late when the skipped hour spans
-the device's midnight; and an idle chart reads the clock only when it
+daylight-saving change the line can sit an hour off for the skipped or
+repeated hour; and an idle chart reads the clock only when it
 redraws, so the line stays on the old day past midnight until the next
 redraw (the device clock behaved the same before U1).
-The today line also sits at the start of its day column at the day scale,
-because the marker overlay places it with SVAR's whole-day difference; it
-did so on the device clock too. Placing it at its time of day within the
-column is the change to evaluate (peer review of U1, rounds 1 to 3, read
-R1 of the plan as asking for it).
 The docs state this under
 `#verified-tasknotes-version`. The Gantt also opens TaskNotes' task menu
 without `targetDate`, so occurrence actions in that menu use TaskNotes' own
