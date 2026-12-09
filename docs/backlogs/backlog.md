@@ -40,10 +40,12 @@ and has not been checked. Reproduce it in an embed first, with and
 without the banner (`src/bases/retainedAncestorNotice.ts`), and with the other
 banners drawn in the same place (read-only, calendar, date-mapping). Done means
 an embedded Gantt, with and without a banner, keeps its controls fully visible
-and keeps the height contract it has today: it stays capped at its maximum
-height (`tngantt_maxHeight`, 400 px by default) and the chart's own scroll
-reaches the last row, rather than growing and leaving the scrolling to the
-note; and a Gantt short enough to fit shows no vertical scroll bar at all.
+and shows at most one vertical scroll bar inside the embed: the chart's own,
+which reaches the last row, and none when the Gantt fits. Its height still
+follows the contract `resolveHostHeight` in `src/bases/ganttHeight.ts` and its
+unit tests pin today (fit the content, cap at `tngantt_maxHeight`, the minimum
+height winning over the cap), so the fix must not grow the embed and leave the
+scrolling to the note.
 Cover it with an e2e check written and reviewed with the ATDD skills.
 
 ### P2 — The Gantt has no way to jump to today (2026-12-10)
