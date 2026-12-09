@@ -830,6 +830,12 @@ of a one-date task) still use the device zone, so they can show different
 days from TaskNotes, and the placeholder from the today line, when the zones
 differ. Passing the same vault clock to `GanttController`'s `now` option is
 the fix to evaluate for the placeholder (raised in layer-one review of U1).
+Two narrower U1 residuals, acknowledged from its peer review (round 1):
+the vault wall clock is rebuilt as a device-local Date, so on a device whose
+daylight-saving gap spans its midnight the line can land a day late during
+that hour; and an idle chart reads the clock only when it redraws, so the
+line stays on the old day past midnight until the next redraw (the device
+clock behaved the same before U1).
 The docs state this under
 `#verified-tasknotes-version`. The Gantt also opens TaskNotes' task menu
 without `targetDate`, so occurrence actions in that menu use TaskNotes' own
