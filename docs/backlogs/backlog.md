@@ -376,6 +376,32 @@ view, or state the image fetch in the disclosure, in both the README and
 Raised by the cross-model peer on the 0.1.0-beta.12 version commit; it
 predates that commit, so it is recorded here as a separate concern.
 
+### P2 — The overrun-label e2e check fails on a sub-pixel tie on this machine (2026-12-09)
+
+"should keep the bar's label from reaching over an overrun square" in
+`test/specs/gantt-calendar-items-recurring.e2e.ts` fails every local run on
+the maintainer's Windows machine, on TaskNotes 5.1.2 and 5.2.0 alike, while
+CI's e2e job passed it on 5.1.2. The label is drawn correctly: its `max-width` ends it
+exactly at the first square's left edge. Measured on 2026-12-09, the label's
+right edge was 868.5714731 px and the square's left edge 868.5714722 px, so the
+spec's strict `square.left < labelRect.right` reads a 0.000001 px float tie as
+"covers-a-square". The bar is 19,470 px wide, so the percentage-based limit
+lands on a fractional pixel that depends on the window width. Fix the
+comparison to ignore sub-pixel ties (the label covers a square only when it
+reaches past the square's left edge by a visible amount), written and reviewed
+with the ATDD skills. Found while verifying the Gantt against TaskNotes 5.2.0.
+
+### P3 — Nothing ties the docs' verified TaskNotes version to the e2e pin (2026-12-09)
+
+`website/docs/features/calendar-items.md` names the verified TaskNotes release
+by hand under `#verified-tasknotes-version`, while `test/wdio/tasknotes-pin.json`
+names the release the suite runs. Each bump edits both, and nothing fails if
+they drift. A jest case beside `test/unit/tasknotesPin.test.ts` that reads the
+pin and requires the docs section to name the same release would derive the
+docs from the pin; write and review it with the ATDD skills. The docs now name
+the release once, so one literal is left to guard. Raised by the layer-one
+review of the TaskNotes 5.2.0 pin.
+
 ### P2 — The release-note link gate checks repository links by URL shape, not existence (2026-09-25)
 
 `scripts/check-release-note-links.mjs` accepts a github.com issue, pull-request or commit link
@@ -853,6 +879,8 @@ before fixing; if confirmed, list it with the known differences under
 `#verified-tasknotes-version`. The maintainer ruled on 2026-12-04 that it is
 a separate concern for its own PR. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
+Peer review of the TaskNotes 5.2.0 pin (2026-12-09) raised it again against
+5.2.0's `CalendarView.ts`.
 
 ### P2 — A Gantt drag of a completion-anchored recurring task keeps its recorded instances (2026-12-03)
 
@@ -895,6 +923,14 @@ sequence that leaves the timeline stale is known. Found by
 the cross-model peer review of the 5.1.2 pin. Take it up when a user reports a
 stale dependent after two quick edits to one task, or when TaskNotes changes how
 it picks that context; re-check the upstream code first.
+Re-checked on 2026-12-09 against TaskNotes 5.2.0: its fix for
+[callumalpass/tasknotes#2807](https://github.com/callumalpass/tasknotes/issues/2807)
+registers the context resolver on the first API write that carries a mutation
+context (at startup the emitter does not exist yet), where stock 5.1.2 could
+miss it and send a dependent's update with no `correlationId`. So on 5.2.0 the same-task
+case above can actually occur. `test/specs/tasknotes-save-attribution.e2e.ts`
+passes on 5.2.0, but it overlaps saves to other tasks, so it does not cover
+this case.
 
 ### P3 — Make the save-attribution spec's red run independent of save timing (2026-12-08)
 
@@ -939,7 +975,7 @@ are recorded, not fixed, in that PR. Source:
 ### P3 — Back the recurring-parity sentence with a day-by-day comparison (2026-12-04)
 
 Under `#verified-tasknotes-version`, the docs say recurring days follow the
-TaskNotes 5.1.1 calendar's rules. The recurring e2e
+verified TaskNotes release's calendar rules. The recurring e2e
 (`test/specs/gantt-calendar-items-recurring.e2e.ts`) asserts instance state
 classes and fixed cases; it does not compare the Gantt's occurrence days
 with TaskNotes' calendar for the same fixture. Either add that comparison or
@@ -962,6 +998,8 @@ with the known differences under `#verified-tasknotes-version`. The
 maintainer ruled on 2026-12-04 that findings of this kind are recorded, not
 fixed, in that PR. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`.
+Peer review of the TaskNotes 5.2.0 pin (2026-12-09) raised it again against
+5.2.0's `calendarModelEvents.ts`.
 
 ### P3 — Make the self-write burst mock honour the forwarded path (2026-12-04)
 

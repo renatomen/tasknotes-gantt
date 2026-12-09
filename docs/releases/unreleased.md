@@ -72,4 +72,7 @@ EXAMPLE (parent = one-line heading; details/thanks as single-line sub-bullets)
 
 ## Changed
 
+- **The Gantt is now verified against TaskNotes 5.2.0.**
+  - The Gantt needed no changes for TaskNotes 5.2.0.
+
 ## Fixed
