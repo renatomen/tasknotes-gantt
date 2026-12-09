@@ -24,10 +24,10 @@
  * 2. **Config flips ride the epoch.** The controller reuses a source's cached
  *    batch while its epoch is unchanged, and the sources' own epochs track
  *    only their data-change events — so a config revision (bumped whenever the
- *    observed toggle values, property pickers, or visible external feeds
- *    change between provides) is folded into every provided epoch. Both
- *    components only ever grow, so the sum is monotonic and equal only when
- *    neither changed.
+ *    observed toggle values, property pickers, visible external feeds, or
+ *    TaskNotes' vault time zone change between provides) is folded into every
+ *    provided epoch. Both components only ever grow, so the sum is monotonic
+ *    and equal only when neither changed.
  *
  * @module bases/calendarItemSources
  */
@@ -46,6 +46,7 @@ import {
   type TaskReferenceResolver,
 } from '../datasource/calendarItems';
 import type { TaskNotesTaskInfo } from '../datasource/TaskNotesSource';
+import { readVaultTimeZone } from '../datasource/vaultTimeZone';
 import type { TimerScheduler } from './scheduler';
 import {
   calendarItemTogglesSignatureTag,
@@ -96,8 +97,10 @@ export interface CalendarItemSourceDeps {
   /** Live Daily Notes enabled/folder/format fingerprint. */
   dailyNotesConfigTag?(): string;
   /**
-   * Opaque TaskNotes plugin handle for the external-calendar family's guarded
-   * service reads. Absent → the family cannot derive and is never created.
+   * Opaque TaskNotes plugin handle. Feeds the external-calendar family's
+   * guarded service reads (absent → that family is never created) and
+   * TaskNotes' vault time zone for recurring days and the config tag (absent
+   * → the device zone).
    */
   getTaskNotesPlugin?(): unknown;
   /** Per-view visible external feed keys, read fresh on every provide/collect. */
@@ -253,11 +256,16 @@ export function createCalendarItemSourcesProvider(
   const visibleExternalFeeds = (): ReadonlySet<string> =>
     deps.visibleExternalFeeds?.() ?? new Set<string>();
 
+  /** Read live: TaskNotes changes it without an event the sources observe. */
+  const readCurrentVaultTimeZone = (): string | undefined =>
+    readVaultTimeZone(deps.getTaskNotesPlugin?.());
+
   /**
    * Everything a cached batch must invalidate on beyond the sources' own data
    * epochs: the toggle bits, the property-event pickers (their family's read
-   * targets), and the visible external feed keys. Compared per provide; a
-   * change bumps the config revision folded into every provided epoch.
+   * targets), the visible external feed keys, and TaskNotes' vault time zone.
+   * Compared per provide; a change bumps the config revision folded into
+   * every provided epoch.
    */
   const configTag = (toggles: CalendarItemToggles, visibleFeeds: ReadonlySet<string>): string =>
     JSON.stringify([
@@ -265,6 +273,7 @@ export function createCalendarItemSourcesProvider(
       [toggles.propertyEventStart, toggles.propertyEventEnd, toggles.propertyEventTitle],
       [...visibleFeeds].sort((a, b) => a.localeCompare(b)),
       deps.dailyNotesConfigTag?.() ?? '',
+      readCurrentVaultTimeZone() ?? '',
     ]);
 
   const createRecurring = (): DisposableCalendarItemSource =>
@@ -279,6 +288,7 @@ export function createCalendarItemSourcesProvider(
         };
       },
       ...(deps.resolveTaskReference ? { resolveTaskReference: deps.resolveTaskReference } : {}),
+      timezone: readCurrentVaultTimeZone,
     });
 
   const createTimeEntries = (): DisposableCalendarItemSource =>

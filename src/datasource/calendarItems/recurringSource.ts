@@ -74,6 +74,8 @@ export interface RecurringSourceDeps {
   toggles(): RecurringInstanceToggles;
   /** Resolve `recurrence_parent` references; absent → normalized-reference fallback. */
   resolveTaskReference?: TaskReferenceResolver;
+  /** Observer zone for entry placement, read on every collect; undefined means the runtime zone. */
+  timezone?(): string | undefined;
   /** Change-event seam ({@link import('../TaskNotesSource').TaskNotesSource.subscribe} shape) driving the epoch. */
   subscribe?(handler: (eventName: string, payload?: unknown) => void): () => void;
 }
@@ -120,6 +122,7 @@ export function createRecurringInstanceSource(deps: RecurringSourceDeps): Recurr
         window: context.window,
         toggles: deps.toggles(),
         resolveTaskReference: deps.resolveTaskReference,
+        timezone: deps.timezone?.(),
       }),
     dispose: () => {
       unsubscribe?.();

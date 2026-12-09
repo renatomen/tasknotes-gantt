@@ -822,14 +822,30 @@ TaskNotes' rule instead of keeping a copy. Source:
 
 TaskNotes 5.1 can give the vault its own time zone (from `mdbase.yaml` or its
 settings), and its calendar then places "today" and offset-carrying times on
-the vault-local day. The Gantt's today line follows the vault zone (plan
+the vault-local day. The Gantt's today line (plan
 `docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md`,
-U1), but recurrence expansion, offset-carrying times and the controller's
+U1) and recurring days (U2) follow the vault zone, but offset-carrying
+times and the controller's
 `now` (the placeholder bar of a task with neither date, and the calendar
 derivation window) still use the device zone, so they can show different
 days from TaskNotes, and the placeholder from the today line, when the zones
 differ. Passing the same vault clock to `GanttController`'s `now` option is
 the fix to evaluate for the placeholder (raised in layer-one review of U1).
+A vault-zone change alone triggers no refresh: recurring days move at the
+Gantt's next data refresh (a vault, Bases or TaskNotes data change; a zoom
+redraw reuses the rows and is not one), because TaskNotes signals the zone
+change only with events the Gantt does not subscribe to (plan KTD2
+deferral; raised in layer-one review of U2). Two rare-trigger residuals
+acknowledged from U2's peer review: the recurring source reads the zone
+after awaiting the task list, so a zone changed and changed back while that
+read is pending can cache a batch under the wrong zone until the next
+config change; and a date-only occurrence on a civil day the vault zone
+skipped (Pacific/Apia skipped 2011-12-30) cannot keep that day, because
+placement round-trips through an instant in that zone; likewise, on a
+device in such a zone, span ends still step by device-local days, so a span
+across the skipped day can paint the day after its due day (round 2), and
+a timed occurrence the vault places on a day the device skipped draws no
+piece, because the renderer builds the bar in device-local time (round 3).
 Two narrower U1 residuals, acknowledged from its peer review: the vault
 wall clock is rebuilt as a device-local Date, so during a device
 daylight-saving change the line can sit an hour off for the skipped or

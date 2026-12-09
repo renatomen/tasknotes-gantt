@@ -1,3 +1,4 @@
+import * as taskNotesDriver from './taskNotesVaultZoneDriver';
 import * as driver from './todayOnGanttDriver';
 
 /**
@@ -25,8 +26,8 @@ export function deviceClockAt(instantIso: string): string {
 export function ganttOnVault(setup: VaultSetup = {}): GanttOnVault {
   const taskNotes =
     setup.taskNotes === 'absent'
-      ? driver.noTaskNotes()
-      : driver.startTaskNotes({
+      ? taskNotesDriver.noTaskNotes()
+      : taskNotesDriver.startTaskNotes({
           settingTimeZone: setup.taskNotesVaultTimeZone ?? '',
           mdbaseTimeZone: setup.mdbaseTimeZone,
         });
