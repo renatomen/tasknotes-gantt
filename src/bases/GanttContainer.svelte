@@ -436,7 +436,7 @@
     return buildMarkerOverlay({
       markers: $data.calendarMarkers ?? [],
       span: api ? chartSpanSnapshot(api as unknown as IApi) : null,
-      today: new Date(),
+      today: $data.todayClock?.() ?? new Date(),
     });
   });
 

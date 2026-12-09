@@ -822,9 +822,23 @@ TaskNotes' rule instead of keeping a copy. Source:
 
 TaskNotes 5.1 can give the vault its own time zone (from `mdbase.yaml` or its
 settings), and its calendar then places "today" and offset-carrying times on
-the vault-local day. The Gantt keeps the device clock for "today"
-(recurrence expansion uses the device zone), so the two can show different
-days when the zones differ; the docs state this under
+the vault-local day. The Gantt's today line follows the vault zone (plan
+`docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md`,
+U1), but recurrence expansion, offset-carrying times and the controller's
+`now` (the placeholder bar of a task with neither date, and the calendar
+derivation window) still use the device zone, so they can show different
+days from TaskNotes, and the placeholder from the today line, when the zones
+differ. Passing the same vault clock to `GanttController`'s `now` option is
+the fix to evaluate for the placeholder (raised in layer-one review of U1).
+Two narrower U1 residuals, acknowledged from its peer review: the vault
+wall clock is rebuilt as a device-local Date, so during a device
+daylight-saving change the line can sit an hour off for the skipped or
+repeated hour, and a day late when the skipped hour ends at the device's
+midnight (America/Nuuk jumps from 22:59 to 00:00, so a vault time of 23:30
+lands on the next day; measured); and an idle chart reads the
+clock only when it redraws, so the line stays on the old day past midnight
+until the next redraw (the device clock behaved the same before U1).
+The docs state this under
 `#verified-tasknotes-version`. The Gantt also opens TaskNotes' task menu
 without `targetDate`, so occurrence actions in that menu use TaskNotes' own
 date resolution, not the occurrence the user clicked, and the vault time
@@ -841,6 +855,22 @@ raised this as P1; the maintainer ruled on 2026-12-04 that it is a separate
 concern for its own PR. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Scope Boundaries, KTD1).
+A U1 test residual, acknowledged from its peer review: the acceptance
+test's steady window (30 seconds) is shorter than the time it allows the
+zone change and the chart to open (up to about 90 seconds), so a slow open
+across the device's midnight could let a device-clock line pass.
+
+### P2 — A dateless materialized child is drawn on its occurrence date (2026-12-09)
+
+When a recurring series has a materialized child note and both its
+`scheduled` and `due` are cleared, TaskNotes still suppresses the parent's
+projection for that occurrence but has no date to draw the child on, so its
+calendar shows nothing that day. The Gantt's `materializedFacts` in
+`src/datasource/calendarItems/recurringModelCalendar.ts` falls back to the
+child's `occurrence_date` and still draws a piece there. Check TaskNotes'
+model source for its child placement rule at fix time rather than relying on
+this copy. Raised in peer review of the TaskNotes 5.2.0 verification PR
+(#564, round 4); kept out of that PR as a separate concern.
 
 ### P3 — The Gantt keeps only a series' latest 1,000 occurrence days (2026-12-04)
 

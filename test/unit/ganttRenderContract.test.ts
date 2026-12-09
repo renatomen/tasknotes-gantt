@@ -124,6 +124,7 @@ function makePassthrough(
     defaultLegendPosition: 'bottom',
     highlightWeekends: false,
     externalEventsLoading: true,
+    todayClock: () => new Date(0),
     defaultDurationDays: 4,
     hideTopLevelSubtasks: true,
     showUndatedTasks: false,
