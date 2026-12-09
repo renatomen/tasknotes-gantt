@@ -27,11 +27,16 @@ with a screenshot that is not in the repository. It showed an embedded Base of
 show their dated subtasks" under it, a tree grid of about eight rows and a day
 scale over October 2026. Three vertical scroll bars sat side by side at the
 right edge, and the floating controls ran past the bottom of the embed, so the
-zoom-out button was cut off. The suspected cause is that banner: banners are
-drawn above the chart region and add to its height (`src/bases/GanttContainer.svelte`,
-`src/bases/ganttHeight.ts`), so inside an embed the content overflows and
-both the embed and the chart scroll, pushing the controls out of view. That is
-a guess and has not been checked. Reproduce it in an embed first, with and
+zoom-out button was cut off. The suspected cause is that banner. Banners are
+drawn inside the chart region (`.og-chart-area`), whose height is fixed in
+pixels by `src/bases/ganttHeight.ts` from the rows and scale alone, with no
+banner term. They stack above the chart cell (`.gtcell`), which is sized at
+100% of the region, so each banner pushes the cell, and the floating controls
+inside it, past the region's bottom (`src/bases/GanttContainer.svelte`,
+`src/bases/GanttContainer.css`). Code comments there say a banner sits above
+the region and pushes the chart down; that model is stale. The overflow would
+explain both the extra scroll bars and the clipped controls, but it is a guess
+and has not been checked. Reproduce it in an embed first, with and
 without the banner (`src/bases/retainedAncestorNotice.ts`), and with the other
 banners drawn in the same place (read-only, calendar, date-mapping). Done means
 an embedded Gantt has one scroll area and its controls stay fully visible,
