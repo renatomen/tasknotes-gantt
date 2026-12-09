@@ -6,11 +6,18 @@ import { vaultNow } from '../../src/datasource/vaultTimeZone';
  */
 export interface TaskNotesZoneState {
   settingTimeZone: string;
+  mdbaseTimeZone: string | undefined;
 }
 
-/** The raw plugin handle, shaped as TaskNotes 5.2.0 exposes it. */
+/**
+ * The raw plugin handle, shaped as TaskNotes 5.2.0 exposes it: the setting as
+ * typed, and the mdbase.yaml zone already resolved by its VaultTimeZoneService.
+ */
 export function startTaskNotes(state: TaskNotesZoneState): unknown {
-  return { settings: { vaultTimeZone: state.settingTimeZone } };
+  return {
+    settings: { vaultTimeZone: state.settingTimeZone },
+    vaultTimeZoneService: { collectionTimeZone: state.mdbaseTimeZone },
+  };
 }
 
 export function readTodayLine(taskNotesPlugin: unknown, instantIso: string): string {

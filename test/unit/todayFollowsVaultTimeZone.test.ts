@@ -7,4 +7,13 @@ describe("The Gantt's today follows TaskNotes' vault time zone", () => {
 
     expect(gantt.todayAt('2026-12-09T10:30:00Z')).toBe('2026-12-10 00:30');
   });
+
+  it("should prefer the vault's mdbase.yaml time zone over TaskNotes' own setting", () => {
+    const gantt = ganttOnVault({
+      taskNotesVaultTimeZone: 'Pacific/Kiritimati',
+      mdbaseTimeZone: 'Pacific/Pago_Pago',
+    });
+
+    expect(gantt.todayAt('2026-12-09T10:30:00Z')).toBe('2026-12-08 23:30');
+  });
 });

@@ -7,8 +7,13 @@
  * today line then lands on the vault day at the vault time.
  */
 
+/** mdbase.yaml's zone wins over TaskNotes' own setting, as in TaskNotes 5.2.0. */
 export function readVaultTimeZone(taskNotesPlugin: unknown): string | undefined {
-  return namedTimeZone(propertyOf(propertyOf(taskNotesPlugin, 'settings'), 'vaultTimeZone'));
+  const collection = propertyOf(propertyOf(taskNotesPlugin, 'vaultTimeZoneService'), 'collectionTimeZone');
+  return (
+    namedTimeZone(collection) ??
+    namedTimeZone(propertyOf(propertyOf(taskNotesPlugin, 'settings'), 'vaultTimeZone'))
+  );
 }
 
 export function vaultNow(taskNotesPlugin: unknown, instant: Date): Date {
