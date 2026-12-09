@@ -29,6 +29,12 @@ describe("The Gantt's today follows TaskNotes' vault time zone", () => {
     expect(gantt.todayAt('2026-12-09T10:30:00Z')).toBe(deviceClockAt('2026-12-09T10:30:00Z'));
   });
 
+  it("should keep the device's today when the vault time zone is a bare UTC offset", () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: '+14:00' });
+
+    expect(gantt.todayAt('2026-12-09T10:30:00Z')).toBe(deviceClockAt('2026-12-09T10:30:00Z'));
+  });
+
   it("should keep the device's today when TaskNotes is not installed", () => {
     const gantt = ganttOnVault({ taskNotes: 'absent' });
 
