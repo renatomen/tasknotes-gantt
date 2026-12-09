@@ -34,7 +34,7 @@ describe("Recurring task days follow TaskNotes' vault time zone", () => {
     expect(await gantt.firstOccurrenceDay()).toBe('2026-03-08');
   });
 
-  it('should move an occurrence to the new vault day at the next redraw after the vault time zone changes', async () => {
+  it('should move an occurrence to the new vault day at the next data refresh after the vault time zone changes', async () => {
     const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
     gantt.addDailyTask({ firstAt: '2026-03-08T04:30:00Z' });
     await gantt.show();
