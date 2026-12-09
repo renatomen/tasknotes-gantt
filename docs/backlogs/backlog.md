@@ -49,7 +49,10 @@ lift the cap and leave the scrolling to the note. That contract sizes the chart
 region only; the toolbar already adds its own height above it. Whether banners
 likewise sit outside the cap, or their height enters `resolveHostHeight`, is
 the first decision of the unit that picks this up, and the e2e check follows
-it.
+it. A related case to cover with it: even with no banner, the floating
+controls are taller than the smallest height the settings allow (112 px), so a
+banner-free embed at that height clips them too (`src/bases/GanttContainer.css`,
+`src/bases/viewOptions.ts`); raised by the cross-model peer on this entry.
 Cover it with an e2e check written and reviewed with the ATDD skills.
 
 ### P2 — The Gantt has no way to jump to today (2026-12-10)
