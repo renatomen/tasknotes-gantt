@@ -42,7 +42,9 @@ that task, not to today (`src/main.ts`, `GanttContainer.svelte`). Add a "Go to
 today" control beside the others, and a matching command, that scrolls the
 timeline so today's column is in view, using the same vault clock that draws
 the today line. In an embed it depends on the controls being visible, so it
-lands after the embedded scroll-bar entry above.
+lands after the embedded scroll-bar entry above. It was first parked as a
+toolbar jump-to-today control in `2026-06-21-002`; this entry replaces that
+parked line.
 
 ### Session driver: frozen pending reassessment (2026-12-06)
 The maintainer froze the session driver on 2026-12-06. It grew far past its goal: a
@@ -1661,7 +1663,6 @@ Low-value or condition-gated; kept here so nothing is lost. Not actionable until
 - **manifest `minAppVersion` bump** (1.5.0 → 1.10.0+) vs keeping the runtime Bases version guard — `2026-06-16-001`.
 - **Controller targeted-refresh → full diff-based update** if remount proves too coarse — `2026-06-16-001`.
 - **Per-ancestor selection in extend dialog**; **auto-mode undo notice** — `2026-06-17-005`.
-- **Toolbar jump/scroll-to-today** control (not implemented) — `2026-06-21-002`.
 - **`columnSize` × overall grid-pane width** (`tableWidth`) / horizontal-scroll interaction — `2026-06-18-001`.
 - **Multi-parent duplicate-bar de-duplication** / hide-top-level-subtasks default decision —
   `2026-06-17-001`, `docs/brainstorms/2026-06-22-gantt-bases-relationship-expansion-and-sorting-requirements.md`.
