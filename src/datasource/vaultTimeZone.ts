@@ -27,8 +27,16 @@ function propertyOf(owner: unknown, key: string): unknown {
     : undefined;
 }
 
+/** Mirrors TaskNotes' namedTimeZone: "local", blanks and unknown names mean no zone. */
 function namedTimeZone(value: unknown): string | undefined {
-  return typeof value === 'string' && value !== '' ? value : undefined;
+  if (typeof value !== 'string' || !/^[A-Za-z]/.test(value) || value.toLowerCase() === 'local') {
+    return undefined;
+  }
+  try {
+    return new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
 }
 
 function wallClockIn(zone: string, instant: Date): Date {

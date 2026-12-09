@@ -24,6 +24,10 @@ export function readTodayLine(taskNotesPlugin: unknown, instantIso: string): str
   return wallClockOf(vaultNow(taskNotesPlugin, new Date(instantIso)));
 }
 
+export function readDeviceClock(instantIso: string): string {
+  return wallClockOf(new Date(instantIso));
+}
+
 function wallClockOf(date: Date): string {
   const pad = (value: number): string => String(value).padStart(2, '0');
   return (

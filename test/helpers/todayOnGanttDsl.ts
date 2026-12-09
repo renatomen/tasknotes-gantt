@@ -16,6 +16,11 @@ export interface GanttOnVault {
   todayAt(instantIso: string): string;
 }
 
+/** The device's own wall clock at an instant, for specs where the vault zone must not apply. */
+export function deviceClockAt(instantIso: string): string {
+  return driver.readDeviceClock(instantIso);
+}
+
 export function ganttOnVault(setup: VaultSetup = {}): GanttOnVault {
   const taskNotes = driver.startTaskNotes({
     settingTimeZone: setup.taskNotesVaultTimeZone ?? '',
