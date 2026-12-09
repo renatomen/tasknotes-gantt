@@ -843,7 +843,9 @@ config change; and a date-only occurrence on a civil day the vault zone
 skipped (Pacific/Apia skipped 2011-12-30) cannot keep that day, because
 placement round-trips through an instant in that zone; likewise, on a
 device in such a zone, span ends still step by device-local days, so a span
-across the skipped day can paint the day after its due day (round 2).
+across the skipped day can paint the day after its due day (round 2), and
+a timed occurrence the vault places on a day the device skipped draws no
+piece, because the renderer builds the bar in device-local time (round 3).
 Two narrower U1 residuals, acknowledged from its peer review: the vault
 wall clock is rebuilt as a device-local Date, so during a device
 daylight-saving change the line can sit an hour off for the skipped or
