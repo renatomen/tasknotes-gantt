@@ -73,7 +73,9 @@ export function openGantt(taskNotesPlugin: unknown): RecurringGantt {
     },
     readOccurrenceDays: async () => {
       const batch = await collectRecurring();
-      const days = [...batch.occupancyByTaskPath.values()].flat().map((fact) => fact.day);
+      const days = tasks.flatMap((task) =>
+        (batch.occupancyByTaskPath.get(task.path) ?? []).map((fact) => fact.day),
+      );
       return [...new Set(days)].sort((a, b) => a.localeCompare(b));
     },
   };
