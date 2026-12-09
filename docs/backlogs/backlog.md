@@ -831,6 +831,10 @@ derivation window) still use the device zone, so they can show different
 days from TaskNotes, and the placeholder from the today line, when the zones
 differ. Passing the same vault clock to `GanttController`'s `now` option is
 the fix to evaluate for the placeholder (raised in layer-one review of U1).
+A vault-zone change alone triggers no redraw: recurring days move at the
+next redraw for any reason, because TaskNotes signals the change only with
+events the Gantt does not subscribe to (plan KTD2 deferral; raised in
+layer-one review of U2).
 Two narrower U1 residuals, acknowledged from its peer review: the vault
 wall clock is rebuilt as a device-local Date, so during a device
 daylight-saving change the line can sit an hour off for the skipped or
