@@ -20,7 +20,7 @@ function calendarDayIn(zone: string | undefined, instant: Date): string {
 /** Long enough to set the zone, reopen the chart and read the line on one set of days. */
 const STEADY_DAYS_MS = 30 * 1000;
 
-/** A zone on another day than the device, with no midnight in either for the next few minutes. */
+/** A zone on another day than the device, with no midnight in either within the steady window. */
 function zoneOnAnotherSteadyDay(from: Date): { zone: string; day: string } | undefined {
   const until = new Date(from.getTime() + STEADY_DAYS_MS);
   const deviceDay = calendarDayIn(undefined, from);
