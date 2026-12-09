@@ -1,0 +1,51 @@
+/**
+ * TaskNotes' vault time zone, read off the running TaskNotes plugin (it has no
+ * public API for it), and "now" on that zone's wall clock.
+ *
+ * The Gantt lays its days out in device-local dates, so the vault's now is
+ * returned as a Date whose local fields equal the vault wall clock: the
+ * today line then lands on the vault day at the vault time.
+ */
+
+export function readVaultTimeZone(taskNotesPlugin: unknown): string | undefined {
+  return namedTimeZone(propertyOf(propertyOf(taskNotesPlugin, 'settings'), 'vaultTimeZone'));
+}
+
+export function vaultNow(taskNotesPlugin: unknown, instant: Date): Date {
+  const zone = readVaultTimeZone(taskNotesPlugin);
+  return zone === undefined ? new Date(instant.getTime()) : wallClockIn(zone, instant);
+}
+
+function propertyOf(owner: unknown, key: string): unknown {
+  return typeof owner === 'object' && owner !== null
+    ? (owner as Record<string, unknown>)[key]
+    : undefined;
+}
+
+function namedTimeZone(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+function wallClockIn(zone: string, instant: Date): Date {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  }).formatToParts(instant);
+  const field = (type: Intl.DateTimeFormatPartTypes): number =>
+    Number(parts.find((part) => part.type === type)?.value);
+  return new Date(
+    field('year'),
+    field('month') - 1,
+    field('day'),
+    field('hour'),
+    field('minute'),
+    field('second'),
+    instant.getMilliseconds(),
+  );
+}
