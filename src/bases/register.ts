@@ -94,7 +94,7 @@ import { getObsidianPropertyWidget } from './obsidianPropertyType';
 import { resolveUserFieldTypes } from './taskNotesFieldTypes';
 import { buildGridColumns, mergeColumnSize, totalColumnsWidth, DEFAULT_NAME_WIDTH } from './gridColumns';
 import { persistGridWidth, resolveInitialGridWidth } from './gridWidthPersist';
-import { TaskNotesSource, vaultNow, type TaskPatch } from '../datasource';
+import { TaskNotesSource, readVaultNow, type TaskPatch } from '../datasource';
 import { createCoalescer, type Coalescer } from './coalesce';
 import { createMountCalendarWatch, wireCalendarWatch, type CalendarWatch } from './calendarWatch';
 import {
@@ -1635,7 +1635,7 @@ class ObsidianGanttBasesView extends BasesView {
         externalEventsLoading: this.externalEventsLoading,
         defaultDurationDays: readDatePolicyConfig((key) => this.config.get(key)).defaultDuration,
         gridWidth: this.getTableWidth(),
-        todayClock: () => vaultNow(getTaskNotesPluginHandle(this.app), new Date()),
+        todayClock: () => readVaultNow(getTaskNotesPluginHandle(this.app), new Date()),
       },
     });
   }

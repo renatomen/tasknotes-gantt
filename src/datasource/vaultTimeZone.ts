@@ -1,33 +1,32 @@
 /**
  * TaskNotes' vault time zone, read off the running TaskNotes plugin (it has no
  * public API for it), and "now" on that zone's wall clock.
- *
- * The Gantt lays its days out in device-local dates, so the vault's now is
- * returned as a Date whose local fields equal the vault wall clock: the
- * today line then lands on the vault day at the vault time.
  */
+import { calendarInstantToDate } from '@tasknotes/model/calendar';
+import { asRecord } from './calendarItems/types';
 
 /** mdbase.yaml's zone wins over TaskNotes' own setting, as in TaskNotes 5.2.0. */
 export function readVaultTimeZone(taskNotesPlugin: unknown): string | undefined {
-  const collection = propertyOf(propertyOf(taskNotesPlugin, 'vaultTimeZoneService'), 'collectionTimeZone');
+  const plugin = asRecord(taskNotesPlugin);
   return (
-    namedTimeZone(collection) ??
-    namedTimeZone(propertyOf(propertyOf(taskNotesPlugin, 'settings'), 'vaultTimeZone'))
+    namedTimeZone(asRecord(plugin?.vaultTimeZoneService)?.collectionTimeZone) ??
+    namedTimeZone(asRecord(plugin?.settings)?.vaultTimeZone)
   );
 }
 
-export function vaultNow(taskNotesPlugin: unknown, instant: Date): Date {
+/**
+ * The vault's "now" as a Date whose LOCAL fields hold the vault wall clock, so
+ * it lands on the vault day of the Gantt's device-local day grid. It is not the
+ * real instant: never read it back through getTime() or toISOString().
+ */
+export function readVaultNow(taskNotesPlugin: unknown, instant: Date): Date {
   const zone = readVaultTimeZone(taskNotesPlugin);
-  return zone === undefined ? new Date(instant.getTime()) : wallClockIn(zone, instant);
+  return zone === undefined
+    ? new Date(instant.getTime())
+    : new Date(calendarInstantToDate(instant.getTime(), zone));
 }
 
-function propertyOf(owner: unknown, key: string): unknown {
-  return typeof owner === 'object' && owner !== null
-    ? (owner as Record<string, unknown>)[key]
-    : undefined;
-}
-
-/** Mirrors TaskNotes' namedTimeZone: "local", blanks and unknown names mean no zone. */
+/** Mirrors TaskNotes' namedTimeZone: "local", blanks, offsets and unknown names mean no zone. */
 function namedTimeZone(value: unknown): string | undefined {
   if (typeof value !== 'string' || !/^[A-Za-z]/.test(value) || value.toLowerCase() === 'local') {
     return undefined;
@@ -37,28 +36,4 @@ function namedTimeZone(value: unknown): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-function wallClockIn(zone: string, instant: Date): Date {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: zone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-  }).formatToParts(instant);
-  const field = (type: Intl.DateTimeFormatPartTypes): number =>
-    Number(parts.find((part) => part.type === type)?.value);
-  return new Date(
-    field('year'),
-    field('month') - 1,
-    field('day'),
-    field('hour'),
-    field('minute'),
-    field('second'),
-    instant.getMilliseconds(),
-  );
 }

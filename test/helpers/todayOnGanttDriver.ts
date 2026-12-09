@@ -1,4 +1,4 @@
-import { vaultNow } from '../../src/datasource/vaultTimeZone';
+import { readVaultNow } from '../../src/datasource/vaultTimeZone';
 
 /**
  * Protocol driver for the today-line specs: the only place that knows how
@@ -26,7 +26,7 @@ export function noTaskNotes(): unknown {
 }
 
 export function readTodayLine(taskNotesPlugin: unknown, instantIso: string): string {
-  return wallClockOf(vaultNow(taskNotesPlugin, new Date(instantIso)));
+  return wallClockOf(readVaultNow(taskNotesPlugin, new Date(instantIso)));
 }
 
 export function readDeviceClock(instantIso: string): string {
