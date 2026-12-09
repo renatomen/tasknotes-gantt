@@ -188,11 +188,12 @@ show fewer days than TaskNotes. Reading, editing,
 and dependencies keep working on TaskNotes 4.11 through 4.x; the Gantt's only
 hard version check is TaskNotes' general compatibility gate.
 
-TaskNotes 5.1 can give the vault its own time zone. When that zone differs from
-your device's, the Gantt still uses the device clock: "today" is the device's
-day, and a time that carries an explicit offset lands on the device-local day.
-TaskNotes' own calendar places both on the vault-local day, so the two can show
-different days.
+TaskNotes 5.1 can give the vault its own time zone. The Gantt's today line
+follows it: with TaskNotes installed and a vault zone set, the line sits on the
+vault's day and time, as in TaskNotes' calendar. Without TaskNotes, or with no
+vault zone, it follows the device clock. Recurring days and a time that carries
+an explicit offset still use the device clock, so they can land on a different
+day than in TaskNotes' calendar when the two zones differ.
 
 Recurring **placement** follows that release's rules on every TaskNotes, so a 4.x
 calendar may show different days than the Gantt. The usual gaps:

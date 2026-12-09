@@ -822,9 +822,11 @@ TaskNotes' rule instead of keeping a copy. Source:
 
 TaskNotes 5.1 can give the vault its own time zone (from `mdbase.yaml` or its
 settings), and its calendar then places "today" and offset-carrying times on
-the vault-local day. The Gantt keeps the device clock for "today"
-(recurrence expansion uses the device zone), so the two can show different
-days when the zones differ; the docs state this under
+the vault-local day. The Gantt's today line follows the vault zone (plan
+`docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md`,
+U1), but recurrence expansion and offset-carrying times still use the device
+zone, so the two can show different days when the zones differ; the docs
+state this under
 `#verified-tasknotes-version`. The Gantt also opens TaskNotes' task menu
 without `targetDate`, so occurrence actions in that menu use TaskNotes' own
 date resolution, not the occurrence the user clicked, and the vault time
@@ -841,6 +843,18 @@ raised this as P1; the maintainer ruled on 2026-12-04 that it is a separate
 concern for its own PR. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Scope Boundaries, KTD1).
+
+### P2 — A dateless materialized child is drawn on its occurrence date (2026-12-09)
+
+When a recurring series has a materialized child note and both its
+`scheduled` and `due` are cleared, TaskNotes still suppresses the parent's
+projection for that occurrence but has no date to draw the child on, so its
+calendar shows nothing that day. The Gantt's `materializedFacts` in
+`src/datasource/calendarItems/recurringModelCalendar.ts` falls back to the
+child's `occurrence_date` and still draws a piece there. Check TaskNotes'
+model source for its child placement rule at fix time rather than relying on
+this copy. Raised in peer review of the TaskNotes 5.2.0 verification PR
+(#564, round 4); kept out of that PR as a separate concern.
 
 ### P3 — The Gantt keeps only a series' latest 1,000 occurrence days (2026-12-04)
 
