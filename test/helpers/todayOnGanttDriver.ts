@@ -20,6 +20,11 @@ export function startTaskNotes(state: TaskNotesZoneState): unknown {
   };
 }
 
+/** What the Gantt's plugin lookup returns when TaskNotes is not installed. */
+export function noTaskNotes(): unknown {
+  return null;
+}
+
 export function readTodayLine(taskNotesPlugin: unknown, instantIso: string): string {
   return wallClockOf(vaultNow(taskNotesPlugin, new Date(instantIso)));
 }

@@ -6,6 +6,7 @@ import * as driver from './todayOnGanttDriver';
  * "YYYY-MM-DD HH:mm" at a given instant.
  */
 export interface VaultSetup {
+  taskNotes?: 'installed' | 'absent';
   /** TaskNotes' own "Vault time zone" setting. */
   taskNotesVaultTimeZone?: string;
   /** A zone set in the vault's mdbase.yaml. */
@@ -22,10 +23,13 @@ export function deviceClockAt(instantIso: string): string {
 }
 
 export function ganttOnVault(setup: VaultSetup = {}): GanttOnVault {
-  const taskNotes = driver.startTaskNotes({
-    settingTimeZone: setup.taskNotesVaultTimeZone ?? '',
-    mdbaseTimeZone: setup.mdbaseTimeZone,
-  });
+  const taskNotes =
+    setup.taskNotes === 'absent'
+      ? driver.noTaskNotes()
+      : driver.startTaskNotes({
+          settingTimeZone: setup.taskNotesVaultTimeZone ?? '',
+          mdbaseTimeZone: setup.mdbaseTimeZone,
+        });
   return {
     todayAt: (instantIso) => driver.readTodayLine(taskNotes, instantIso),
   };
