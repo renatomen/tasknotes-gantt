@@ -97,8 +97,10 @@ export interface CalendarItemSourceDeps {
   /** Live Daily Notes enabled/folder/format fingerprint. */
   dailyNotesConfigTag?(): string;
   /**
-   * Opaque TaskNotes plugin handle for the external-calendar family's guarded
-   * service reads. Absent → the family cannot derive and is never created.
+   * Opaque TaskNotes plugin handle. Feeds the external-calendar family's
+   * guarded service reads (absent → that family is never created) and
+   * TaskNotes' vault time zone for recurring days and the config tag (absent
+   * → the device zone).
    */
   getTaskNotesPlugin?(): unknown;
   /** Per-view visible external feed keys, read fresh on every provide/collect. */
@@ -255,7 +257,8 @@ export function createCalendarItemSourcesProvider(
     deps.visibleExternalFeeds?.() ?? new Set<string>();
 
   /** Read live: TaskNotes changes it without an event the sources observe. */
-  const vaultTimeZone = (): string | undefined => readVaultTimeZone(deps.getTaskNotesPlugin?.());
+  const readCurrentVaultTimeZone = (): string | undefined =>
+    readVaultTimeZone(deps.getTaskNotesPlugin?.());
 
   /**
    * Everything a cached batch must invalidate on beyond the sources' own data
@@ -270,7 +273,7 @@ export function createCalendarItemSourcesProvider(
       [toggles.propertyEventStart, toggles.propertyEventEnd, toggles.propertyEventTitle],
       [...visibleFeeds].sort((a, b) => a.localeCompare(b)),
       deps.dailyNotesConfigTag?.() ?? '',
-      vaultTimeZone() ?? '',
+      readCurrentVaultTimeZone() ?? '',
     ]);
 
   const createRecurring = (): DisposableCalendarItemSource =>
@@ -285,7 +288,7 @@ export function createCalendarItemSourcesProvider(
         };
       },
       ...(deps.resolveTaskReference ? { resolveTaskReference: deps.resolveTaskReference } : {}),
-      timezone: vaultTimeZone,
+      timezone: readCurrentVaultTimeZone,
     });
 
   const createTimeEntries = (): DisposableCalendarItemSource =>
