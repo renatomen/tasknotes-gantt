@@ -32,6 +32,18 @@ reproduce it in an embed first, with and without the banner
 scroll area and its controls stay fully visible, with and without the banner,
 covered by an e2e check written and reviewed with the ATDD skills.
 
+### P2 — The Gantt has no way to jump to today (2026-12-10)
+
+The maintainer asked on 2026-12-10 for an easy way to bring today into view.
+None exists: the today line is drawn (`src/bases/markerOverlay.ts`), but no
+control, command or opening scroll moves the timeline to it. The crosshair in
+the floating controls is "Focus on task", which asks for a task and scrolls to
+that task, not to today (`src/main.ts`, `GanttContainer.svelte`). Add a "Go to
+today" control beside the others, and a matching command, that scrolls the
+timeline so today's column is in view, using the same vault clock that draws
+the today line. In an embed it depends on the controls being visible, so it
+lands after the embedded scroll-bar entry above.
+
 ### Session driver: frozen pending reassessment (2026-12-06)
 The maintainer froze the session driver on 2026-12-06. It grew far past its goal: a
 loop that notices high context, has the session write a ce-handoff hand-over, starts a
