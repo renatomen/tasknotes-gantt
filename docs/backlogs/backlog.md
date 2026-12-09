@@ -833,7 +833,9 @@ the fix to evaluate for the placeholder (raised in layer-one review of U1).
 Two narrower U1 residuals, acknowledged from its peer review (round 1):
 the vault wall clock is rebuilt as a device-local Date, so on a device whose
 daylight-saving gap spans its midnight the line can land a day late during
-that hour; and an idle chart reads the clock only when it redraws, so the
+that hour, and in the repeated hour after clocks fall back it sits an hour
+early at the hour scale, even when the vault and device zones match (round
+2); and an idle chart reads the clock only when it redraws, so the
 line stays on the old day past midnight until the next redraw (the device
 clock behaved the same before U1).
 The docs state this under
