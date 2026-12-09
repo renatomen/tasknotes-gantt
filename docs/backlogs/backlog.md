@@ -53,10 +53,12 @@ it. A related case to cover with it: even with no banner, the floating
 controls are taller than the smallest height the settings allow (112 px), so a
 banner-free embed at that height clips them too (`src/bases/GanttContainer.css`,
 `src/bases/viewOptions.ts`); raised by the cross-model peer on this entry.
-The reviews of this entry raised more inputs for that unit. At default
-settings the controls also outgrow charts of three rows or fewer (four with
-collapse-all), overflow at the top where the embed cuts them, and sit under
-the full-screen and legend toggles. If banners count toward the cap, the
+The reviews of this entry raised more inputs for that unit. The control stack
+is anchored to the bottom and grows upward, so on short charts it also runs
+past the top of the chart region and sits under the full-screen and legend
+toggles; the check should cover every chart height from the 112 px floor up to
+where the stack clears the legend toggle (about 246 px, 292 px with
+collapse-all). If banners count toward the cap, the
 smallest height with two banners leaves no room for a two-tier scale, so the
 check should pair the smallest height with stacked banners and confirm the
 last row can still be scrolled into view.
@@ -79,7 +81,7 @@ today first. In an embed it depends on the controls being visible, so it
 lands after the embedded scroll-bar entry above. It was first parked as a
 toolbar jump-to-today control in `2026-06-21-002`; this entry replaces that
 parked line. The command needs a target rule when a note embeds two Gantts:
-the "Focus on task" command picks the first chart in the active leaf
+the "Focus on task" command picks the first registered chart in the active leaf
 (`pickActiveFocusEntry`), so decide which embed the command scrolls and check
 the other keeps its position.
 
