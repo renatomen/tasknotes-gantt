@@ -1059,6 +1059,23 @@ peer round 2's fix, the written wall clock, no longer the vault day), so
 retyping it as that day without the time compares equal and is dropped; and a grid sort on a date column orders two offset times inside a
 vault fall-back hour by their rebuilt wall times, reversing them, as the
 sibling-order residual above does for bars.
+From layer-one review of peer round 2's fixes (2026-12-10), residuals of the
+Text-cell rule (a date property Obsidian types as Text holds the wall clock
+written in it): when that written day differs from the bar's vault day,
+picking the bar's day in the cell is a real change and saves it date-only,
+so the bar stays while the time goes (the mirror of the round-7 finding;
+the cell shows the written text, so the editor follows the text); a grid
+sort on such a column orders times by their written wall clocks, not their
+instants, so two notes written in different offsets can sort against their
+instants; a written "T24:00" reads as the next day; an unchanged commit from
+the text editor on a TaskNotes text field holding an offset time may no
+longer be recognised as unchanged by the flat-value diff (unverified, rare);
+and the driver's save check compares against the ids it handed the grid, so
+it catches a swap inside the commit, not production's note lookup; and no
+test guards that a formula bar date is evaluated once (a probe showed 2
+reads before the fix and 1 after; a call count is an implementation detail
+no acceptance spec should pin, so the fix to evaluate is a unit test on
+BasesSource if the double read ever returns).
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
