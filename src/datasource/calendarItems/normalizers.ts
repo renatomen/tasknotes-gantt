@@ -3,16 +3,15 @@
  *
  * Offset-stamped timestamps (an explicit UTC offset or `Z`) are absolute
  * instants: they convert to the observer's local time before day attribution,
- * unlike naive/floating date fields whose date part is read verbatim. Every
- * family that renders instant-based facts (time entries, external events, …)
- * attributes days through here so they all shift identically with the
- * observer's clock.
+ * unlike naive/floating date fields whose date part is read verbatim. The
+ * observer is TaskNotes' vault zone when a caller passes one and the device
+ * otherwise; external calendar events do not pass it yet.
  *
  * @module datasource/calendarItems/normalizers
  */
 
 import type { CalendarDerivationWindow, LocalDay } from './types';
-import { UTC_OFFSET_SUFFIX } from '../dateValue';
+import { carriesUtcOffset, UTC_OFFSET_SUFFIX } from '../dateValue';
 import { toVaultWallClock } from '../vaultTimeZone';
 
 /** An inclusive observer-local day span. */
@@ -65,12 +64,13 @@ export function localDayOfInstant(instant: unknown, zone?: string): LocalDay | n
   }
   const parsed = new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) return null;
-  return formatLocalDay(observedAt(parsed, zone));
+  return formatLocalDay(toObserverWallClock(parsed, trimmed, zone));
 }
 
-/** The instant on the observer's wall clock: the vault zone's when one is given, else the device's. */
-function observedAt(instant: Date, zone: string | undefined): Date {
-  return zone === undefined ? instant : toVaultWallClock(instant, zone);
+// Only a time written with its own offset is an instant to project; any other
+// spelling the host parser accepts is floating and keeps its written clock.
+function toObserverWallClock(instant: Date, written: string, zone: string | undefined): Date {
+  return zone !== undefined && carriesUtcOffset(written) ? toVaultWallClock(instant, zone) : instant;
 }
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -193,7 +193,7 @@ function isObserverLocalMidnight(value: unknown, zone: string | undefined): bool
   if (floating !== null) return isWrittenMidnight(floating);
   const instant = new Date(trimmed);
   if (Number.isNaN(instant.getTime())) return false;
-  const parsed = observedAt(instant, zone);
+  const parsed = toObserverWallClock(instant, trimmed, zone);
   return (
     parsed.getHours() === 0 &&
     parsed.getMinutes() === 0 &&
@@ -205,7 +205,8 @@ function isObserverLocalMidnight(value: unknown, zone: string | undefined): bool
 /**
  * The inclusive observer-local day span a timed start/end pair occupies.
  * Offset-stamped values convert as instants and floating values keep their
- * wall-clock days. An end exactly at local midnight is exclusive, clamped so
+ * wall-clock days; with TaskNotes' vault `zone`, the observer is that zone's
+ * wall clock. An end exactly at local midnight is exclusive, clamped so
  * zero-duration and sub-day ranges keep a one-day minimum. A reversed pair
  * normalizes to an ordered span rather than throwing.
  */
