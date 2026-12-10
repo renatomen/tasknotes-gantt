@@ -1211,12 +1211,15 @@ literal day, so a cell that showed a wrong day the editor agreed with would
 still pass (test-strength gap; the fix is to assert the literal vault day).
 From the peer review of the one-snapshot unit (round 3, 2026-12-11), one
 pre-existing rare naming: a bar start mapped to a note property literally
-named `__proto__`, beside an end mapped to a formula, reads
-`Object.prototype` instead of the note's value, because three plain-object
-reads inherit it: `BasesDataAdapter`'s `readFrontmatterProperty`, the
-note-cache entry's `getValue`, and the signature's `entryValueSignature`.
-The grid's matched row already reads own keys only (`readMatchedRow`); the
-fix to evaluate is the same own-key read in those three places.
+named `__proto__` that the note does NOT hold reads `Object.prototype`
+instead of nothing, because three plain-object reads inherit it:
+`BasesDataAdapter`'s `readFrontmatterProperty`, the note-cache entry's
+`getValue`, and the signature's `entryValueSignature` (a note that holds its
+own `__proto__` value reads that value). Beside an end mapped to a formula,
+`readMatchedRow` returns the entry before its own-key guard, so the guard
+does not cover that case (corrected from the peer review of the controller
+clock, round 3); the fix to evaluate is an own-key read in those three
+places.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
