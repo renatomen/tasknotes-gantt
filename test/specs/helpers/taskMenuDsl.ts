@@ -1,4 +1,5 @@
 import * as driver from "./taskMenuDriver";
+import { setVaultTimeZone } from "./todayLineDriver";
 
 /**
  * DSL for specs about TaskNotes' task menu opened from the Gantt in real
@@ -23,11 +24,14 @@ export interface RecurringDaily {
   to: string;
   /** Moves the occurrence that recurs `on` one day to be drawn on another, `to`. */
   movingOccurrence?: { on: string; to: string };
+  /** TaskNotes' vault time zone (an IANA name); none by default. */
+  vaultTimeZone?: string;
 }
 
 export async function openGanttWithTaskRecurringDaily(days: RecurringDaily): Promise<GanttWithRecurringTask> {
   driver.prepareScratchVault(driver.taskRecurringDaily(days.from, days.to, days.movingOccurrence));
   await driver.launchScratchVault();
+  if (days.vaultTimeZone) await setVaultTimeZone(days.vaultTimeZone);
   await driver.openGantt(days.movingOccurrence?.to ?? days.from);
   await driver.recordTaskMenuRequests();
   return {
