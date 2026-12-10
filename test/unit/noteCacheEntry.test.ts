@@ -65,4 +65,20 @@ describe('A matched row read for the grid', () => {
 
     expect(adapter.extractValue(entry, 'note.scheduled')).toBe('2026-03-08T10:30:00Z');
   });
+
+  it('should read a bar start mapped to a property named __proto__ as the note holds it now', () => {
+    const { entry, metadataCache } = noteChangedOutsideTheGrid({}, JSON.parse('{"__proto__": "2026-03-07"}'));
+
+    const row = readMatchedRow(entry, { metadataCache, mappings: { startProperty: 'note.__proto__', endProperty: 'note.due' } });
+
+    expect(adapter.extractValue(row, 'note.__proto__')).toBe('2026-03-07');
+  });
+
+  it('should show no start for a bar mapped to a property named __proto__ once the note no longer holds it', () => {
+    const { entry, metadataCache } = noteChangedOutsideTheGrid(JSON.parse('{"__proto__": "2026-03-07"}'), {});
+
+    const row = readMatchedRow(entry, { metadataCache, mappings: { startProperty: 'note.__proto__', endProperty: 'note.due' } });
+
+    expect(adapter.extractValue(row, 'note.__proto__')).toBeNull();
+  });
 });

@@ -235,6 +235,28 @@ export function composeEntrySignature(input: EntrySignatureInputs): string {
   );
 }
 
+/** The part of the signature inputs that describes the notes, not the view's config. */
+export type NotesAsRead = Pick<EntrySignatureInputs, 'entries' | 'noteCacheOf' | 'vaultTimeZone'>;
+
+/**
+ * The notes as they stand now, frozen, for a signature composed later. A mount
+ * captures them before its first task read: a signature taken after the read
+ * would describe an edit the tasks never saw, and the next update would reuse
+ * them as if unchanged.
+ */
+export function captureNotesAsRead(live: NotesAsRead): NotesAsRead {
+  // Obsidian renames a file by changing its TFile's path in place, so the path is copied too.
+  const caches = new Map<SignatureEntry, EntryNoteCache | null>(
+    live.entries.map((entry) => [{ file: { path: entry.file?.path } }, live.noteCacheOf(entry)]),
+  );
+  const entries = [...caches.keys()];
+  return {
+    entries,
+    noteCacheOf: (entry) => caches.get(entry) ?? null,
+    vaultTimeZone: live.vaultTimeZone,
+  };
+}
+
 /** The instance-driving mapping slice {@link watchedMappingValues} reads. */
 export interface WatchedMappings {
   startProperty?: string;

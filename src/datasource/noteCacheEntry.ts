@@ -47,10 +47,19 @@ export function readMatchedRow(entry: BasesEntry, snapshot: MatchedNoteSnapshot)
   const barDates = readBarDateSnapshot(entry, snapshot);
   if (barDates === entry) return entry;
   const retained: BasesEntryLike = entry;
-  const frontmatter = { ...(retained.frontmatter ?? retained.properties ?? {}) };
+  // Null prototype: a property literally named __proto__ stays an own key.
+  const frontmatter: Record<string, unknown> = Object.assign(
+    Object.create(null),
+    retained.frontmatter ?? retained.properties,
+  );
   for (const property of [snapshot.mappings.startProperty, snapshot.mappings.endProperty]) {
     const key = noteFrontmatterKey(property);
-    if (key !== null) frontmatter[key] = barDates.frontmatter?.[key];
+    if (key !== null) frontmatter[key] = readOwnProperty(barDates.frontmatter, key);
   }
   return { file: entry.file, frontmatter, getValue: (property) => entry.getValue(asPropertyId(property)) };
+}
+
+/** An inherited name such as __proto__ is not a property the note holds. */
+function readOwnProperty(record: Record<string, unknown> | undefined, key: string): unknown {
+  return record !== undefined && Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
 }
