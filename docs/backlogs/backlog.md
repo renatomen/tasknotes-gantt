@@ -898,10 +898,16 @@ task with neither date, and the calendar derivation window; one vault clock
 now serves it and the today line) follow the vault zone. Timed events from
 external calendars still sit on the device's day: their source passes no
 vault zone (the fix to evaluate is giving it the same timezone dependency
-the time-entry source takes).
+the time-entry source takes). The zoom buttons and a zoom with no focused
+date still centre the timeline on the device's now (`GanttContainer.svelte`
+`stepZoom` and the plan's `centerDate` fallback), so when the zones are on
+different days the view can centre a day away from the today line (visual
+only; the fix to evaluate is reading the view's `todayClock`, as the today
+line does).
 A vault-zone change alone triggers no refresh: recurring days,
-offset-carrying bar dates, tracked time and property-based events move at
-the Gantt's next data refresh (a vault,
+offset-carrying bar dates, tracked time, property-based events and the
+placeholder bar of a task with no dates move at the Gantt's next data
+refresh (a vault,
 Bases or TaskNotes data change; a zoom redraw reuses the rows and is not
 one; subtasks shown from outside the Base wait for a TaskNotes data
 change, since their relationship index is cached until then), because
