@@ -22,6 +22,7 @@
 /* global MouseEvent */
 import type { App } from 'obsidian';
 import { canLookupTaskByPath, lookupTaskByPath } from '../datasource/taskLookup';
+import { isoDayUtcMs } from '../render/segmentLayout';
 
 /** TaskNotes plugin id used to resolve the plugin instance + api. */
 const TASKNOTES_PLUGIN_ID = 'tasknotes';
@@ -90,7 +91,7 @@ interface TaskNotesPlugin {
       get?(path: string): unknown;
       getByPath?(path: string): unknown;
     };
-    ui?: { taskMenu?: { show?(opts: { taskPath: string; event: MouseEvent }): void } };
+    ui?: { taskMenu?: { show?(opts: { taskPath: string; event: MouseEvent; targetDate?: Date }): void } };
   };
   /** Internal: opens the native edit modal for a TaskInfo. No public API. */
   openTaskEditModal?(task: unknown, onTaskUpdated?: () => void): unknown;
@@ -145,13 +146,21 @@ export class TaskNotesInteractions {
 
   /**
    * Show the native TaskNotes task context menu for `path` at the event
-   * position. Inert (no-op) when TaskNotes is unavailable.
+   * position, handing it `occurrenceDay` ("YYYY-MM-DD") as `targetDate` when
+   * the click landed on an occurrence. Inert (no-op) when TaskNotes is
+   * unavailable.
    */
-  public showContextMenu(path: string, event: MouseEvent): void {
+  public showContextMenu(path: string, event: MouseEvent, occurrenceDay?: string): void {
     try {
       const show = this.resolvePlugin()?.api?.ui?.taskMenu?.show;
       if (typeof show === 'function') {
-        show({ taskPath: path, event });
+        // TaskNotes reads the menu's day through the date's UTC fields, and its
+        // own calendar passes an occurrence as that day's UTC midnight.
+        show({
+          taskPath: path,
+          event,
+          ...(occurrenceDay === undefined ? {} : { targetDate: new Date(isoDayUtcMs(occurrenceDay)) }),
+        });
       }
     } catch {
       // Native menu unavailable — nothing to surface.

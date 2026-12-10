@@ -343,6 +343,7 @@ function toOccupancy(taskPath: string, facts: readonly OccupancyFact[]): Calenda
     day: fact.day,
     minutes: null,
     stateClass: fact.state,
+    occurrenceDay: fact.identity,
     ...(fact.notePath === undefined ? {} : { notePath: fact.notePath }),
     ...(fact.due > fact.start ? { instanceDue: fact.due } : {}),
   }));

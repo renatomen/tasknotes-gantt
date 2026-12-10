@@ -40,7 +40,11 @@
     type OccupancyPiece,
     type OccupancyRunSpan,
   } from '../render/segmentLayout';
-  import { occupancyPieceTitle, resolveOccupancyActivationPath } from './occupancyDisplay';
+  import {
+    OCCURRENCE_DAY_ATTRIBUTE,
+    occupancyPieceTitle,
+    resolveOccupancyActivationPath,
+  } from './occupancyDisplay';
   import { findHostBar, stampOnHostBar } from './hostBarStamp';
   import {
     GANTT_VISUAL_CLASS_TOKENS as visualClasses,
@@ -336,6 +340,7 @@
           title={occupancyPieceTitle(piece)}
           data-og-instance={piece.day}
           data-og-activate-path={pieceActivatePath(piece)}
+          {...{ [OCCURRENCE_DAY_ATTRIBUTE]: piece.occurrenceDay }}
           style="left:{pct(piece.left)};width:{pct(piece.width)};"
           {@attach stopDragEventsWhen(data?.custom?.occupancyEnvelope === true)}
         ></div>

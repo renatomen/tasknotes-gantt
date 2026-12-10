@@ -155,6 +155,11 @@ export interface CalendarOccupancy {
    * occupied day when the next instance takes over the shared days.
    */
   instanceDue?: LocalDay;
+  /**
+   * The day that names the recurring instance this day belongs to: its
+   * original day, which differs from `day` once the instance was moved.
+   */
+  occurrenceDay?: LocalDay;
 }
 
 /** The two-channel output of one source derivation. */

@@ -143,7 +143,13 @@ function toOccupancyRuns(occupancy: readonly CalendarOccupancy[]): OccupancyRunS
       current.days += 1;
     } else {
       if (current && previous && cutsShort(previous, entry)) current.overrunEnd = previous.instanceDue;
-      runs.push({ startDate: entry.day, days: 1, stateClass: entry.stateClass, notePath: entry.notePath });
+      runs.push({
+        startDate: entry.day,
+        days: 1,
+        stateClass: entry.stateClass,
+        notePath: entry.notePath,
+        occurrenceDay: entry.occurrenceDay,
+      });
     }
     previous = entry;
   }
@@ -184,6 +190,40 @@ export function resolveOccupancyActivationPath(
   return piece.stateClass === 'materialized' && piece.notePath ? piece.notePath : taskSourcePath;
 }
 
+/** The attribute an occupancy piece carries its occurrence's day on. */
+export const OCCURRENCE_DAY_ATTRIBUTE = 'data-og-occurrence-day';
+
+/** An element under the pointer, as far as finding its occurrence piece goes; a DOM Element is one. */
+export interface PointedNode {
+  closest(selector: string): { getAttribute(name: string): string | null } | null;
+}
+
+/** A right-clicked bar, as far as finding the occurrence under the pointer goes; a DOM Element is one. */
+export interface PointedBar<Node extends PointedNode> {
+  readonly ownerDocument: { elementsFromPoint(x: number, y: number): readonly Node[] };
+  contains(node: NoInfer<Node>): boolean;
+}
+
+/**
+ * The day of the occurrence piece at `x`,`y` inside `bar`. The search asks the
+ * bar's own window (a pop-out has its own document) and keeps to the bar's own
+ * elements. It reads the whole stack, not just the top element, because the
+ * bar's label is drawn over the pieces.
+ */
+export function occurrenceDayAt<Node extends PointedNode>(
+  bar: PointedBar<Node>,
+  x: number,
+  y: number,
+): string | undefined {
+  const selector = `[${OCCURRENCE_DAY_ATTRIBUTE}]`;
+  for (const node of bar.ownerDocument.elementsFromPoint(x, y)) {
+    if (!bar.contains(node)) continue;
+    const day = node.closest(selector)?.getAttribute(OCCURRENCE_DAY_ATTRIBUTE);
+    if (day) return day;
+  }
+  return undefined;
+}
+
 /** What hovering an occupancy piece shows: its day and state, and the real due date of a cut instance. */
 export function occupancyPieceTitle(piece: Pick<OccupancyPiece, 'day' | 'stateClass' | 'overrun'>): string {
   const parts = [piece.day];
@@ -196,6 +236,9 @@ export function occupancyPieceTitle(piece: Pick<OccupancyPiece, 'day' | 'stateCl
 export function occupancyRunsKey(runs: readonly OccupancyRunSpan[] | undefined): string {
   if (!runs?.length) return '';
   return runs
-    .map((run) => `${run.startDate}~${run.days}~${run.stateClass ?? ''}~${run.notePath ?? ''}~${run.overrunEnd ?? ''}`)
+    .map(
+      (run) =>
+        `${run.startDate}~${run.days}~${run.stateClass ?? ''}~${run.notePath ?? ''}~${run.overrunEnd ?? ''}~${run.occurrenceDay ?? ''}`,
+    )
     .join('|');
 }

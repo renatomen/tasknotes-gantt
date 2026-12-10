@@ -13,7 +13,13 @@ through TaskNotes' own UI from the bars, and inline in the grid.
 - **⌘/Ctrl-click** opens the note in a new tab.
 - **Right-click** a bar for TaskNotes' **own task context menu** — change status,
   priority, contexts, tags, dates, and more, using the exact same UI as
-  everywhere else in TaskNotes.
+  everywhere else in TaskNotes. Right-clicking one occurrence of a recurring
+  task opens the menu on that occurrence's day, so its occurrence-note item
+  opens that occurrence's note. On TaskNotes 5.2.0 there are two limits: a
+  task that recurs from its completion opens the note of its scheduled
+  occurrence, and Complete and Skip still use TaskNotes' own day, because its
+  public menu does not take the occurrence. Earlier TaskNotes releases differ;
+  on 4.11, for example, Complete and Skip act on the clicked occurrence too.
 
 Because these use TaskNotes' native surfaces, edits behave identically to
 editing a task anywhere else.

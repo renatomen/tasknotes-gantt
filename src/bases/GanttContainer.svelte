@@ -22,6 +22,7 @@
   import { buildTreatmentStyle } from './barTreatment';
   import { nextInstanceScopeClass } from './instanceScope';
   import { buildMarkerOverlay } from './markerOverlay';
+  import { occurrenceDayAt } from './occupancyDisplay';
   import { chartSpanSnapshot } from '../render/svarContract';
   import { lucideIcon } from './lucideIconAction';
   import BarContent from './BarContent.svelte';
@@ -210,9 +211,9 @@
     onBarActivate?: (path: string, opts: { kind: 'single' | 'double'; ctrlOrMeta: boolean }) => void;
     /**
      * Native context menu: invoked on right-click of a bar with the resolved
-     * note path and the mouse event, routed to TaskNotes' own task menu.
+     * note path, the event and any clicked occurrence's day, for TaskNotes' menu.
      */
-    onBarContextMenu?: (path: string, event: MouseEvent) => void;
+    onBarContextMenu?: (path: string, event: MouseEvent, occurrenceDay?: string) => void;
     /**
      * Persist a column's new width (U5/R8). Invoked on a resize commit with the
      * Bases property id the column maps to (the name column reports its name
@@ -794,7 +795,7 @@
       // covers right-click on the grid rows, not just the bars.
       const el = target?.closest?.('[data-id]') as HTMLElement | null;
       const rawId = el?.getAttribute('data-id');
-      if (!rawId) return;
+      if (!el || !rawId) return;
       // SVAR 2.6+ encodes string ids in the DOM with a leading ":" (setID);
       // strip it to recover our raw instance id. No-op for un-prefixed ids.
       const id = rawId.startsWith(':') ? rawId.slice(1) : rawId;
@@ -807,7 +808,7 @@
       // editor content) and show the native TaskNotes task menu instead.
       e.preventDefault();
       e.stopPropagation();
-      onBarContextMenu(path, e);
+      onBarContextMenu(path, e, occurrenceDayAt(el, e.clientX, e.clientY));
     };
     const onKeyDown = (e: KeyboardEvent) => {
       // A keyboard activation (Enter → show-editor) acts on the SELECTED ROW,
