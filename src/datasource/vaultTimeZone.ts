@@ -39,7 +39,12 @@ export function toVaultWallClock(instant: Date, zone: string): Date {
  * floating times keep their day. `written` is the value as the note holds it.
  */
 export function placeTaskDateOnVaultDay(date: Date | null, written: unknown, zone: string | undefined): Date | null {
-  return date !== null && zone !== undefined && carriesUtcOffset(written) ? toVaultWallClock(date, zone) : date;
+  return date === null ? null : placeInstantOnVaultDay(date, written, zone);
+}
+
+/** An instant parsed from `written`, on the vault's wall clock only when `written` carries its own offset. */
+export function placeInstantOnVaultDay(instant: Date, written: unknown, zone: string | undefined): Date {
+  return zone !== undefined && carriesUtcOffset(written) ? toVaultWallClock(instant, zone) : instant;
 }
 
 /**

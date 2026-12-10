@@ -3,16 +3,18 @@
  *
  * Offset-stamped timestamps (an explicit UTC offset or `Z`) are absolute
  * instants: they convert to the observer's local time before day attribution,
- * unlike naive/floating date fields whose date part is read verbatim. Every
- * family that renders instant-based facts (time entries, external events, …)
- * attributes days through here so they all shift identically with the
- * observer's clock.
+ * unlike naive/floating date fields whose date part is read verbatim. The
+ * observer is TaskNotes' vault zone when a caller passes one and the device
+ * otherwise; external calendar events pass no zone. Only a time written with
+ * its own offset moves to the vault's clock: any other spelling the host
+ * parser accepts is floating and keeps its written clock.
  *
  * @module datasource/calendarItems/normalizers
  */
 
 import type { CalendarDerivationWindow, LocalDay } from './types';
 import { UTC_OFFSET_SUFFIX } from '../dateValue';
+import { placeInstantOnVaultDay } from '../vaultTimeZone';
 
 /** An inclusive observer-local day span. */
 export interface LocalDaySpan {
@@ -50,8 +52,9 @@ const ISO_INSTANT_PATTERN = new RegExp(
  * The observer-local calendar day an absolute instant falls on, or `null`
  * when the value is not a parseable timestamp string. Accepts `unknown` so
  * callers can feed raw external data and treat `null` as "skip this fact".
+ * With TaskNotes' vault `zone`, the observer is that zone's wall clock.
  */
-export function localDayOfInstant(instant: unknown): LocalDay | null {
+export function localDayOfInstant(instant: unknown, zone?: string): LocalDay | null {
   if (typeof instant !== 'string' || instant.trim() === '') return null;
   const trimmed = instant.trim();
   // Validate ISO-shaped components first; a non-ISO but Date-parseable string
@@ -63,14 +66,13 @@ export function localDayOfInstant(instant: unknown): LocalDay | null {
   }
   const parsed = new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) return null;
-  return formatLocalDay(parsed);
+  return formatLocalDay(placeInstantOnVaultDay(parsed, trimmed, zone));
 }
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const FLOATING_DATE_TIME_PATTERN =
-  /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
+  /^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
 const ISO_DATE_PREFIX_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:[T ].*)?$/;
-const FLOATING_MIDNIGHT_PATTERN = /^\d{4}-\d{2}-\d{2}T00:00(?::00(?:\.0+)?)?$/;
 // A whole-day (midnight) boundary for an all-day event: a bare date, OR a
 // datetime at exactly midnight in ANY zone (floating, `Z`, or ±HH:MM). Google/
 // Microsoft serialize all-day DTSTART/DTEND this way; every such boundary is the
@@ -142,14 +144,15 @@ function isRealWallClockTime(hour?: string, minute?: string, second?: string): b
 }
 
 /**
- * The calendar day of a floating (wall-clock) value, read WITHOUT zone
- * conversion: a date-only string and an offset-less datetime both mean "this
- * date wherever the observer is", so their date part is verbatim — routing
- * them through `Date` day-extraction would shift dates (the engine parses
- * bare dates as UTC midnight). An offset-stamped stray still converts as an
- * absolute instant. `null` for anything unparseable.
+ * The calendar day a written date value names. A date-only string and an
+ * offset-less datetime (`T`, `t` or space before the clock) are floating:
+ * they mean "this date wherever the observer is", so their date part is read
+ * verbatim, since routing them through `Date` would shift dates (the engine
+ * parses bare dates as UTC midnight). An offset-stamped value is an absolute
+ * instant and lands on the observer's day (the vault `zone`'s when given).
+ * `null` for anything unparseable.
  */
-export function localDayOfWallClock(value: unknown): LocalDay | null {
+export function localDayOfWallClock(value: unknown, zone?: string): LocalDay | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   if (DATE_ONLY_PATTERN.test(trimmed)) {
@@ -163,7 +166,7 @@ export function localDayOfWallClock(value: unknown): LocalDay | null {
     }
     return floatingDay;
   }
-  return localDayOfInstant(trimmed);
+  return localDayOfInstant(trimmed, zone);
 }
 
 /** The local day `deltaDays` away from `day` (calendar arithmetic, DST-safe). */
@@ -172,13 +175,22 @@ export function shiftLocalDay(day: LocalDay, deltaDays: number): LocalDay {
   return formatLocalDay(new Date(year, month - 1, dayOfMonth + deltaDays));
 }
 
-function isObserverLocalMidnight(value: unknown): boolean {
+// A floating value's midnight is read off its written clock: projecting it
+// through the device clock would shift it under a vault zone.
+function isWrittenMidnight(floating: RegExpExecArray): boolean {
+  const [, , hour, minute, second = '00'] = floating;
+  return hour === '00' && minute === '00' && second === '00' && !/\.\d*[1-9]/.test(floating[0]);
+}
+
+function isObserverLocalMidnight(value: unknown, zone: string | undefined): boolean {
   if (typeof value !== 'string') return false;
   const trimmed = value.trim();
-  if (FLOATING_MIDNIGHT_PATTERN.test(trimmed)) return true;
-  const parsed = new Date(trimmed);
+  const floating = FLOATING_DATE_TIME_PATTERN.exec(trimmed);
+  if (floating !== null) return isWrittenMidnight(floating);
+  const instant = new Date(trimmed);
+  if (Number.isNaN(instant.getTime())) return false;
+  const parsed = placeInstantOnVaultDay(instant, trimmed, zone);
   return (
-    !Number.isNaN(parsed.getTime()) &&
     parsed.getHours() === 0 &&
     parsed.getMinutes() === 0 &&
     parsed.getSeconds() === 0 &&
@@ -189,20 +201,22 @@ function isObserverLocalMidnight(value: unknown): boolean {
 /**
  * The inclusive observer-local day span a timed start/end pair occupies.
  * Offset-stamped values convert as instants and floating values keep their
- * wall-clock days. An end exactly at local midnight is exclusive, clamped so
+ * wall-clock days; with TaskNotes' vault `zone`, the observer is that zone's
+ * wall clock. An end exactly at local midnight is exclusive, clamped so
  * zero-duration and sub-day ranges keep a one-day minimum. A reversed pair
  * normalizes to an ordered span rather than throwing.
  */
 export function localDaySpanOfInstants(
   startInstant: unknown,
   endInstant: unknown,
+  zone?: string,
 ): LocalDaySpan | null {
-  const startDay = localDayOfWallClock(startInstant);
-  const endDay = localDayOfWallClock(endInstant);
+  const startDay = localDayOfWallClock(startInstant, zone);
+  const endDay = localDayOfWallClock(endInstant, zone);
   if (startDay === null || endDay === null) return null;
   if (startDay > endDay) return { startDay: endDay, endDay: startDay };
   const inclusiveEndDay =
-    endDay > startDay && isObserverLocalMidnight(endInstant)
+    endDay > startDay && isObserverLocalMidnight(endInstant, zone)
       ? shiftLocalDay(endDay, -1)
       : endDay;
   return { startDay, endDay: inclusiveEndDay };

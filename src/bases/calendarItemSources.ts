@@ -295,6 +295,7 @@ export function createCalendarItemSourcesProvider(
     createTimeEntrySource({
       ...sharedSeams,
       toggles: () => ({ showTimeEntries: deps.toggles().showTimeEntries }),
+      timezone: readCurrentVaultTimeZone,
     });
 
   const createTimeblocks = (
@@ -324,6 +325,7 @@ export function createCalendarItemSourcesProvider(
           propertyEventTitle: current.propertyEventTitle,
         };
       },
+      timezone: readCurrentVaultTimeZone,
       ...(deps.subscribeBasesData
         ? {
             subscribe: (handler: (eventName: string, payload?: unknown) => void) =>

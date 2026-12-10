@@ -241,3 +241,27 @@ describe('shiftLocalDay — calendar day arithmetic', () => {
     expect(shiftLocalDay('2028-03-01', -1)).toBe('2028-02-29');
   });
 });
+
+describe("Day attribution on TaskNotes' vault time zone", () => {
+  const VAULT_ZONE_BEHIND_THE_DEVICE = 'Pacific/Pago_Pago';
+
+  it.each([
+    { caseName: 'slashes', value: '2026/03/08 00:30' },
+    { caseName: 'a one-digit hour', value: '2026-03-08 0:30' },
+    { caseName: 'a lowercase t', value: '2026-03-08t00:30:00' },
+  ])('should keep a time without an offset written with $caseName on its written day', ({ value }) => {
+    expect(localDayOfWallClock(value, VAULT_ZONE_BEHIND_THE_DEVICE)).toBe('2026-03-08');
+  });
+
+  it('should end a span on the next day when a time without an offset stops just after midnight', () => {
+    const span = localDaySpanOfInstants('2026-03-08 09:00', '2026-03-09 00:30', 'Pacific/Kiritimati');
+
+    expect(span).toEqual({ startDay: '2026-03-08', endDay: '2026-03-09' });
+  });
+
+  it('should end a span the day before when a time without an offset in another spelling stops at midnight', () => {
+    const span = localDaySpanOfInstants('2026/03/08 09:00', '2026/03/09 00:00', 'Pacific/Kiritimati');
+
+    expect(span).toEqual({ startDay: '2026-03-08', endDay: '2026-03-08' });
+  });
+});

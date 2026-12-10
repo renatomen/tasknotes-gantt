@@ -892,15 +892,18 @@ TaskNotes 5.1 can give the vault its own time zone (from `mdbase.yaml` or its
 settings), and its calendar then places "today" and offset-carrying times on
 the vault-local day. The Gantt's today line (plan
 `docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md`,
-U1), recurring days (U2) and offset-carrying bar dates (U3) follow the
-vault zone, but offset-carrying time entries and the controller's
-`now` (the placeholder bar of a task with neither date, and the calendar
-derivation window) still use the device zone, so they can show different
-days from TaskNotes, and the placeholder from the today line, when the zones
-differ. Passing the same vault clock to `GanttController`'s `now` option is
+U1), recurring days (U2), offset-carrying bar dates (U3), tracked time and
+property-based events follow the vault zone. Timed events from external
+calendars still sit on the device's day: their source passes no vault zone
+(the fix to evaluate is giving it the same timezone dependency the time-entry
+source takes). The controller's `now`
+(the placeholder bar of a task with neither date, and the calendar
+derivation window) still uses the device zone, so the placeholder can show a
+different day from the today line when the zones differ. Passing the same vault clock to `GanttController`'s `now` option is
 the fix to evaluate for the placeholder (raised in layer-one review of U1).
-A vault-zone change alone triggers no refresh: recurring days and
-offset-carrying bar dates move at the Gantt's next data refresh (a vault,
+A vault-zone change alone triggers no refresh: recurring days,
+offset-carrying bar dates, tracked time and property-based events move at
+the Gantt's next data refresh (a vault,
 Bases or TaskNotes data change; a zoom redraw reuses the rows and is not
 one; subtasks shown from outside the Base wait for a TaskNotes data
 change, since their relationship index is cached until then), because
@@ -916,6 +919,39 @@ device in such a zone, span ends still step by device-local days, so a span
 across the skipped day can paint the day after its due day (round 2), and
 a timed occurrence the vault places on a day the device skipped draws no
 piece, because the renderer builds the bar in device-local time (round 3).
+Tracked time reads the vault wall clock without its seconds, so a
+session that stops within the first minute after the vault's midnight
+(00:00:30) still ends on the day before, as one stopping exactly at midnight
+does (layer-one review of tracked time, 2026-12-11). Its test-strength
+gap from the same review: the tracked-time and property-event zone-change
+specs read each source afresh, so they pin the live zone read but not that
+the chart's cached batches are dropped at the next refresh after the zone
+changes (the recurring spec pins that through the controller's epoch cache;
+the fix to evaluate is reading these two families through the same cache).
+A date-only tracked-session end (TaskNotes writes times, so only a hand
+edit makes one) is still judged midnight on the device's clock, where the
+engine reads it as UTC midnight, so whether it counts as exclusive depends
+on the device zone (pre-existing; the fix to evaluate is treating a bare
+date as a written midnight). No scenario yet pins a fractional end that is
+not midnight (00:00:00.5) as inclusive. Only a time the offset check
+recognises (an ISO time ending in `Z` or a numeric offset) moves to the
+vault day; one the engine parses in another offset spelling (`Sun, 08 Mar
+2026 10:30:00 GMT+0000`) keeps the device's day, a rare hand-written form
+(the fix to evaluate is widening the offset check). Tracked time shares
+U1's device daylight-saving residual below: on a device whose clock skips
+its midnight hour (America/Havana, America/Santiago), a session ending at
+the vault's midnight is rebuilt at 01:00 and counts one more day (peer
+review of tracked time, 2026-12-11).
+The same device rebuild can move a property event or tracked session whose
+vault wall clock falls in the device's skipped hour (an America/Nuuk device
+with an Atlantic/Reykjavik vault puts 23:30 on the next day), and a
+slash-form floating time the device parses inside that hour moves the same
+way. A vault whose clock repeats its midnight hour (America/Havana in
+November) can end a session that ran into the second midnight on the day
+before, because any end reading 00:00 counts as exclusive (the fix to
+evaluate is attributing the last included instant, not the end, to its vault
+day). All are rare-trigger daylight-saving hours, acknowledged from the
+third peer round on tracked time.
 Two narrower U1 residuals, acknowledged from its peer review: the vault
 wall clock is rebuilt as a device-local Date, so during a device
 daylight-saving change the line can sit an hour off for the skipped or
@@ -1018,10 +1054,7 @@ zone change a parent can move to the new zone's day while its child keeps the
 old one until the next TaskNotes event (the fix to evaluate is marking
 enrichment dirty when the zone changes). From round 9: when start and end are both
 mapped to the same property, an ancestor extend also writes only the grown
-edge, the same shared-target residual as the resize above; property-based
-calendar events still place an offset-carrying time on the device's day,
-because their source reads the day without the vault zone (the planned
-time-entries unit covers them); and every vault-day spec writes its offset
+edge, the same shared-target residual as the resize above; and every vault-day spec writes its offset
 as Z or +00:00, so no spec pins that a nonzero offset changes the vault day
 (test-strength gap; the fix is a spec with a nonzero offset).
 From layer-one review of the grid date cell on the vault day (2026-12-10):

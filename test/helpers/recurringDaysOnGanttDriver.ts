@@ -22,11 +22,7 @@ export interface RecurringGantt {
   draw(): Promise<void>;
 }
 
-export function readDeviceDay(instantIso: string): string {
-  const date = new Date(instantIso);
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
+export { readDeviceDay } from './deviceDay';
 
 export function openGantt(taskNotesPlugin: unknown): RecurringGantt {
   const tasks: TaskNotesTaskInfo[] = [];
