@@ -325,6 +325,7 @@ export function createCalendarItemSourcesProvider(
           propertyEventTitle: current.propertyEventTitle,
         };
       },
+      timezone: readCurrentVaultTimeZone,
       ...(deps.subscribeBasesData
         ? {
             subscribe: (handler: (eventName: string, payload?: unknown) => void) =>

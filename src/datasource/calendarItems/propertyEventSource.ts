@@ -9,7 +9,7 @@
  * Date values are two-natured: a date-only string is floating (its date part
  * is the calendar day, no zone conversion), while a value with a time
  * component attributes through the shared instant normalizer so offset-stamped
- * timestamps shift with the observer's clock. An absent/placeholder value is
+ * timestamps land on TaskNotes' vault day (the device's without a vault zone). An absent/placeholder value is
  * "no value" (no start → no event; no end → a one-day event); a present but
  * unparseable value drops the note silently — bad data never breaks the
  * family.
@@ -53,6 +53,8 @@ export interface PropertyEventSourceDeps {
   toggles(): PropertyEventToggles;
   /** Change-event seam driving the epoch (Bases data updates). */
   subscribe?(handler: (eventName: string, payload?: unknown) => void): () => void;
+  /** TaskNotes' vault time zone, read on every collect; absent means the device's. */
+  timezone?(): string | undefined;
 }
 
 /** The property-event source; `dispose` releases the change-event subscription. */
@@ -65,6 +67,8 @@ export interface PropertyEventExpansionInput {
   entries: readonly BasesEntryLike[];
   toggles: PropertyEventToggles;
   window: CalendarDerivationWindow;
+  /** The zone whose wall clock attributes a timed value's day; absent means the device's. */
+  timezone?: string;
 }
 
 /** The bare frontmatter keys behind the configured pickers. */
@@ -102,7 +106,7 @@ const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /** Strings some tools serialize into frontmatter to mean "no value". */
 const NO_VALUE_PLACEHOLDERS = new Set(['null', 'undefined']);
 
-function normalizeDateValue(raw: unknown): NormalizedDateValue {
+function normalizeDateValue(raw: unknown, zone: string | undefined): NormalizedDateValue {
   if (raw === undefined || raw === null) return { kind: 'absent' };
   if (typeof raw !== 'string') return { kind: 'invalid' };
   const value = raw.trim();
@@ -111,7 +115,7 @@ function normalizeDateValue(raw: unknown): NormalizedDateValue {
     const day = localDayOfWallClock(value);
     return day === null ? { kind: 'invalid' } : { kind: 'day', day };
   }
-  const day = localDayOfInstant(value);
+  const day = localDayOfInstant(value, zone);
   return day === null ? { kind: 'invalid' } : { kind: 'day', day };
 }
 
@@ -134,14 +138,15 @@ function resolveTitle(
 function toPropertyEvent(
   entry: BasesEntryLike,
   configured: ConfiguredEventProperties,
+  zone: string | undefined,
 ): CalendarItem | null {
   const frontmatter = entry.frontmatter ?? entry.properties ?? {};
-  const start = normalizeDateValue(frontmatter[configured.startKey]);
+  const start = normalizeDateValue(frontmatter[configured.startKey], zone);
   if (start.kind !== 'day') return null;
   const end =
     configured.endKey === null
       ? ({ kind: 'absent' } as const)
-      : normalizeDateValue(frontmatter[configured.endKey]);
+      : normalizeDateValue(frontmatter[configured.endKey], zone);
   if (end.kind === 'invalid') return null;
   const span =
     end.kind === 'day'
@@ -165,7 +170,7 @@ export function expandPropertyEventItems(input: PropertyEventExpansionInput): Ca
 
   const items: CalendarItem[] = [];
   for (const entry of input.entries) {
-    const item = toPropertyEvent(entry, configured);
+    const item = toPropertyEvent(entry, configured, input.timezone);
     if (item !== null && intersectsWindow(item, input.window)) items.push(item);
   }
   return { items, occupancyByTaskPath };
@@ -185,6 +190,7 @@ export function createPropertyEventSource(deps: PropertyEventSourceDeps): Proper
         entries: context.basesEntries(),
         toggles: deps.toggles(),
         window: context.window,
+        timezone: deps.timezone?.(),
       }),
     dispose: () => {
       unsubscribe?.();

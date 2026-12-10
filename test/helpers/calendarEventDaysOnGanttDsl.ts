@@ -18,10 +18,19 @@ export interface TrackedTime {
   minutes?: number;
 }
 
+export interface NotePropertyEvent {
+  /** The note's event start as written: a date, or a time with an offset. */
+  starts: string;
+}
+
 export interface GanttOnVault {
   trackTime(session: TrackedTime): void;
   /** The day the one tracked session starts on. */
   trackedTimeDay(): Promise<string>;
+  /** A note in the Base whose properties describe one event. */
+  notePropertyEvent(event: NotePropertyEvent): void;
+  /** The day the one property event starts on. */
+  propertyEventDay(): Promise<string>;
 }
 
 const DEFAULT_SESSION_MINUTES = 60;
@@ -40,5 +49,7 @@ export function ganttOnVault(setup: VaultSetup = {}): GanttOnVault {
   return {
     trackTime: (session) => chart.trackTime(session.from, session.minutes ?? DEFAULT_SESSION_MINUTES),
     trackedTimeDay: () => chart.readTrackedTimeDay(),
+    notePropertyEvent: (event) => chart.addEventNote(event.starts),
+    propertyEventDay: () => chart.readPropertyEventDay(),
   };
 }

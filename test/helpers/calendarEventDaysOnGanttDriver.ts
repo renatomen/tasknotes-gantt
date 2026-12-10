@@ -2,18 +2,23 @@ import { createCalendarItemSourcesProvider } from '../../src/bases/calendarItemS
 import { readCalendarItemToggles } from '../../src/bases/calendarItemOptions';
 import type { CalendarItemFamily, CalendarItemQueryContext } from '../../src/datasource/calendarItems';
 import type { TaskNotesTaskInfo } from '../../src/datasource/TaskNotesSource';
+import type { BasesEntry } from 'obsidian';
 
 /**
  * Protocol driver for the calendar-event day specs: the only place that knows
- * how the Gantt turns TaskNotes' time entries into event days. Every read
- * collects afresh from the sources the Gantt provides.
+ * how the Gantt turns TaskNotes' time entries and a note's event properties
+ * into event days. Every read collects afresh from the sources the Gantt
+ * provides.
  */
 const DERIVATION_WINDOW = { startDate: '2026-03-01', endDateExclusive: '2026-03-15' } as const;
 const MS_PER_MINUTE = 60_000;
+const EVENT_START_PROPERTY = 'eventStart';
 
 export interface CalendarEventGantt {
   trackTime(startIso: string, minutes: number): void;
   readTrackedTimeDay(): Promise<string>;
+  addEventNote(startsAs: string): void;
+  readPropertyEventDay(): Promise<string>;
 }
 
 export function readDeviceDay(instantIso: string): string {
@@ -24,15 +29,21 @@ export function readDeviceDay(instantIso: string): string {
 
 export function openGantt(taskNotesPlugin: unknown): CalendarEventGantt {
   const tasks: TaskNotesTaskInfo[] = [];
+  const notes: BasesEntry[] = [];
   const provider = createCalendarItemSourcesProvider({
-    toggles: () => ({ ...readCalendarItemToggles(() => undefined), showTimeEntries: true }),
+    toggles: () => ({
+      ...readCalendarItemToggles(() => undefined),
+      showTimeEntries: true,
+      showPropertyBasedEvents: true,
+      propertyEventStart: `note.${EVENT_START_PROPERTY}`,
+    }),
     listTasks: () => tasks,
     getTaskNotesPlugin: () => taskNotesPlugin,
   });
   const context: CalendarItemQueryContext = {
     window: DERIVATION_WINDOW,
     tasks: () => [],
-    basesEntries: () => [],
+    basesEntries: () => notes,
   };
 
   const readStartDays = async (family: CalendarItemFamily): Promise<string[]> => {
@@ -58,5 +69,16 @@ export function openGantt(taskNotesPlugin: unknown): CalendarEventGantt {
       });
     },
     readTrackedTimeDay: async () => onlyDay(await readStartDays('time-entry'), 'tracked-time'),
+    addEventNote: (startsAs) => {
+      const basename = `event-${notes.length + 1}`;
+      // The source reads only the file's names and the frontmatter, so a note stands in for a Bases row.
+      const note = {
+        file: { path: `events/${basename}.md`, name: `${basename}.md`, basename },
+        frontmatter: { [EVENT_START_PROPERTY]: startsAs },
+        getValue: () => undefined,
+      };
+      notes.push(note as unknown as BasesEntry);
+    },
+    readPropertyEventDay: async () => onlyDay(await readStartDays('property-event'), 'property'),
   };
 }
