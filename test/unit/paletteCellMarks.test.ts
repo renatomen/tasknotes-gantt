@@ -3,6 +3,7 @@ import { buildCellData, buildFetchedCellData, type CellRender } from '../../src/
 import { cellRendersWithPaletteMarks } from '../../src/bases/paletteCellMarks';
 import type { TypedValue } from '../../src/bases/propertyValues';
 import type { PriorityColor, StatusColor } from '../../src/datasource/types';
+import { buildCellDataContext } from '../helpers/cellDataContext';
 
 const progress = { role: 'status' as const, kind: 'progress' as const, progress: 1 / 2 };
 const top = { role: 'priority' as const, kind: 'dot' as const, rank: 'top' as const };
@@ -134,15 +135,12 @@ describe('cellRendersWithPaletteMarks', () => {
     const data = buildCellData(
       [{ file: { path: 'A.md' }, fm: { 'note.status': 'Review.md', 'note.copy': 'Review.md' } }],
       ['note.status', 'note.copy'],
-      {
+      buildCellDataContext({
         extractor: {
           extractValue: (entry, propId) =>
             (entry as { fm?: Record<string, unknown> }).fm?.[propId],
         },
-        resolveRenderType: () => ({ display: 'conventional', tags: false }),
-        dateLocale: 'en-US',
-        vaultTimeZone: undefined,
-      },
+      }),
     );
     expect(data.propertyValues.get('A.md')?.['note.status']?.kind).toBe('link');
 
@@ -169,17 +167,14 @@ describe('cellRendersWithPaletteMarks', () => {
     const data = buildFetchedCellData(
       [{ path: 'Child.md', basename: 'Child', frontmatter: { status: 'Review.md' } }],
       ['note.status'],
-      {
+      buildCellDataContext({
         extractor: {
           extractValue: (entry, propId) => {
             const key = propId.replace(/^note\./, '');
             return (entry as { frontmatter?: Record<string, unknown> }).frontmatter?.[key];
           },
         },
-        resolveRenderType: () => ({ display: 'conventional', tags: false }),
-        dateLocale: 'en-US',
-        vaultTimeZone: undefined,
-      },
+      }),
     );
 
     const marked = cellRendersWithPaletteMarks(
