@@ -364,7 +364,7 @@ describe('composeEntrySignature', () => {
       viewMappings: {},
       resolvedMappings: {},
       estimateReadKey: null,
-      noteCacheOf: cacheOf({ 'a.md': { scheduled: '2026-03-08T10:30:00Z' } }),
+      noteCacheOf: cacheOf({}),
     };
 
     const beforeChange = composeEntrySignature({ ...base, vaultTimeZone: 'Pacific/Pago_Pago' });
