@@ -15,9 +15,10 @@ through TaskNotes' own UI from the bars, and inline in the grid.
   priority, contexts, tags, dates, and more, using the exact same UI as
   everywhere else in TaskNotes. Right-clicking one occurrence of a recurring
   task opens the menu on that occurrence's day, so its occurrence-note item
-  opens that occurrence's note. Complete and Skip in that menu still use
-  TaskNotes' own day: TaskNotes' public menu does not take the occurrence
-  (verified on TaskNotes 5.2.0).
+  opens that occurrence's note, unless the task recurs from its completion:
+  then that item opens the note of the task's scheduled occurrence. Complete
+  and Skip in that menu still use TaskNotes' own day: TaskNotes' public menu
+  does not take the occurrence (verified on TaskNotes 5.2.0).
 
 Because these use TaskNotes' native surfaces, edits behave identically to
 editing a task anywhere else.
