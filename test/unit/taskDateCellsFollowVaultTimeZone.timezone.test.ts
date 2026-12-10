@@ -20,6 +20,15 @@ describe("The grid's date cells follow TaskNotes' vault time zone", () => {
     expect(gantt.savedScheduled()).toBe('2026-03-08T01:30:00+09:00');
   });
 
+  it("should save a time the user retypes with a new offset in a TaskNotes Text field's grid cell", async () => {
+    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+    gantt.addTask({ scheduled: '2026-03-08', followUp: '2026-03-08T01:30:00+09:00' });
+
+    await gantt.typeFollowUpInGrid('2026-03-08T01:30:00Z');
+
+    expect(gantt.savedFollowUp()).toBe('2026-03-08T01:30:00Z');
+  });
+
   it('should save the day the user picks in the grid when the bar starts on the vault day before it', async () => {
     const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
     gantt.addTask({ scheduled: '2026-03-08T10:30:00Z' });

@@ -1,5 +1,6 @@
 import type { App, BasesEntry } from 'obsidian';
-import { commitBridgeCellEdit } from '../../src/bases/cellEditCoordinator';
+import { classifyCellEdit } from '../../src/bases/cascadeGate';
+import { commitBridgeCellEdit, type BridgeCellEditIntent } from '../../src/bases/cellEditCoordinator';
 import { buildCellData } from '../../src/bases/cellRender';
 import { resolveCellRenderType } from '../../src/bases/cellRenderType';
 import { BasesDataAdapter } from '../../src/bases/services/BasesDataAdapter';
@@ -19,7 +20,14 @@ import { TaskNotesSource, type TaskNotesApi } from '../../src/datasource/TaskNot
 export interface NoteDates {
   scheduled: string;
   due: string;
+  /** A TaskNotes custom field of type Text. */
+  followUp?: string;
 }
+
+type NoteField = keyof NoteDates;
+
+/** The note's TaskNotes custom fields and their types. */
+const TASKNOTES_TEXT_FIELD = 'followUp';
 
 export interface BaseMapping {
   /** The Base maps the bar's start to a formula, which Obsidian evaluates to a Date. */
@@ -36,10 +44,12 @@ export interface GanttOnNotes {
   readBarDay(edge: 'start' | 'end'): Promise<string>;
   /** The day "YYYY-MM-DD" the grid's date cell for the bar's start or end shows. */
   readDayShownInGrid(edge: 'start' | 'end'): Promise<string>;
+  /** The user types `text` into the grid's text cell for a note field. */
+  typeInGrid(field: NoteField, text: string): Promise<void>;
   /** The user picks a day "YYYY-MM-DD" in the grid's date cell for the bar's start or end. */
   pickDayInGrid(edge: 'start' | 'end', day: string): Promise<void>;
   /** The date property as the note now holds it. */
-  readSavedDate(field: keyof NoteDates): string;
+  readSavedDate(field: NoteField): string;
 }
 
 export function readDeviceDay(instantIso: string): string {
@@ -88,7 +98,7 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
       extractor: new BasesDataAdapter(),
       resolveRenderType: (propId, valueKind) =>
         resolveCellRenderType(propId, {
-          taskNotesFieldType: () => null,
+          taskNotesFieldType: (key) => (key === TASKNOTES_TEXT_FIELD ? { type: 'text' } : null),
           obsidianWidget: (name) => (name === 'scheduled' && mapping.scheduledIsText ? 'text' : 'datetime'),
           valueKind,
         }),
@@ -100,6 +110,34 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
     if (!entry) throw new Error('The grid has no task row');
     return entry;
   };
+  // As in the app: the grid first diffs the committed value against the cell's
+  // stored value, and only a change reaches the cell editor's commit.
+  const commitGridEdit = (field: NoteField, edit: Omit<BridgeCellEditIntent, 'instanceId' | 'columnId'>) => {
+    const columnId = `note.${field}`;
+    const entry = readFirstNote();
+    const storedProperties = readGridCells(columnId).propertyValues.get(entry.file.path);
+    const storedValue = storedProperties?.[columnId];
+    if (!storedValue) throw new Error(`The grid has no ${field} cell`);
+    const gesture = classifyCellEdit({ [columnId]: edit.rawValue }, [columnId], storedProperties);
+    if (gesture?.kind === 'cell-edit-noop') return;
+    if (gesture?.kind !== 'cell-edit') throw new Error(`The grid read the ${field} edit as ${String(gesture?.kind)}`);
+    commitBridgeCellEdit(
+      { ...edit, instanceId: entry.file.path, columnId, rawValue: gesture.value, storedValue },
+      {
+        // TaskNotes saves a picked date as its calendar day, and text as typed.
+        applyAndPersist: (savedPath, savedColumnId, value) => {
+          if (savedPath !== entry.file.path || savedColumnId !== columnId) {
+            throw new Error(`The grid saved the ${field} edit to ${savedColumnId} of ${savedPath}`);
+          }
+          const frontmatter = frontmatterByPath.get(entry.file.path);
+          if (frontmatter) frontmatter[field] = value instanceof Date ? toYmd(value) : String(value);
+        },
+        notify: (message) => {
+          throw new Error(`The grid refused the ${field} edit: ${message}`);
+        },
+      },
+    );
+  };
 
   return {
     addNote: (dates) => {
@@ -108,7 +146,7 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
         'formula.start': { date: new Date(dates.scheduled) },
         'formula.end': { date: new Date(dates.due) },
       };
-      const frontmatter = { scheduled: dates.scheduled, due: dates.due };
+      const frontmatter: NoteDates = { ...dates };
       frontmatterByPath.set(path, frontmatter);
       entries.push({
         file: { path, basename: path },
@@ -131,43 +169,23 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
       return day;
     },
     pickDayInGrid: async (edge, day) => {
-      const field = NOTE_FIELD_OF_EDGE[edge];
-      const columnId = `note.${field}`;
-      const entry = readFirstNote();
       const [task] = await readBars();
       if (!task) throw new Error('The chart has no task bar');
-      const storedValue = readGridCells(columnId).propertyValues.get(entry.file.path)?.[columnId];
-      if (!storedValue) throw new Error(`The grid has no ${field} cell`);
-      commitBridgeCellEdit(
-        {
-          instanceId: entry.file.path,
-          columnId,
-          kind: 'date',
-          rawValue: toDeviceMidnight(day),
-          storedValue,
-          dateRole: edge,
-          datedRow: { start: task.start, end: task.end, dateStatus: 'complete' },
-        },
-        {
-          // TaskNotes saves a picked date as its calendar day.
-          applyAndPersist: (savedPath, savedColumnId, value) => {
-            if (savedPath !== entry.file.path || savedColumnId !== columnId) {
-              throw new Error(`The grid saved the picked ${field} day to ${savedColumnId} of ${savedPath}`);
-            }
-            if (!(value instanceof Date)) throw new Error(`The grid saved ${String(value)} as the ${field} date`);
-            const frontmatter = frontmatterByPath.get(entry.file.path);
-            if (frontmatter) frontmatter[field] = toYmd(value);
-          },
-          notify: (message) => {
-            throw new Error(`The grid refused the picked ${field} day: ${message}`);
-          },
-        },
-      );
+      commitGridEdit(NOTE_FIELD_OF_EDGE[edge], {
+        kind: 'date',
+        rawValue: toDeviceMidnight(day),
+        dateRole: edge,
+        datedRow: { start: task.start, end: task.end, dateStatus: 'complete' },
+      });
+    },
+    typeInGrid: async (field, text) => {
+      commitGridEdit(field, { kind: 'text', rawValue: text });
     },
     readSavedDate: (field) => {
       const frontmatter = frontmatterByPath.get(entries[0]?.file.path ?? '');
-      if (!frontmatter) throw new Error('No note has been added');
-      return frontmatter[field];
+      const value = frontmatter?.[field];
+      if (value === undefined) throw new Error(`No note holds a ${field}`);
+      return value;
     },
   };
 }
@@ -198,6 +216,7 @@ export function openGanttOnTaskNotesTasks(taskNotesPlugin: object): GanttOnNotes
     },
     readDayShownInGrid: () => Promise.reject(new Error('A subtask shown from outside the Base is not read through this driver\'s grid')),
     pickDayInGrid: () => Promise.reject(new Error('A subtask shown from outside the Base is not edited through this driver')),
+    typeInGrid: () => Promise.reject(new Error('A subtask shown from outside the Base is not edited through this driver')),
     readSavedDate: () => {
       throw new Error('A subtask shown from outside the Base has no saved dates in this driver');
     },

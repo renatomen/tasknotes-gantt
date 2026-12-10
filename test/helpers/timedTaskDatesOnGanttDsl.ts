@@ -26,6 +26,8 @@ export interface TimedTask {
   scheduled: string;
   /** The note's `due` value, written the same ways; a late default unless a spec reads the bar's end. */
   due?: string;
+  /** The note's `followUp`, a TaskNotes custom field of type Text, holding a written time. */
+  followUp?: string;
 }
 
 export interface TaskBarsOnVault {
@@ -38,6 +40,10 @@ export interface TaskBarsOnVault {
   pickStartDayInGrid(day: string): Promise<void>;
   /** The note's `scheduled` value as it is now saved. */
   savedScheduled(): string;
+  /** The user types a new `followUp` value into the task's grid cell. */
+  typeFollowUpInGrid(text: string): Promise<void>;
+  /** The note's `followUp` value as it is now saved. */
+  savedFollowUp(): string;
 }
 
 /** The device's own calendar day at an instant, for specs where the vault zone must not apply. */
@@ -68,11 +74,13 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
       });
   return {
     addTask: (task) =>
-      chart.addNote({ scheduled: task.scheduled, due: task.due ?? DEFAULT_DUE }),
+      chart.addNote({ scheduled: task.scheduled, due: task.due ?? DEFAULT_DUE, followUp: task.followUp }),
     barStartDay: () => chart.readBarDay('start'),
     barEndDay: () => chart.readBarDay('end'),
     startDayShownInGrid: () => chart.readDayShownInGrid('start'),
     pickStartDayInGrid: (day) => chart.pickDayInGrid('start', day),
     savedScheduled: () => chart.readSavedDate('scheduled'),
+    typeFollowUpInGrid: (text) => chart.typeInGrid('followUp', text),
+    savedFollowUp: () => chart.readSavedDate('followUp'),
   };
 }

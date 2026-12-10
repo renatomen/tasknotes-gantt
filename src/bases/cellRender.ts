@@ -184,16 +184,18 @@ interface DateCellSource {
 /**
  * A date cell holds the day it shows, so a re-pick of that day is no change. A
  * cell drawn as a date shows the day a bar reading the same property would use;
- * a cell drawn as the note's text shows the wall clock written in that text.
+ * a cell drawn as the note's text shows the wall clock written in that text. A
+ * TaskNotes Text field is edited as text, so it keeps the instant it names and a
+ * retyped offset reads as the change it is.
  */
 function placeDateCellOnShownDay(typed: TypedValue, cell: DateCellSource): TypedValue {
   if (typed.kind !== 'date') return typed;
   const date = typed.value as Date;
-  const shown =
-    cell.renderType.display === 'markdown'
-      ? (readWrittenWallClock(cell.raw) ?? date)
-      : placeNoteDateOnVaultDay(cell.propId, date, () => cell.raw, cell.vaultTimeZone);
-  return { kind: 'date', value: shown };
+  if (cell.renderType.display === 'conventional') {
+    return { kind: 'date', value: placeNoteDateOnVaultDay(cell.propId, date, () => cell.raw, cell.vaultTimeZone) };
+  }
+  if (cell.renderType.fieldMeta) return typed;
+  return { kind: 'date', value: readWrittenWallClock(cell.raw) ?? date };
 }
 
 /** Keep the extracted string on the descriptor. Display classification can drop it. */
