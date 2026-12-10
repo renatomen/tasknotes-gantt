@@ -26,6 +26,11 @@ export function deviceClockAt(instantIso: string): string {
   return driver.readDeviceClock(instantIso);
 }
 
+/** The device's own calendar day "YYYY-MM-DD" at an instant, for specs where the vault zone must not apply. */
+export function deviceDayAt(instantIso: string): string {
+  return driver.readDeviceDay(instantIso);
+}
+
 export function ganttOnVault(setup: VaultSetup = {}): GanttOnVault {
   const taskNotes =
     setup.taskNotes === 'absent'
