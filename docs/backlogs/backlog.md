@@ -928,6 +928,11 @@ specs read each source afresh, so they pin the live zone read but not that
 the chart's cached batches are dropped at the next refresh after the zone
 changes (the recurring spec pins that through the controller's epoch cache;
 the fix to evaluate is reading these two families through the same cache).
+A date-only tracked-session end (TaskNotes writes times, so only a hand
+edit makes one) is still judged midnight on the observer's clock, so
+whether it counts as exclusive depends on the zone (pre-existing; the fix to
+evaluate is treating a bare date as a written midnight). No scenario yet
+pins a fractional end that is not midnight (00:00:00.5) as inclusive.
 Two narrower U1 residuals, acknowledged from its peer review: the vault
 wall clock is rebuilt as a device-local Date, so during a device
 daylight-saving change the line can sit an hour off for the skipped or
