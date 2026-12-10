@@ -1266,10 +1266,10 @@ create occurrence note" can open or create the original day's note instead
 west-of-device e2e scenario refuses to run on a device already at UTC-12
 (Etc/GMT+12), loudly rather than passing. The U5 recurring-drag e2e refuses
 the same way where its zones share the device's day: the Etc/GMT+12
-scenario on devices from UTC-7 to UTC-12 (US Pacific time in March
-included), the Pacific/Kiritimati scenario on devices at UTC+13:30 or
-later (from U5's layer-one review, 2026-12-11; the fix to evaluate is
-letting the DSL pick the zone per run, as `todayLineDsl.ts` does).
+scenario on a device at UTC-12, the Pacific/Kiritimati scenario on devices
+at UTC+13:30 or later (from U5's reviews, 2026-12-11; its scheduled instant
+was moved so US Pacific devices run it; the fix to evaluate is letting the
+DSL pick the zone per run, as `todayLineDsl.ts` does).
 
 ### P3 — One scratch-vault boot for the e2e drivers (2026-12-11)
 

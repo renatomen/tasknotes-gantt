@@ -5,7 +5,7 @@ describe("moving a recurring task on the Gantt under TaskNotes' vault time zone"
   it("should record the occurrence it was moved from when the vault's time zone puts its scheduled time on the day before the one it is written on", async () => {
     const gantt = await openGanttWithTimedRecurringTask({
       recursDaily: { from: "2026-03-08", to: "2026-03-14" },
-      scheduledAt: "2026-03-11T06:00:00Z",
+      scheduledAt: "2026-03-11T11:00:00Z",
       vaultTimeZone: "Etc/GMT+12",
     });
 
