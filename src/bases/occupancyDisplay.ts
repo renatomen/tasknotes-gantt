@@ -197,14 +197,26 @@ export interface PointedNode {
   closest(selector: string): { getAttribute(name: string): string | null } | null;
 }
 
+/** A right-clicked bar, as far as finding the occurrence under the pointer goes; a DOM Element is one. */
+export interface PointedBar<Node extends PointedNode> {
+  readonly ownerDocument: { elementsFromPoint(x: number, y: number): readonly Node[] };
+  contains(node: NoInfer<Node>): boolean;
+}
+
 /**
- * The day of the occurrence piece under the pointer, given the elements there
- * from the top down. Searching the whole stack, not just the top element,
- * finds the piece under the bar's label, which is drawn over the pieces.
+ * The day of the occurrence piece at `x`,`y` inside `bar`. The search asks the
+ * bar's own window (a pop-out has its own document) and keeps to the bar's own
+ * elements. It reads the whole stack, not just the top element, because the
+ * bar's label is drawn over the pieces.
  */
-export function occurrenceDayUnderPointer(underPointer: readonly PointedNode[]): string | undefined {
+export function occurrenceDayAt<Node extends PointedNode>(
+  bar: PointedBar<Node>,
+  x: number,
+  y: number,
+): string | undefined {
   const selector = `[${OCCURRENCE_DAY_ATTRIBUTE}]`;
-  for (const node of underPointer) {
+  for (const node of bar.ownerDocument.elementsFromPoint(x, y)) {
+    if (!bar.contains(node)) continue;
     const day = node.closest(selector)?.getAttribute(OCCURRENCE_DAY_ATTRIBUTE);
     if (day) return day;
   }

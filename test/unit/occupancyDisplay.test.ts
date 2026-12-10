@@ -11,8 +11,8 @@ import {
   PLAIN_OCCUPANCY_STATE,
   type PointedNode,
   occupancyPieceTitle,
+  occurrenceDayAt,
   occurrenceDayOf,
-  occurrenceDayUnderPointer,
   resolveOccupancyActivationPath,
 } from '../../src/bases/occupancyDisplay';
 
@@ -56,27 +56,44 @@ describe('occupancyPieceTitle — what hovering an instance shows', () => {
   });
 });
 
-describe('occurrenceDayUnderPointer — which occurrence a click landed on', () => {
-  /** An element under the pointer whose nearest carrier of `attribute` holds `value`. */
-  function elementInside(attribute: string, value: string): PointedNode {
-    const piece = { getAttribute: (name: string) => (name === attribute ? value : null) };
-    return { closest: (selector: string) => (selector === `[${attribute}]` ? piece : null) };
+describe('occurrenceDayAt — which occurrence a right-click on a bar landed on', () => {
+  /** An element under the pointer; one inside an occurrence piece carries that occurrence's day. */
+  function elementInside(occurrenceDay?: string): PointedNode {
+    const piece = { getAttribute: (name: string) => (name === OCCURRENCE_DAY_ATTRIBUTE ? (occurrenceDay ?? null) : null) };
+    return {
+      closest: (selector: string) =>
+        occurrenceDay !== undefined && selector.includes(OCCURRENCE_DAY_ATTRIBUTE) ? piece : null,
+    };
   }
 
-  const outsideEveryOccurrence: PointedNode = { closest: () => null };
+  /** A bar in a window of its own, whose window lists `underPointer` (top first) at every point. */
+  function barInItsWindow(ownElements: readonly PointedNode[], underPointer: readonly PointedNode[] = ownElements) {
+    return {
+      ownerDocument: { elementsFromPoint: () => underPointer },
+      contains: (node: PointedNode) => ownElements.includes(node),
+    };
+  }
 
-  it('should read the day of the occurrence under the pointer', () => {
+  it('should read the day of the occurrence right-clicked in its own window', () => {
     const piece = { day: '2026-03-11', stateClass: 'projected' };
 
-    const underPointer = [elementInside(OCCURRENCE_DAY_ATTRIBUTE, occurrenceDayOf(piece) ?? '')];
+    const bar = barInItsWindow([elementInside(occurrenceDayOf(piece))]);
 
-    expect(occurrenceDayUnderPointer(underPointer)).toBe('2026-03-11');
+    expect(occurrenceDayAt(bar, 120, 40)).toBe('2026-03-11');
   });
 
   it("should read the occurrence under the bar's label when the label covers it", () => {
-    const underPointer = [outsideEveryOccurrence, elementInside(OCCURRENCE_DAY_ATTRIBUTE, '2026-03-11')];
+    const bar = barInItsWindow([elementInside(), elementInside('2026-03-11')]);
 
-    expect(occurrenceDayUnderPointer(underPointer)).toBe('2026-03-11');
+    expect(occurrenceDayAt(bar, 120, 40)).toBe('2026-03-11');
+  });
+
+  it('should ignore an occurrence of another bar under the pointer', () => {
+    const label = elementInside();
+
+    const bar = barInItsWindow([label], [label, elementInside('2026-03-11')]);
+
+    expect(occurrenceDayAt(bar, 120, 40)).toBeUndefined();
   });
 
   it('should name no occurrence for the plain stretch of a recurring bar', () => {
@@ -84,6 +101,6 @@ describe('occurrenceDayUnderPointer — which occurrence a click landed on', () 
   });
 
   it('should name no occurrence for a click outside every occurrence', () => {
-    expect(occurrenceDayUnderPointer([outsideEveryOccurrence])).toBeUndefined();
+    expect(occurrenceDayAt(barInItsWindow([elementInside()]), 120, 40)).toBeUndefined();
   });
 });

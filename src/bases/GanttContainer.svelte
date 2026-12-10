@@ -22,7 +22,7 @@
   import { buildTreatmentStyle } from './barTreatment';
   import { nextInstanceScopeClass } from './instanceScope';
   import { buildMarkerOverlay } from './markerOverlay';
-  import { occurrenceDayUnderPointer } from './occupancyDisplay';
+  import { occurrenceDayAt } from './occupancyDisplay';
   import { chartSpanSnapshot } from '../render/svarContract';
   import { lucideIcon } from './lucideIconAction';
   import BarContent from './BarContent.svelte';
@@ -795,7 +795,7 @@
       // covers right-click on the grid rows, not just the bars.
       const el = target?.closest?.('[data-id]') as HTMLElement | null;
       const rawId = el?.getAttribute('data-id');
-      if (!rawId) return;
+      if (!el || !rawId) return;
       // SVAR 2.6+ encodes string ids in the DOM with a leading ":" (setID);
       // strip it to recover our raw instance id. No-op for un-prefixed ids.
       const id = rawId.startsWith(':') ? rawId.slice(1) : rawId;
@@ -808,7 +808,7 @@
       // editor content) and show the native TaskNotes task menu instead.
       e.preventDefault();
       e.stopPropagation();
-      onBarContextMenu(path, e, occurrenceDayUnderPointer(document.elementsFromPoint(e.clientX, e.clientY)));
+      onBarContextMenu(path, e, occurrenceDayAt(el, e.clientX, e.clientY));
     };
     const onKeyDown = (e: KeyboardEvent) => {
       // A keyboard activation (Enter → show-editor) acts on the SELECTED ROW,
