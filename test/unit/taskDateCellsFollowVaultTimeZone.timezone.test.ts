@@ -11,6 +11,16 @@ describe("The grid's date cells follow TaskNotes' vault time zone", () => {
     expect(gantt.savedScheduled()).toBe('2026-03-08T10:30:00Z');
   });
 
+  it("should keep a task's offset time, just changed outside the grid, when the user picks in the grid the day its bar starts on", async () => {
+    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+    gantt.addTask({ scheduled: '2026-03-08T10:30:00Z' });
+    gantt.changeScheduledOutsideTheGrid('2026-03-07T10:30:00Z');
+
+    await gantt.pickStartDayInGrid(await gantt.barStartDay());
+
+    expect(gantt.savedScheduled()).toBe('2026-03-07T10:30:00Z');
+  });
+
   it("should keep a task's offset time when the user picks the day its Text property's grid cell shows", async () => {
     const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago', scheduledIsTextProperty: true });
     gantt.addTask({ scheduled: '2026-03-08T01:30:00+09:00' });

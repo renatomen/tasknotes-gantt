@@ -20,10 +20,11 @@ import type { App, BasesEntry, CachedMetadata } from 'obsidian';
 import type { FieldMappings } from './fieldMappings';
 import { BasesDataAdapter } from '../bases/services/BasesDataAdapter';
 import { checklistProgressPercent } from '../bases/checklistProgress';
-import { bareProperty, noteFrontmatterKey } from './dateFieldMapping';
+import { bareProperty } from './dateFieldMapping';
 import { coerceEstimateMinutes } from './noteEstimate';
-import { asPropertyId, type BasesEntryLike } from '../bases/types/bases-entry';
+import type { BasesEntryLike } from '../bases/types/bases-entry';
 import { placeNoteDateOnVaultDay, readAppVaultTimeZone } from './vaultTimeZone';
+import { readEntryThroughNoteCache } from './noteCacheEntry';
 import type {
   DataSource,
   DataSourceCapabilities,
@@ -92,14 +93,7 @@ export class BasesSource implements DataSource {
     const path = entry.file.path;
     const cache = this.app.metadataCache.getFileCache(entry.file);
     // The refresh fingerprint reads this cache; retained query entries can lag a write.
-    const values: BasesEntryLike = cache ? {
-      file: entry.file,
-      frontmatter: cache.frontmatter ?? {},
-      getValue: property => {
-        const key = noteFrontmatterKey(property);
-        return key === null ? entry.getValue(asPropertyId(property)) : { data: cache.frontmatter?.[key] ?? null };
-      },
-    } satisfies Required<Omit<BasesEntryLike, 'properties'>> : entry;
+    const values = readEntryThroughNoteCache(entry, cache);
     const hasComputedDate = [this.mappings.startProperty, this.mappings.endProperty]
       .some(property => property?.startsWith('formula.'));
     const dateValues = hasComputedDate ? entry : values;

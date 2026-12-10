@@ -36,6 +36,8 @@ export interface TimedTask {
 
 export interface TaskBarsOnVault {
   addTask(task: TimedTask): void;
+  /** The user changes the task's `scheduled` in the note itself; the Base has not caught up yet. */
+  changeScheduledOutsideTheGrid(scheduled: string): void;
   barStartDay(): Promise<string>;
   barEndDay(): Promise<string>;
   /** The day "YYYY-MM-DD" the task's grid start cell shows. */
@@ -85,6 +87,7 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
   return {
     addTask: (task) =>
       chart.addNote({ scheduled: task.scheduled, due: task.due ?? DEFAULT_DUE, followUp: task.followUp }),
+    changeScheduledOutsideTheGrid: (scheduled) => chart.changeNoteOutsideTheGrid('scheduled', scheduled),
     barStartDay: () => chart.readBarDay('start'),
     barEndDay: () => chart.readBarDay('end'),
     startDayShownInGrid: () => chart.readDayShownInGrid('start'),

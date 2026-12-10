@@ -87,7 +87,7 @@ import {
   type InferredDragAction,
 } from './inferredDragGate';
 import { collectFetchedFileMetas } from './propertyValues';
-import { buildCellData, buildFetchedCellData, type ResolveRenderType } from './cellRender';
+import { buildFetchedCellData, buildMatchedCellData, type ResolveRenderType } from './cellRender';
 import { resolveDateLocale } from './dateLocale';
 import { resolveCellRenderType } from './cellRenderType';
 import { getObsidianPropertyWidget } from './obsidianPropertyType';
@@ -1536,7 +1536,12 @@ class ObsidianGanttBasesView extends BasesView {
       dateLocale,
       vaultTimeZone: readVaultTimeZone(getTaskNotesPluginHandle(this.app)),
     };
-    const cellData = buildCellData(this.data?.data ?? [], visiblePropIds, cellDataContext);
+    const cellData = buildMatchedCellData(
+      this.data?.data ?? [],
+      (entry) => this.app.metadataCache.getFileCache(entry.file),
+      visiblePropIds,
+      cellDataContext,
+    );
     // Show-all *context* rows (companion-fetched subtasks) are NOT in the Bases
     // result, so the matched-only maps above leave their grid cells blank. Fill
     // their note.*/file.* columns from the metadata cache (formula columns fall

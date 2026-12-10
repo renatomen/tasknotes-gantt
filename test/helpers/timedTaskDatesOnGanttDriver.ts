@@ -1,7 +1,7 @@
 import type { App, BasesEntry } from 'obsidian';
 import { classifyCellEdit } from '../../src/bases/cascadeGate';
 import { commitBridgeCellEdit, type BridgeCellEditIntent } from '../../src/bases/cellEditCoordinator';
-import { buildCellData } from '../../src/bases/cellRender';
+import { buildMatchedCellData } from '../../src/bases/cellRender';
 import { resolveCellRenderType } from '../../src/bases/cellRenderType';
 import { BasesDataAdapter } from '../../src/bases/services/BasesDataAdapter';
 import type { EffectiveFieldMappings } from '../../src/bases/types/field-mapping';
@@ -45,6 +45,8 @@ export interface BaseMapping {
 
 export interface GanttOnNotes {
   addNote(dates: NoteDates): void;
+  /** The note's field changes in the note itself: Obsidian's metadata cache holds the new value, the Base's entry still the old one. */
+  changeNoteOutsideTheGrid(field: NoteField, value: string): void;
   /** The local calendar day of the bar's start or end, as the chart receives it from the Base. */
   readBarDay(edge: 'start' | 'end'): Promise<string>;
   /** The day "YYYY-MM-DD" the grid's date cell for the bar's start or end shows. */
@@ -102,7 +104,7 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
     plugins: { getPlugin: (id: string) => (id === 'tasknotes' ? taskNotesPlugin : null) },
   } as unknown as App;
   const readGridCells = (columnId: string) =>
-    buildCellData(entries, [columnId], {
+    buildMatchedCellData(entries, (entry) => app.metadataCache.getFileCache(entry.file), [columnId], {
       extractor: new BasesDataAdapter(),
       resolveRenderType: (propId, valueKind) =>
         resolveCellRenderType(propId, {
@@ -159,9 +161,15 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
       frontmatterByPath.set(path, frontmatter);
       entries.push({
         file: { path, basename: path },
-        frontmatter,
+        // The Base's entry holds its own copy, which lags an edit made in the note.
+        frontmatter: { ...frontmatter },
         getValue: (property: string) => formulas[property] ?? null,
       } as unknown as BasesEntry);
+    },
+    changeNoteOutsideTheGrid: (field, value) => {
+      const frontmatter = frontmatterByPath.get(readFirstNote().file.path);
+      if (!frontmatter) throw new Error(`Obsidian holds no properties for the note whose ${field} changed`);
+      frontmatter[field] = value;
     },
     readBarDay: async (edge) => {
       const [task] = await readBars();
@@ -222,6 +230,9 @@ export function openGanttOnTaskNotesTasks(taskNotesPlugin: object): GanttOnNotes
       const date = edge === 'start' ? task?.start : task?.end;
       if (!(date instanceof Date)) throw new Error(`The subtask bar has no ${edge} date`);
       return localDayOf(date);
+    },
+    changeNoteOutsideTheGrid: () => {
+      throw new Error('A subtask shown from outside the Base is not edited through this driver');
     },
     readDayShownInGrid: () => Promise.reject(new Error('A subtask shown from outside the Base is not read through this driver\'s grid')),
     pickDayInGrid: () => Promise.reject(new Error('A subtask shown from outside the Base is not edited through this driver')),
