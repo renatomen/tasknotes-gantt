@@ -1140,7 +1140,11 @@ edited task until the next change (the fix to evaluate is a signature of
 the values the read consumed); and the capture keeps Obsidian's cached
 frontmatter objects, so a plugin that changes one in place, instead of
 Obsidian re-parsing the note, makes the seed describe the edit (the fix to
-evaluate is copying the captured frontmatter).
+evaluate is copying the captured frontmatter). Round 2 found two more
+instances of the same window: a vault zone changed during the mount and
+restored before the first refresh, and a progress mode switched during the
+mount (the seed reads the live mode; a config change normally restarts the
+mount, which may make this one unreachable).
 From peer round 5 (2026-12-11), two rare setups beyond the classes above
 (its other three findings repeat the accepted Bases-entry lag, same-instant
 respelling and fall-back-hour sort residuals): a bar start or end held as a
