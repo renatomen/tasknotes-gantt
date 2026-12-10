@@ -12,9 +12,9 @@ import { TaskNotesSource, type TaskNotesApi } from '../../src/datasource/TaskNot
 
 /**
  * Protocol driver for the timed-task-date specs: the only place that knows
- * how the Gantt reads a Base's notes into bar dates. Notes reach the chart as
- * Bases entries whose frontmatter, served from Obsidian's metadata cache, holds
- * the dates as written; a formula start or end reaches it as the Date Obsidian
+ * how the Gantt reads a Base's notes into bar dates. Obsidian's metadata cache
+ * holds each note's dates as written, and the Base's entry its own copy, which
+ * lags an edit made in the note; a formula start or end reaches it as the Date Obsidian
  * computed; TaskNotes is found through
  * Obsidian's plugin registry, as in the running app.
  */
@@ -84,6 +84,7 @@ const LEADING_DAY = /^\d{4}-\d{2}-\d{2}/;
 export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping): GanttOnNotes {
   const entries: BasesEntry[] = [];
   const frontmatterByPath = new Map<string, NoteDates>();
+  const baseCopyByPath = new Map<string, NoteDates>();
   const mappings = {
     textProperty: '',
     startProperty: mapping.startByFormula ? 'formula.start' : 'note.scheduled',
@@ -140,8 +141,11 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
           if (savedPath !== entry.file.path || savedColumnId !== columnId) {
             throw new Error(`The grid saved the ${field} edit to ${savedColumnId} of ${savedPath}`);
           }
-          const frontmatter = frontmatterByPath.get(entry.file.path);
-          if (frontmatter) frontmatter[field] = value instanceof Date ? toYmd(value) : String(value);
+          const saved = value instanceof Date ? toYmd(value) : String(value);
+          // The Base re-reads a note the grid saved before the user's next edit.
+          for (const copy of [frontmatterByPath.get(entry.file.path), baseCopyByPath.get(entry.file.path)]) {
+            if (copy) copy[field] = saved;
+          }
         },
         notify: (message) => {
           throw new Error(`The grid refused the ${field} edit: ${message}`);
@@ -157,12 +161,13 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
         'formula.start': { date: new Date(dates.scheduled) },
         'formula.end': { date: new Date(dates.due) },
       };
-      const frontmatter: NoteDates = { ...dates };
-      frontmatterByPath.set(path, frontmatter);
+      const baseCopy: NoteDates = { ...dates };
+      frontmatterByPath.set(path, { ...dates });
+      baseCopyByPath.set(path, baseCopy);
       entries.push({
         file: { path, basename: path },
         // The Base's entry holds its own copy, which lags an edit made in the note.
-        frontmatter: { ...frontmatter },
+        frontmatter: baseCopy,
         getValue: (property: string) => formulas[property] ?? null,
       } as unknown as BasesEntry);
     },
