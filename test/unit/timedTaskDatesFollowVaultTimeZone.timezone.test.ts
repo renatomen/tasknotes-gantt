@@ -50,6 +50,14 @@ describe("Task bars with a timed, offset-carrying date follow TaskNotes' vault t
     expect(await gantt.barStartDay()).toBe('2026-03-07');
   });
 
+  it('should end a subtask bar shown from outside the Base on the vault day of its due time', async () => {
+    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago', shownAsSubtaskOutsideTheBase: true });
+
+    gantt.addTask({ scheduled: '2026-03-01', due: '2026-03-08T10:30:00Z' });
+
+    expect(await gantt.barEndDay()).toBe('2026-03-07');
+  });
+
   it('should keep a date-only bar on its calendar day under a vault time zone', async () => {
     const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
 
