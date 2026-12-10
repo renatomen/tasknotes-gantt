@@ -10,7 +10,11 @@ import { setVaultTimeZone } from "./todayLineDriver";
  */
 
 export interface GanttWithTimedRecurringTask {
-  /** Fails unless TaskNotes then holds the task on its vault day shifted by `days`. */
+  /**
+   * Fails unless TaskNotes holds the task as the scenario wrote it, or as the
+   * last move left it, before the drag, and then holds it on its vault day
+   * shifted by `days`.
+   */
   moveTheTaskByDays(days: number): Promise<void>;
   /**
    * The occurrence TaskNotes held as moved when the last move landed (read
