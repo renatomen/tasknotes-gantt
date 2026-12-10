@@ -13,7 +13,7 @@ describe("Task bars with a timed, offset-carrying date follow TaskNotes' vault t
   it('should start a bar on the vault day when the vault clock has already reached the next day', async () => {
     const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Kiritimati' });
 
-    gantt.addTask({ scheduled: '2026-03-07T10:30:00-00:00' });
+    gantt.addTask({ scheduled: '2026-03-07T10:30:00Z' });
 
     expect(await gantt.barStartDay()).toBe('2026-03-08');
   });
@@ -27,7 +27,7 @@ describe("Task bars with a timed, offset-carrying date follow TaskNotes' vault t
   });
 
   it('should keep a date-only due on its written day beside an offset-timed start', async () => {
-    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Kiritimati' });
+    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
 
     gantt.addTask({ scheduled: '2026-03-08T10:30:00Z', due: '2026-03-08' });
 
@@ -64,6 +64,14 @@ describe("Task bars with a timed, offset-carrying date follow TaskNotes' vault t
     gantt.addTask({ scheduled: '2026-03-08T10:30:00Z' });
 
     expect(await gantt.barStartDay()).toBe(deviceDayOf('2026-03-08T10:30:00Z'));
+  });
+
+  it("should end a bar on the vault day of its due time when a Base formula computes only its start", async () => {
+    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago', startComputedByFormula: true });
+
+    gantt.addTask({ scheduled: '2026-03-01', due: '2026-03-08T10:30:00Z' });
+
+    expect(await gantt.barEndDay()).toBe('2026-03-07');
   });
 
   it("should keep a bar's end on the device's day when a Base formula computes it", async () => {
