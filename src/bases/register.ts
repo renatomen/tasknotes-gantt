@@ -165,7 +165,7 @@ import {
   type NotesAsRead,
   type SignatureEntry,
 } from './entrySignature';
-import { readCachedNotes } from './cachedNotes';
+import { readLiveNotesFromCache } from './cachedNotes';
 import {
   computeCalendarShadingCss,
   associationTaskPaths,
@@ -671,17 +671,12 @@ class ObsidianGanttBasesView extends BasesView {
   }
 
   private readLiveNotes(): NotesAsRead {
-    return readCachedNotes(
-      this.app,
-      (this.data?.data ?? []) as ReadonlyArray<SignatureEntry>,
-      readVaultTimeZone(getTaskNotesPluginHandle(this.app)),
-    );
+    return readLiveNotesFromCache(this.app, this.data?.data, getTaskNotesPluginHandle(this.app));
   }
 
   private computeEntrySignature(notes: NotesAsRead = this.readLiveNotes()): string {
     const calendarItemToggles = this.getCalendarItemToggles();
     return composeEntrySignature({
-      ...notes,
       // The LIVE view config: this runs BEFORE the refresh re-selects the source, so
       // the controller's resolved mappings still describe the previous config.
       viewMappings: this.buildFieldMappings(),
@@ -700,6 +695,7 @@ class ObsidianGanttBasesView extends BasesView {
       // switched off removes them.
       calendarItemsTag: calendarItemTogglesSignatureTag(calendarItemToggles),
       calendarItemProperties: calendarItemWatchedProperties(calendarItemToggles),
+      ...notes,
     });
   }
 
