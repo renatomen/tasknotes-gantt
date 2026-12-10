@@ -1050,7 +1050,10 @@ read and the cell assembly of the same pass puts the bar and the cell on
 different zones' days, with the same effect. The other two: a TaskNotes text
 field holding an offset time compares by the instant it names (since peer
 round 3's fix, as before the vault-day change), so retyping the same
-instant in another spelling compares equal and is dropped; and a grid sort on a date column orders two offset times inside a
+instant in another spelling compares equal and is dropped (since the grid
+reads every offset spelling the bar reads, lower case and a space before the
+offset included, those spellings reach this too, and typing a date-only value
+on the stored instant's device day is dropped the same way); and a grid sort on a date column orders two offset times inside a
 vault fall-back hour by their rebuilt wall times, reversing them, as the
 sibling-order residual above does for bars.
 From layer-one review of peer round 2's fixes (2026-12-10): the driver's save check compares against the ids it handed the grid, so
@@ -1071,7 +1074,13 @@ vault day (on a UTC device with a Los Angeles vault, 2026-01-08T01:00Z to
 a sort on that column keeps the old order until another change refreshes
 the row. Before the vault day the same edit crossed the device's day and
 refreshed. The fix to evaluate is a fingerprint that holds the cell's
-instant as well as the day it shows.
+instant as well as the day it shows. From layer-one review of that round's
+fixes: the grid now reads as a date every ISO-shaped string in either letter
+case and every offset spelling the bar reads, but the bar's host parser reads
+still other spellings (a trailing "GMT", for one) that the grid keeps as text,
+so a re-pick in a bar date cell holding one saves it date-only (rare
+spellings; TaskNotes writes the canonical form). The fix to evaluate is one
+date grammar both sides read.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
