@@ -955,7 +955,9 @@ the Base is positioned among its Base-sorted siblings by its projected vault
 wall time, so a floating sibling time and an offset time can order
 differently from the Base's own sort. A task date the TaskNotes API hands
 over as a Date object (its type allows one; TaskNotes writes strings) keeps
-the device day. The register.ts wiring that feeds the vault zone into the entry
+the device day. Offset spellings the host date parser reads but the
+offset check does not (a spaced "z", "UTC", "GMT+0100", a two-digit "+01")
+also keep the device day. The register.ts wiring that feeds the vault zone into the entry
 signature has no test that fails when it is removed (untested glue, the
 same class as the rest of `register.ts`).
 
