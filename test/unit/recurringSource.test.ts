@@ -117,6 +117,7 @@ describe('recurringSource — weekly expansion over the derivation window', () =
       day: '2026-01-06',
       minutes: null,
       stateClass: 'next',
+      occurrenceDay: '2026-01-06',
     });
   });
 
@@ -663,6 +664,14 @@ describe('recurringSource — moved occurrences and date guards', () => {
       ['2026-03-20', 'projected', occupancyId(MOVED_PATH, '2026-03-20')],
     ]);
     expect(occupancy.map((entry) => entry.day)).not.toContain('2026-03-18');
+  });
+
+  it('should name a moved occurrence by its original day', async () => {
+    const batch = await makeSource([movedTask()]).collect(queryContext(MARCH));
+
+    const moved = batch.occupancyByTaskPath.get(MOVED_PATH)?.find((entry) => entry.day === '2026-03-12');
+
+    expect(moved?.occurrenceDay).toBe('2026-03-18');
   });
 
   it('keeps a completed moved occurrence completed on the day it was moved to', async () => {

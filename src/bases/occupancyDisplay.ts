@@ -143,7 +143,13 @@ function toOccupancyRuns(occupancy: readonly CalendarOccupancy[]): OccupancyRunS
       current.days += 1;
     } else {
       if (current && previous && cutsShort(previous, entry)) current.overrunEnd = previous.instanceDue;
-      runs.push({ startDate: entry.day, days: 1, stateClass: entry.stateClass, notePath: entry.notePath });
+      runs.push({
+        startDate: entry.day,
+        days: 1,
+        stateClass: entry.stateClass,
+        notePath: entry.notePath,
+        occurrenceDay: entry.occurrenceDay,
+      });
     }
     previous = entry;
   }
@@ -186,11 +192,6 @@ export function resolveOccupancyActivationPath(
 
 /** The attribute an occupancy piece carries its occurrence's day on. */
 export const OCCURRENCE_DAY_ATTRIBUTE = 'data-og-occurrence-day';
-
-/** The day of the occurrence a piece draws; the plain stretch of a recurring bar draws none. */
-export function occurrenceDayOf(piece: { day: string; stateClass?: string }): string | undefined {
-  return piece.stateClass === PLAIN_OCCUPANCY_STATE ? undefined : piece.day;
-}
 
 /** An element under the pointer, as far as finding its occurrence piece goes; a DOM Element is one. */
 export interface PointedNode {
@@ -235,6 +236,9 @@ export function occupancyPieceTitle(piece: Pick<OccupancyPiece, 'day' | 'stateCl
 export function occupancyRunsKey(runs: readonly OccupancyRunSpan[] | undefined): string {
   if (!runs?.length) return '';
   return runs
-    .map((run) => `${run.startDate}~${run.days}~${run.stateClass ?? ''}~${run.notePath ?? ''}~${run.overrunEnd ?? ''}`)
+    .map(
+      (run) =>
+        `${run.startDate}~${run.days}~${run.stateClass ?? ''}~${run.notePath ?? ''}~${run.overrunEnd ?? ''}~${run.occurrenceDay ?? ''}`,
+    )
     .join('|');
 }

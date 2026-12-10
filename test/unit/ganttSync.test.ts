@@ -1594,6 +1594,8 @@ describe('taskStateKey — composite sub-key components', () => {
     // A cut instance's due day decides how far its overrun line runs; a due
     // edit that leaves the owned days alone must still redraw the line.
     overrunEnd: [run({ overrunEnd: '2026-04-20' }), run({ overrunEnd: '2026-04-21' })],
+    // The occurrence a piece names is the day TaskNotes' task menu acts on.
+    occurrenceDay: [run({ occurrenceDay: '2026-04-14' }), run({ occurrenceDay: '2026-04-21' })],
   };
 
   it.each(Object.entries(OCCUPANCY_RUN))(

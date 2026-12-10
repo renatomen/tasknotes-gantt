@@ -43,7 +43,6 @@
   import {
     OCCURRENCE_DAY_ATTRIBUTE,
     occupancyPieceTitle,
-    occurrenceDayOf,
     resolveOccupancyActivationPath,
   } from './occupancyDisplay';
   import { findHostBar, stampOnHostBar } from './hostBarStamp';
@@ -341,7 +340,7 @@
           title={occupancyPieceTitle(piece)}
           data-og-instance={piece.day}
           data-og-activate-path={pieceActivatePath(piece)}
-          {...{ [OCCURRENCE_DAY_ATTRIBUTE]: occurrenceDayOf(piece) }}
+          {...{ [OCCURRENCE_DAY_ATTRIBUTE]: piece.occurrenceDay }}
           style="left:{pct(piece.left)};width:{pct(piece.width)};"
           {@attach stopDragEventsWhen(data?.custom?.occupancyEnvelope === true)}
         ></div>

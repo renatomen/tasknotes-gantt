@@ -190,6 +190,8 @@ export interface OccupancyRunSpan extends GhostRunSpan {
   notePath?: string;
   /** The real due day of an instance the next instance cut short; the overrun runs to it. */
   overrunEnd?: string;
+  /** The day that names this run's recurring instance; absent on the plain stretch and on other families. */
+  occurrenceDay?: string;
 }
 
 /** One occupied whole-day segment; `day` is the piece's first local day. */
@@ -199,6 +201,7 @@ export type OccupancySegment = SegmentSpan & {
   notePath?: string;
   /** The cut instance's due day, on the segment that ends where its run ends. */
   overrunEnd?: string;
+  occurrenceDay?: string;
 };
 
 /**
@@ -221,7 +224,12 @@ export function occupancySegments(
     // One shared identity object per run: consecutive days of the SAME run
     // merge downstream (`===` in dayValueRuns); a day overwritten by a later
     // run breaks the stretch apart.
-    const identity: RunIdentity = { stateClass: run.stateClass, notePath: run.notePath, lastDay: run.startDate };
+    const identity: RunIdentity = {
+      stateClass: run.stateClass,
+      notePath: run.notePath,
+      occurrenceDay: run.occurrenceDay,
+      lastDay: run.startDate,
+    };
     let day = run.startDate;
     for (let i = 0; i < run.days; i += 1) {
       byDay.set(day, identity);
@@ -241,6 +249,7 @@ export function occupancySegments(
       day: run.startIso,
       stateClass: run.value.stateClass,
       notePath: run.value.notePath,
+      occurrenceDay: run.value.occurrenceDay,
       ...(endsRun && run.value.overrunEnd !== undefined ? { overrunEnd: run.value.overrunEnd } : {}),
     });
   }
@@ -251,6 +260,7 @@ export function occupancySegments(
 interface RunIdentity {
   stateClass?: string;
   notePath?: string;
+  occurrenceDay?: string;
   lastDay: string;
   overrunEnd?: string;
 }
@@ -278,6 +288,8 @@ export interface OccupancyPiece {
   day: string;
   stateClass?: string;
   notePath?: string;
+  /** The day that names the piece's recurring instance; absent on the plain stretch and on other families. */
+  occurrenceDay?: string;
   /** A cut instance's overrun: from the piece's right edge to the end of its real due day, as bar fractions. */
   overrun?: { left: number; width: number; due: string };
 }
@@ -346,6 +358,7 @@ export function occupancyRender(
         day: segments[index]!.day,
         stateClass: segments[index]!.stateClass,
         notePath: segments[index]!.notePath,
+        occurrenceDay: segments[index]!.occurrenceDay,
         ...overrunBox(segments[index]!, taskStart, taskEnd, snapshot),
       })),
     };
