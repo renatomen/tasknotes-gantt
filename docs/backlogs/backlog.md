@@ -1246,9 +1246,11 @@ places.
 
 U4 residuals, acknowledged from its peer review (round 1, 2026-12-11; both
 rare-trigger): the task-menu e2e prepares its scratch vault at a fixed
-`os.tmpdir()/og-task-menu-e2e`, so two worktrees running that spec at the
-same moment can delete each other's fixture (the same shape as the other
-fixed scratch vaults; the fix to evaluate is a per-run directory); and an
+`os.tmpdir()/og-task-menu-e2e`, and the U5 recurring-drag e2e at a fixed
+`os.tmpdir()/og-recurring-drag-e2e`, so two worktrees running one of those
+specs at the same moment can delete each other's fixture (the same shape as
+the other fixed scratch vaults; the fix to evaluate is a per-run directory,
+see "One scratch-vault boot for the e2e drivers"); and an
 occurrence day in years 0000 to 0099 reaches TaskNotes as 1900 to 1999,
 because `isoDayUtcMs` builds it through `Date.UTC`, which maps years 0 to 99
 that way (the same class as the date-policy residual above). From round 4,
@@ -1260,6 +1262,20 @@ create occurrence note" can open or create the original day's note instead
 (the fix to evaluate is opening the materialized note's own menu); and the
 west-of-device e2e scenario refuses to run on a device already at UTC-12
 (Etc/GMT+12), loudly rather than passing.
+
+### P3 — One scratch-vault boot for the e2e drivers (2026-12-11)
+
+Four e2e protocol drivers boot real Obsidian on a scratch copy of a fixture
+vault with their own copy of the same code: `taskMenuDriver.ts`,
+`todayLineDriver.ts`, `taskNotesApiDriver.ts` and `recurringDragDriver.ts`
+each remove and copy a fixed `os.tmpdir()` directory, reload Obsidian on it,
+enable the Bases core plugin and wait for TaskNotes' API to be ready. A fifth
+spec would copy it again. Evaluate one shared scratch-vault helper beside
+`waitReady.ts` that takes the fixture folder and the plugin list, makes a
+per-run directory (`fs.mkdtempSync`), which also ends the fixed-path
+collision recorded in the U4 residuals and the save-attribution entry, and
+returns the vault path for the driver's own steps. Found while building the
+U5 recurring-drag spec, which added the fourth copy.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
