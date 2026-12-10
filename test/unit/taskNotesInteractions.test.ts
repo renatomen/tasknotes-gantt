@@ -380,6 +380,30 @@ describe('TaskNotesInteractions.showContextMenu', () => {
     expect(calls[1]?.event).toBe(second);
   });
 
+  // Two days through the same call, so a fixed day cannot pass. TaskNotes reads
+  // a menu's day through the date's UTC fields, so that is the day asserted.
+  it("should ask TaskNotes' menu to act on the clicked occurrence's day", () => {
+    const env = makeEnv({});
+    const interactions = new TaskNotesInteractions(env.app);
+
+    interactions.showContextMenu('tasks/a.md', {} as MouseEvent, '2026-03-11');
+    interactions.showContextMenu('tasks/a.md', {} as MouseEvent, '2027-01-05');
+
+    const days = env.taskMenuShow.mock.calls.map(([arg]) =>
+      (arg as { targetDate?: Date }).targetDate?.toISOString().slice(0, 10),
+    );
+    expect(days).toEqual(['2026-03-11', '2027-01-05']);
+  });
+
+  it('should leave the day to TaskNotes when no occurrence was clicked', () => {
+    const env = makeEnv({});
+
+    new TaskNotesInteractions(env.app).showContextMenu('tasks/a.md', {} as MouseEvent);
+
+    const [arg] = env.taskMenuShow.mock.calls[0] ?? [];
+    expect(arg).not.toHaveProperty('targetDate');
+  });
+
   it('is inert (no throw) when TaskNotes is absent', () => {
     const env = makeEnv({ present: false });
     expect(() =>
