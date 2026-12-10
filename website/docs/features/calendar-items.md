@@ -207,7 +207,9 @@ the device's day. Without TaskNotes, or with no vault zone, they follow the
 device clock. TaskNotes' task menu, opened on an occurrence, opens the note
 of the occurrence drawn on that day, with or without a vault zone; on
 TaskNotes 5.2.0 a task that recurs from its completion is the exception, and
-Complete and Skip still use TaskNotes' own day.
+Complete and Skip still use TaskNotes' own day. Moving a recurring task's bar
+records the occurrence it was moved from, also when the vault zone puts its
+scheduled time on another day than the one it is written on.
 
 Recurring **placement** follows that release's rules on every TaskNotes, so a 4.x
 calendar may show different days than the Gantt. The usual gaps:

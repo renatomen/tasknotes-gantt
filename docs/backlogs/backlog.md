@@ -1008,16 +1008,7 @@ The docs state this under
 `#verified-tasknotes-version`. The Gantt now hands TaskNotes' task menu the
 clicked occurrence's day as `targetDate`; what the menu still does with its
 own day has its own entry, "TaskNotes' public task menu takes no
-`occurrenceDate`". A Gantt drag can also go wrong under a vault zone: the Gantt
-writes a date-only value, but TaskNotes reads the task's previous timed
-`scheduled` value as its vault-zone day when it decides whether the drag
-moved the occurrence. When that day equals the new date, TaskNotes records no
-`recurrence_original_date`, so the Gantt shows the moved date and still
-projects the original occurrence. Peer review of the 5.1.1 baseline PR
-raised this as P1; the maintainer ruled on 2026-12-04 that it is a separate
-concern for its own PR. Source:
-`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
-(Scope Boundaries, KTD1).
+`occurrenceDate`".
 A U1 test residual, acknowledged from its peer review: the acceptance
 test does not pin the clock, so a run that opens the chart slowly across the
 device's midnight cannot tell the vault clock from the device clock. The
