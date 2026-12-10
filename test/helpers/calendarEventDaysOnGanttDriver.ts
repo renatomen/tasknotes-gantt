@@ -1,6 +1,10 @@
 import { createCalendarItemSourcesProvider } from '../../src/bases/calendarItemSources';
 import { readCalendarItemToggles } from '../../src/bases/calendarItemOptions';
-import type { CalendarItemFamily, CalendarItemQueryContext } from '../../src/datasource/calendarItems';
+import type {
+  CalendarItem,
+  CalendarItemFamily,
+  CalendarItemQueryContext,
+} from '../../src/datasource/calendarItems';
 import type { TaskNotesTaskInfo } from '../../src/datasource/TaskNotesSource';
 import type { BasesEntry } from 'obsidian';
 
@@ -13,12 +17,16 @@ import type { BasesEntry } from 'obsidian';
 const DERIVATION_WINDOW = { startDate: '2026-03-01', endDateExclusive: '2026-03-15' } as const;
 const MS_PER_MINUTE = 60_000;
 const EVENT_START_PROPERTY = 'eventStart';
+const EVENT_END_PROPERTY = 'eventEnd';
 
 export interface CalendarEventGantt {
   trackTime(startIso: string, minutes: number): void;
   readTrackedTimeDay(): Promise<string>;
-  addEventNote(startsAs: string): void;
+  readTrackedTimeEndDay(): Promise<string>;
+  addEventNote(startsAs: string, endsAs?: string): void;
   readPropertyEventDay(): Promise<string>;
+  readPropertyEventEndDay(): Promise<string>;
+  show(): Promise<void>;
 }
 
 export function readDeviceDay(instantIso: string): string {
@@ -36,6 +44,7 @@ export function openGantt(taskNotesPlugin: unknown): CalendarEventGantt {
       showTimeEntries: true,
       showPropertyBasedEvents: true,
       propertyEventStart: `note.${EVENT_START_PROPERTY}`,
+      propertyEventEnd: `note.${EVENT_END_PROPERTY}`,
     }),
     listTasks: () => tasks,
     getTaskNotesPlugin: () => taskNotesPlugin,
@@ -46,17 +55,13 @@ export function openGantt(taskNotesPlugin: unknown): CalendarEventGantt {
     basesEntries: () => notes,
   };
 
-  const readStartDays = async (family: CalendarItemFamily): Promise<string[]> => {
+  const readOnlyEvent = async (family: CalendarItemFamily): Promise<CalendarItem> => {
     const source = provider.provide().find((each) => each.family === family);
     if (source === undefined) throw new Error(`The Gantt provided no ${family} source`);
-    const batch = await source.collect(context);
-    return batch.items.map((item) => item.startDay);
-  };
-
-  const onlyDay = (days: string[], what: string): string => {
-    const [day, ...others] = days;
-    if (day === undefined || others.length > 0) throw new Error(`Expected one ${what} event, found ${days.length}`);
-    return day;
+    const { items } = await source.collect(context);
+    const [item, ...others] = items;
+    if (item === undefined || others.length > 0) throw new Error(`Expected one ${family} event, found ${items.length}`);
+    return item;
   };
 
   return {
@@ -68,17 +73,22 @@ export function openGantt(taskNotesPlugin: unknown): CalendarEventGantt {
         timeEntries: [{ startTime: startIso, endTime: endIso }],
       });
     },
-    readTrackedTimeDay: async () => onlyDay(await readStartDays('time-entry'), 'tracked-time'),
-    addEventNote: (startsAs) => {
+    readTrackedTimeDay: async () => (await readOnlyEvent('time-entry')).startDay,
+    readTrackedTimeEndDay: async () => (await readOnlyEvent('time-entry')).endDay,
+    addEventNote: (startsAs, endsAs) => {
       const basename = `event-${notes.length + 1}`;
       // The source reads only the file's names and the frontmatter, so a note stands in for a Bases row.
       const note = {
         file: { path: `events/${basename}.md`, name: `${basename}.md`, basename },
-        frontmatter: { [EVENT_START_PROPERTY]: startsAs },
+        frontmatter: { [EVENT_START_PROPERTY]: startsAs, [EVENT_END_PROPERTY]: endsAs },
         getValue: () => undefined,
       };
       notes.push(note as unknown as BasesEntry);
     },
-    readPropertyEventDay: async () => onlyDay(await readStartDays('property-event'), 'property'),
+    readPropertyEventDay: async () => (await readOnlyEvent('property-event')).startDay,
+    readPropertyEventEndDay: async () => (await readOnlyEvent('property-event')).endDay,
+    show: async () => {
+      await Promise.all(provider.provide().map((source) => source.collect(context)));
+    },
   };
 }

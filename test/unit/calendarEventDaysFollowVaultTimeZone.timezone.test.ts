@@ -25,6 +25,24 @@ describe("Tracked time follows TaskNotes' vault time zone", () => {
 
     expect(await gantt.trackedTimeDay()).toBe(deviceDayOf('2026-03-08T04:30:00Z'));
   });
+
+  it('should end tracked time on the vault day it ran when it stops exactly at the vault midnight', async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Kiritimati' });
+
+    gantt.trackTime({ from: '2026-03-08T22:00:00+14:00', minutes: 120 });
+
+    expect(await gantt.trackedTimeEndDay()).toBe('2026-03-08');
+  });
+
+  it('should move tracked time to the new vault day after the vault time zone changes', async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+    gantt.trackTime({ from: '2026-03-08T04:30:00Z' });
+    await gantt.show();
+
+    gantt.changeVaultTimeZone('Pacific/Kiritimati');
+
+    expect(await gantt.trackedTimeDay()).toBe('2026-03-08');
+  });
 });
 
 describe("Property events follow TaskNotes' vault time zone", () => {
@@ -45,10 +63,28 @@ describe("Property events follow TaskNotes' vault time zone", () => {
   });
 
   it('should keep a property event written as a date on that date', async () => {
-    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Kiritimati' });
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
 
-    gantt.notePropertyEvent({ starts: '2026-03-07' });
+    gantt.notePropertyEvent({ starts: '2026-03-08' });
 
-    expect(await gantt.propertyEventDay()).toBe('2026-03-07');
+    expect(await gantt.propertyEventDay()).toBe('2026-03-08');
+  });
+
+  it('should end a property event on the vault day of an end written as a time with an offset', async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+
+    gantt.notePropertyEvent({ starts: '2026-03-05', ends: '2026-03-08T04:30:00Z' });
+
+    expect(await gantt.propertyEventEndDay()).toBe('2026-03-07');
+  });
+
+  it('should move a property event to the new vault day after the vault time zone changes', async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+    gantt.notePropertyEvent({ starts: '2026-03-08T04:30:00Z' });
+    await gantt.show();
+
+    gantt.changeVaultTimeZone('Pacific/Kiritimati');
+
+    expect(await gantt.propertyEventDay()).toBe('2026-03-08');
   });
 });
