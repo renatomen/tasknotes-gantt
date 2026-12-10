@@ -36,3 +36,21 @@ export function readBarDateSnapshot(entry: BasesEntry, snapshot: MatchedNoteSnap
   const computesABarDate = [startProperty, endProperty].some((property) => property?.startsWith('formula.'));
   return computesABarDate ? entry : readEntryThroughNoteCache(entry, snapshot.metadataCache.getFileCache(entry.file));
 }
+
+/**
+ * A matched row as the grid reads it: the bar's date properties from the
+ * snapshot the bar reads them from, so each date cell shows its bar's day;
+ * every other property as the Base holds it, the version its formulas were
+ * computed from.
+ */
+export function readMatchedRow(entry: BasesEntry, snapshot: MatchedNoteSnapshot): BasesEntryLike {
+  const barDates = readBarDateSnapshot(entry, snapshot);
+  if (barDates === entry) return entry;
+  const retained: BasesEntryLike = entry;
+  const frontmatter = { ...(retained.frontmatter ?? retained.properties ?? {}) };
+  for (const property of [snapshot.mappings.startProperty, snapshot.mappings.endProperty]) {
+    const key = noteFrontmatterKey(property);
+    if (key !== null) frontmatter[key] = barDates.frontmatter?.[key];
+  }
+  return { file: entry.file, frontmatter, getValue: (property) => entry.getValue(asPropertyId(property)) };
+}

@@ -22,7 +22,7 @@ import type { Branded } from '../brandedValue';
 import type { PaletteGlyph } from '../datasource/types';
 import { paletteGlyphKey } from '../datasource/taskNotesIconState';
 import type { BasesEntry } from 'obsidian';
-import { readBarDateSnapshot, type MatchedNoteSnapshot } from '../datasource/noteCacheEntry';
+import { readMatchedRow, type MatchedNoteSnapshot } from '../datasource/noteCacheEntry';
 import { placeNoteDateOnVaultDay } from '../datasource/vaultTimeZone';
 import { buildCellMarkdownSource } from './cellMarkdownSource';
 import type { CellRenderType } from './cellRenderType';
@@ -176,9 +176,9 @@ export function buildCellData(
 }
 
 /**
- * {@link buildCellData} for the Base's matched rows, each note read from the
- * snapshot its bar's dates are read from: a cell built from another (the Base's
- * entry can lag the metadata cache) would show its bar's date on another day.
+ * {@link buildCellData} for the Base's matched rows, each read by
+ * {@link readMatchedRow}: a bar date cell built from another snapshot than its
+ * bar's (the Base's entry can lag the metadata cache) would show another day.
  */
 export function buildMatchedCellData(
   entries: readonly BasesEntry[],
@@ -186,7 +186,7 @@ export function buildMatchedCellData(
   visiblePropIds: readonly string[],
   context: CellDataContext,
 ): CellData {
-  const notes = entries.map((entry) => readBarDateSnapshot(entry, snapshot));
+  const notes = entries.map((entry) => readMatchedRow(entry, snapshot));
   return buildCellData(notes, visiblePropIds, context);
 }
 
