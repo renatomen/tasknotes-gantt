@@ -1128,16 +1128,7 @@ one, since the bar-date rule answers before the widget lookup; every vault
 day spec uses a vault behind the device (Pago Pago), none ahead; the widened
 date classification has no unit-tier spelling table; and a context row
 fetched from outside the Base is not tested with a vault zone.
-From peer round 6 of the same unit (2026-12-11), two more: a frontmatter key
-literally named like a formula mapping (a note property called
-`formula.deadline` beside a bar mapped to `note.formula.deadline`) matches the
-bar-date render rule, so that column renders as a date on the bar's day
-(rare naming; the fix to evaluate is matching the mapping's property id, not
-its stripped key); and the +09:00 grid specs read the day a cell shows back
-and compare it with the bar's, rather than asserting the literal day, so a
-bar and a cell wrong in the same way still pass (test-strength gap; the fix
-is to assert the literal day in each). The mount's signature seed now has a
-unit test on the capture, but the register.ts call that takes the capture
+The mount's signature seed (2026-12-11) has a unit test on the capture, but the register.ts call that takes the capture
 before the first task read is untested glue like the rest of that wiring.
 From peer round 5 (2026-12-11), two rare setups beyond the classes above
 (its other three findings repeat the accepted Bases-entry lag, same-instant
