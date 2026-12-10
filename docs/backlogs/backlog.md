@@ -969,7 +969,16 @@ constructor and so misread years 0 to 99; and the outside-the-Base subtask
 specs read TaskNotes' task list directly, so they pin the vault-day
 projection but not that the relationship index keeps the child. The register.ts wiring that feeds the vault zone into the entry
 signature has no test that fails when it is removed (untested glue, the
-same class as the rest of `register.ts`).
+same class as the rest of `register.ts`). From round 4, two rare-trigger
+residuals: a TaskNotes data refresh rereads the matched tasks under the
+current zone but leaves the Bases entry signature keyed to the zone it last
+saw, so a zone switched away and back between a TaskNotes event and the next
+Bases notification reuses the other zone's days until a data change (the fix
+to evaluate is keying the reuse check on the zone that produced the cached
+tasks); and when one bar edge is a Base formula, both edges read the retained
+query entry, so a note-backed due date edited while that entry still lags the
+metadata cache keeps its previous vault day until the next refresh (the fix
+to evaluate is choosing the input per edge).
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
