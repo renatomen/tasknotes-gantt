@@ -162,7 +162,7 @@ export async function moveTaskByDays(days: number, landsOn: string): Promise<voi
   await waitUntilOrExplain(
     async () => {
       after = await readRecordedTask();
-      return after.scheduled !== before.scheduled;
+      return after.scheduled !== null && after.scheduled !== before.scheduled;
     },
     () => `moving ${RECURRING_TASK} by ${days} days left TaskNotes' scheduled at ${JSON.stringify(after.scheduled)}`,
     { timeout: SETTLE_TIMEOUT_MS },
