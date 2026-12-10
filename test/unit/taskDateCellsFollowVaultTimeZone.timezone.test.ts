@@ -111,7 +111,7 @@ describe("The grid's date cells follow TaskNotes' vault time zone", () => {
   it("should save a TaskNotes Text field's first time when the user types it back after changing it in the grid", async () => {
     const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
     gantt.addTask({ scheduled: '2026-03-08', followUp: '2026-03-08T01:30:00+09:00' });
-    await gantt.typeFollowUpInGrid('2026-03-08T01:30:00Z');
+    await gantt.changeFollowUpInGrid('2026-03-08T01:30:00Z');
 
     await gantt.typeFollowUpInGrid('2026-03-08T01:30:00+09:00');
 

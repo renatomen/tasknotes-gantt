@@ -52,6 +52,8 @@ export interface TaskBarsOnVault {
   savedScheduled(): string;
   /** The user types a new `followUp` value into the task's grid cell. */
   typeFollowUpInGrid(text: string): Promise<void>;
+  /** The user changes `followUp` in the task's grid cell, and the note saves it as typed. */
+  changeFollowUpInGrid(text: string): Promise<void>;
   /** The note's `followUp` value as it is now saved. */
   savedFollowUp(): string;
 }
@@ -98,6 +100,7 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
     pickStartDayInGrid: (day) => chart.pickDayInGrid('start', day),
     savedScheduled: () => chart.readSavedDate('scheduled'),
     typeFollowUpInGrid: (text) => chart.typeInGrid('followUp', text),
+    changeFollowUpInGrid: (text) => chart.changeInGrid('followUp', text),
     savedFollowUp: () => chart.readSavedDate('followUp'),
   };
 }

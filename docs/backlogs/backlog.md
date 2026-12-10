@@ -1030,10 +1030,10 @@ as Z or +00:00, so no spec pins that a nonzero offset changes the vault day
 From layer-one review of the grid date cell on the vault day (2026-12-10):
 the register.ts wiring that hands the vault zone to the grid's cell data has
 no test that fails when it is removed, nor has the wiring added 2026-12-11
-that hands it the bar's snapshot (the metadata cache and the view's mappings
-to buildMatchedCellData; peer round 3 of that change raised it as P1: revert
-the call to buildCellData and every spec stays green) (the acceptance spec supplies the
-zone through its driver; same untested-glue class as the signature wiring
+that hands it the bar's snapshot, the metadata cache and the view's mappings
+to buildMatchedCellData (peer round 3 of that change raised it as P1: revert
+the call to buildCellData and every spec stays green). Both are supplied by
+the acceptance spec's driver, not by register.ts (same untested-glue class as the signature wiring
 above, and the fix to evaluate is one shared factory for the per-pass cell
 context, which the one-snapshot unit below builds anyway; peer round 2
 raised it again, and its other half, a driver whose save ignored the row
@@ -1072,7 +1072,12 @@ metadata cache: every other column, formulas included, stays on the Base's
 entry, so while the Base lags an outside edit a formula computed over the
 bar's date (a duration, an overdue flag) still shows the old date's result
 beside a date cell showing the new one (accepted so that a date cell shows
-its bar's day; self-correcting when the Base re-emits). With TaskNotes as the source the bar reads TaskNotes' task while the cell reads the
+its bar's day; self-correcting when the Base re-emits). The same lag
+reaches a second grid edit: a non-date cell's stored value is the Base's
+copy, so a user who changes a Text field in the grid and types the first
+value back before the Base re-reads the note has the second edit read as no
+change and dropped (the acceptance driver assumes the Base re-reads first;
+unmeasured in the running app). With TaskNotes as the source the bar reads TaskNotes' task while the cell reads the
 metadata cache, so for the moment between TaskNotes' event and Obsidian's
 re-parse the two can differ the other way (self-correcting on the next
 refresh). The second remains (the
