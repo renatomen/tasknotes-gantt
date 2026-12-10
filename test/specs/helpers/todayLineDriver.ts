@@ -19,6 +19,8 @@ const FIXTURE_VAULT = path.resolve(__dirname, "../../vaults/gantt-calendar");
 const SCRATCH_VAULT = path.join(os.tmpdir(), "og-today-vault-zone-e2e");
 const GANTT_BASE = "Calendar.base";
 const TODAY_LINE = '.og-bases-gantt .og-marker[data-og-marker="today"]';
+const UNDATED_TASK = "Task Undated.md";
+const UNDATED_TASK_BAR = `.og-bases-gantt .wx-bar[data-id$="${UNDATED_TASK}"]`;
 const LOAD_TIMEOUT_MS = 60000;
 const SETTLE_TIMEOUT_MS = 15000;
 
@@ -28,7 +30,10 @@ function isoDayFromToday(offsetDays: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** A copy of the calendar fixture with a task spanning today, so the line is in view. */
+/**
+ * A copy of the calendar fixture with a task spanning today, so the line is in
+ * view, and a task with no dates that the Base still matches.
+ */
 export function prepareScratchVault(): void {
   fs.rmSync(SCRATCH_VAULT, { recursive: true, force: true });
   fs.cpSync(FIXTURE_VAULT, SCRATCH_VAULT, { recursive: true });
@@ -37,6 +42,12 @@ export function prepareScratchVault(): void {
     `---\nstart: ${isoDayFromToday(-3)}\ndue: ${isoDayFromToday(3)}\n---\n`,
     "utf8",
   );
+  fs.writeFileSync(path.join(SCRATCH_VAULT, UNDATED_TASK), "---\nundated: true\n---\n", "utf8");
+  const basePath = path.join(SCRATCH_VAULT, GANTT_BASE);
+  const base = fs.readFileSync(basePath, "utf8");
+  const matchesDatedTasks = "'note.start || note.due'";
+  if (!base.includes(matchesDatedTasks)) throw new Error(`${GANTT_BASE} no longer filters on ${matchesDatedTasks}`);
+  fs.writeFileSync(basePath, base.replace(matchesDatedTasks, "'note.start || note.due || note.undated'"), "utf8");
 }
 
 export async function launchScratchVault(): Promise<void> {
@@ -68,29 +79,38 @@ export async function openGantt(): Promise<void> {
 }
 
 /** The day ("YYYY-MM-DD") of the timeline header cell the today line stands in. */
-export async function readTodayLineDay(): Promise<string> {
+export function readTodayLineDay(): Promise<string> {
+  return readDayUnder(TODAY_LINE, "middle", "the today line");
+}
+
+/** The day ("YYYY-MM-DD") of the timeline header cell the undated task's bar starts in. */
+export function readUndatedTaskDay(): Promise<string> {
+  return readDayUnder(UNDATED_TASK_BAR, "start", `the bar of ${UNDATED_TASK}`);
+}
+
+async function readDayUnder(selector: string, edge: "middle" | "start", what: string): Promise<string> {
   let day = "";
-  // The header renders only the cells in view, so each try brings the line into view.
+  // The header renders only the cells in view, so each try brings the element into view.
   await waitUntilOrExplain(
     async () => {
-      const found = await browser.execute((lineSelector) => {
-        const marker = document.querySelector(lineSelector);
-        if (!marker) return null;
-        marker.scrollIntoView({ inline: "center", block: "nearest" });
-        const line = marker.getBoundingClientRect();
-        const x = line.left + line.width / 2;
+      const found = await browser.execute((elementSelector, atStart) => {
+        const element = document.querySelector(elementSelector);
+        if (!element) return null;
+        element.scrollIntoView({ inline: "center", block: "nearest" });
+        const box = element.getBoundingClientRect();
+        const x = atStart ? box.left + 1 : box.left + box.width / 2;
         for (const cell of Array.from(document.querySelectorAll(".og-bases-gantt .wx-scale [class*='og-d-']"))) {
-          const box = cell.getBoundingClientRect();
-          if (box.left <= x && x < box.right) {
+          const cellBox = cell.getBoundingClientRect();
+          if (cellBox.left <= x && x < cellBox.right) {
             return /og-d-(\d{4}-\d{2}-\d{2})/.exec(cell.className)?.[1] ?? null;
           }
         }
         return null;
-      }, TODAY_LINE);
+      }, selector, edge === "start");
       day = found ?? "";
       return day !== "";
     },
-    () => "no timeline day cell under the today line",
+    () => `no timeline day cell under ${what}`,
     { timeout: SETTLE_TIMEOUT_MS },
   );
   return day;

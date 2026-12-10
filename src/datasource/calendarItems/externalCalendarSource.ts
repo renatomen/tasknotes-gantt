@@ -83,6 +83,11 @@ export interface ExternalCalendarSourceDeps {
    * the epoch alone only classifies a refresh someone else triggers.
    */
   onEpochBump?(): void;
+  /**
+   * TaskNotes' vault time zone, read on every collect; a timed event falls on
+   * its day in that zone. Absent or undefined keeps the device's day.
+   */
+  timezone?(): string | undefined;
 }
 
 /** The external-calendar source; `dispose` releases emitters and the timer. */
@@ -380,16 +385,16 @@ function allDaySpan(event: ExternalEvent): LocalDaySpan | null {
   return orderedSpan(startDay, exclusiveEnd);
 }
 
-function timedSpan(event: ExternalEvent): LocalDaySpan | null {
+function timedSpan(event: ExternalEvent, zone: string | undefined): LocalDaySpan | null {
   if (event.end === undefined) {
-    const startDay = localDayOfWallClock(event.start);
+    const startDay = localDayOfWallClock(event.start, zone);
     return startDay === null ? null : { startDay, endDay: startDay };
   }
-  return localDaySpanOfInstants(event.start, event.end);
+  return localDaySpanOfInstants(event.start, event.end, zone);
 }
 
-function normalizedSpan(event: ExternalEvent): LocalDaySpan | null {
-  return isAllDayShaped(event) ? allDaySpan(event) : timedSpan(event);
+function normalizedSpan(event: ExternalEvent, zone: string | undefined): LocalDaySpan | null {
+  return isAllDayShaped(event) ? allDaySpan(event) : timedSpan(event, zone);
 }
 
 function localStartTime(event: ExternalEvent): string {
@@ -663,13 +668,14 @@ interface SeriesGroup {
 function buildItems(
   feedEvents: readonly FeedEvent[],
   window: CalendarDerivationWindow,
+  zone: string | undefined,
 ): CalendarItem[] {
   const singleEntries: SingleEntry[] = [];
   // Series group per feed AND series id: feed-local series ids are only unique
   // within their own feed, so two feeds reusing one id stay separate rows.
   const seriesByFeedAndId = new Map<string, SeriesGroup>();
   for (const { feedKey, event } of feedEvents) {
-    const span = normalizedSpan(event);
+    const span = normalizedSpan(event, zone);
     if (span === null) continue;
     // Drop occurrences outside the derivation window: a feed cache holding old
     // or far-future events must not append out-of-window rows that stretch the
@@ -1069,7 +1075,7 @@ export function createExternalCalendarSource(deps: ExternalCalendarSourceDeps): 
         !degraded &&
         visibleFeedKeys.length > 0 &&
         visibleFeedKeys.some((feedKey) => !completedFeedKeys.has(feedKey));
-      const items = buildItems(visibleFeedEvents, context.window);
+      const items = buildItems(visibleFeedEvents, context.window, deps.timezone?.());
       return {
         items,
         occupancyByTaskPath: new Map(),

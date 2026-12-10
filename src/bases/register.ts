@@ -94,7 +94,7 @@ import { getObsidianPropertyWidget } from './obsidianPropertyType';
 import { resolveUserFieldTypes } from './taskNotesFieldTypes';
 import { buildGridColumns, mergeColumnSize, totalColumnsWidth, DEFAULT_NAME_WIDTH } from './gridColumns';
 import { persistGridWidth, resolveInitialGridWidth } from './gridWidthPersist';
-import { TaskNotesSource, readVaultNow, readVaultTimeZone, type TaskPatch } from '../datasource';
+import { TaskNotesSource, createVaultClocks, readVaultTimeZone, type TaskPatch } from '../datasource';
 import { createCoalescer, type Coalescer } from './coalesce';
 import { createMountCalendarWatch, wireCalendarWatch, type CalendarWatch } from './calendarWatch';
 import {
@@ -1193,6 +1193,7 @@ class ObsidianGanttBasesView extends BasesView {
         // field mappings), TaskNotes enriches it (dependencies, and writes in
         // U8). See GanttController SourceStrategy.
         sourceStrategy: 'bases-scoped',
+        now: createVaultClocks(this.app).controllerToday,
         basesInput: () => ({
           entries: this.data?.data ?? [],
           mappings: this.buildFieldMappings(),
@@ -1651,7 +1652,7 @@ class ObsidianGanttBasesView extends BasesView {
         externalEventsLoading: this.externalEventsLoading,
         defaultDurationDays: readDatePolicyConfig((key) => this.config.get(key)).defaultDuration,
         gridWidth: this.getTableWidth(),
-        todayClock: () => readVaultNow(getTaskNotesPluginHandle(this.app), new Date()),
+        todayClock: createVaultClocks(this.app).todayLine,
       },
     });
   }

@@ -19,16 +19,54 @@ export function readVaultTimeZone(taskNotesPlugin: unknown): string | undefined 
 }
 
 /**
- * The vault's "now" as a Date whose LOCAL fields hold the vault wall clock, so
- * it lands on the vault day of the Gantt's device-local day grid. It is not the
- * real instant: never read it back through getTime() or toISOString().
+ * The vault's "now", with TaskNotes found through Obsidian's plugin registry,
+ * as a Date whose LOCAL fields hold the vault wall clock, so it lands on the
+ * vault day of the Gantt's device-local day grid. It is not the real instant:
+ * never read it back through getTime() or toISOString().
  */
-export function readVaultNow(taskNotesPlugin: unknown, instant: Date): Date {
-  const zone = readVaultTimeZone(taskNotesPlugin);
+export function readAppVaultNow(app: unknown, instant: Date): Date {
+  const zone = readAppVaultTimeZone(app);
   return zone === undefined ? new Date(instant.getTime()) : toVaultWallClock(instant, zone);
 }
 
-/** The instant as a Date whose LOCAL fields hold `zone`'s wall clock (see {@link readVaultNow}). */
+/** Noon never falls in a daylight-saving gap, so a Date built there keeps its calendar day. */
+const DAY_KEEPING_HOUR = 12;
+
+/**
+ * The vault's calendar day as a device-local Date at noon, for callers that
+ * need only the day (the controller's placeholder bar and data window).
+ * Unlike {@link readAppVaultNow}, it keeps the vault's day when the device
+ * clock skips the hour the vault's wall clock is in.
+ */
+export function readAppVaultToday(app: unknown, instant: Date): Date {
+  const zone = readAppVaultTimeZone(app);
+  if (zone === undefined) {
+    return new Date(instant.getFullYear(), instant.getMonth(), instant.getDate(), DAY_KEEPING_HOUR);
+  }
+  const [year, month, day] = calendarInstantToDate(instant.getTime(), zone, true).split('-').map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  return new Date(year, month - 1, day, DAY_KEEPING_HOUR);
+}
+
+/** The view's two vault clocks; each reads the instant from `readInstant`, the system clock by default. */
+export interface VaultClocks {
+  /** The controller's `now`: only its calendar day is read (see {@link readAppVaultToday}). */
+  controllerToday(): Date;
+  /** The today line's wall clock (see {@link readAppVaultNow}). */
+  todayLine(): Date;
+}
+
+export function createVaultClocks(app: unknown, readInstant: () => Date = () => new Date()): VaultClocks {
+  return {
+    controllerToday: () => readAppVaultToday(app, readInstant()),
+    todayLine: () => readAppVaultNow(app, readInstant()),
+  };
+}
+
+/** The instant as a Date whose LOCAL fields hold `zone`'s wall clock (see {@link readAppVaultNow}). */
 export function toVaultWallClock(instant: Date, zone: string): Date {
   return new Date(calendarInstantToDate(instant.getTime(), zone));
 }

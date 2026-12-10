@@ -892,18 +892,22 @@ TaskNotes 5.1 can give the vault its own time zone (from `mdbase.yaml` or its
 settings), and its calendar then places "today" and offset-carrying times on
 the vault-local day. The Gantt's today line (plan
 `docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md`,
-U1), recurring days (U2), offset-carrying bar dates (U3), tracked time and
-property-based events follow the vault zone. Timed events from external
-calendars still sit on the device's day: their source passes no vault zone
-(the fix to evaluate is giving it the same timezone dependency the time-entry
-source takes). The controller's `now`
-(the placeholder bar of a task with neither date, and the calendar
-derivation window) still uses the device zone, so the placeholder can show a
-different day from the today line when the zones differ. Passing the same vault clock to `GanttController`'s `now` option is
-the fix to evaluate for the placeholder (raised in layer-one review of U1).
+U1), recurring days (U2), offset-carrying bar dates (U3), tracked time,
+property-based events, timed events from external calendars and the
+controller's `now` (the placeholder bar of a task with neither date, and the
+calendar derivation window, read as the vault's calendar day) follow the
+vault zone. An external event's start time is still read on the device's
+clock (`localStartTime`), so its hour can differ from TaskNotes' calendar
+while its day matches. The zoom buttons and a zoom with no focused
+date still centre the timeline on the device's now (`GanttContainer.svelte`
+`stepZoom` and the plan's `centerDate` fallback), so when the zones are on
+different days the view can centre a day away from the today line (visual
+only; the fix to evaluate is reading the view's `todayClock`, as the today
+line does).
 A vault-zone change alone triggers no refresh: recurring days,
-offset-carrying bar dates, tracked time and property-based events move at
-the Gantt's next data refresh (a vault,
+offset-carrying bar dates, tracked time, property-based events and the
+placeholder bar of a task with no dates move at the Gantt's next data
+refresh (a vault,
 Bases or TaskNotes data change; a zoom redraw reuses the rows and is not
 one; subtasks shown from outside the Base wait for a TaskNotes data
 change, since their relationship index is cached until then), because
@@ -952,12 +956,52 @@ before, because any end reading 00:00 counts as exclusive (the fix to
 evaluate is attributing the last included instant, not the end, to its vault
 day). All are rare-trigger daylight-saving hours, acknowledged from the
 third peer round on tracked time.
+Timed events from external calendars now share every one of those classes,
+since their days go through the same vault wall clock: an event ending in
+the first minute after the vault's midnight (00:00:30) loses that day, and
+can then fall outside a window that starts on it; a device whose clock skips
+the hour before its midnight (America/Nuuk) or its midnight hour
+(America/Havana) moves a no-end event to the next day or adds a day to an
+event ending at midnight; a vault that repeats its midnight hour drops the
+last occupied day (an America/Havana event from 2026-11-01T03:30Z to
+05:00Z keeps October 31 and loses November 1, because its end reads 00:00
+for the second time); and a vault that skips its midnight hour adds a day
+(an America/Havana event from 2026-03-08T04:30Z to 05:00Z ends at the
+transition, which reads 01:00 on March 8, so March 8 is drawn) (peer review
+of the controller clock, rounds 4 and 5, 2026-12-11; acknowledged as
+rare-trigger). From round 5: two id-less, same-title, no-end single events
+in one feed that a 25-hour vault day puts on the same vault day at the same
+device start time share an identity, so a later sync can move the existing
+row id to the other event (rare; the fix to evaluate is qualifying the
+identity with the instant); and the subscribed-calendar specs read only the
+start day, so a change that dropped a timed event's later days would pass
+them (test-strength; the fix is an end-day read, as the tracked-time specs
+have). From round 4: a recurring
+external series with two occurrences on one vault day that the device clock
+splits across its midnight orders them by device time, so appending the
+later occurrence can change the row's id qualifier, title and colour
+(occurrences on one vault day are rare; the fix to evaluate is ordering by
+the instant); a vault zone changed and changed back while a refresh awaits
+an earlier source can cache the external batch under the wrong zone until
+the next config change (the same race as the recurring source's above); the
+external zone-change spec reads the source afresh, so like the tracked-time
+and property-event specs it does not pin that the cached batch is dropped;
+and the undated-task specs read the clock through the view's
+`createVaultClocks`, so they fail if that factory hands the controller the
+wall clock, but not if `register.ts` passes `todayLine` where it passes
+`controllerToday` (the fix to evaluate is driving the view itself, which a
+unit test cannot yet construct).
 Two narrower U1 residuals, acknowledged from its peer review: the vault
 wall clock is rebuilt as a device-local Date, so during a device
 daylight-saving change the line can sit an hour off for the skipped or
 repeated hour, and a day late when the skipped hour ends at the device's
 midnight (America/Nuuk jumps from 22:59 to 00:00, so a vault time of 23:30
-lands on the next day; measured); and an idle chart reads the
+lands on the next day; measured; the controller now takes the vault's
+calendar day at noon instead, so the placeholder and the data window keep
+the vault day that night; independently of the vault zone, the placeholder's
+inclusive end is built at device-local 23:59:59.999, which that Nuuk night
+skips, so a one-day placeholder spans two days, pre-existing, peer review of
+the controller clock round 2); and an idle chart reads the
 clock only when it redraws, so the line stays on the old day past midnight
 until the next redraw (the device clock behaved the same before U1).
 The docs state this under
@@ -978,9 +1022,12 @@ concern for its own PR. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Scope Boundaries, KTD1).
 A U1 test residual, acknowledged from its peer review: the acceptance
-test's steady window (30 seconds) is shorter than the time it allows the
-zone change and the chart to open (up to about 90 seconds), so a slow open
-across the device's midnight could let a device-clock line pass.
+test does not pin the clock, so a run that opens the chart slowly across the
+device's midnight cannot tell the vault clock from the device clock. The
+steady window is now 60 seconds and a run that outlives it (either clock
+leaves its day) fails with a run-again message rather than passing (peer
+review of the controller clock, 2026-12-11), so the residual is an
+occasional rerun near midnight.
 U3 residuals, acknowledged from its peer review (rounds 1 and 2,
 2026-12-10). Offset-carrying bar dates share U1's device-local rebuild: a
 vault time in the hour the device skips lands an hour late, so on
@@ -1171,9 +1218,11 @@ rare timings stay open: a note edited between the capture and the first task
 read, then undone before the first refresh, matches the seed and keeps the
 edited task until the next change (the fix to evaluate is a signature of
 the values the read consumed); and the capture keeps Obsidian's cached
-frontmatter objects, so a plugin that changes one in place, instead of
-Obsidian re-parsing the note, makes the seed describe the edit (the fix to
-evaluate is copying the captured frontmatter). Round 2 found two more
+frontmatter objects and checklist items, so a plugin that changes either in
+place, instead of Obsidian re-parsing the note, makes the seed describe the
+edit (in TaskNotes progress mode a checkbox ticked that way is the checklist
+instance; the fix to evaluate is copying the captured frontmatter and list
+items). Round 2 found two more
 instances of the same window: a vault zone changed during the mount and
 restored before the first refresh, and a progress mode switched during the
 mount (the seed reads the live mode; a config change normally restarts the
@@ -1195,6 +1244,17 @@ the mapping's property id, not its stripped key); and the specs whose offset is
 +09:00 read the grid's shown day back and pick it, instead of asserting the
 literal day, so a cell that showed a wrong day the editor agreed with would
 still pass (test-strength gap; the fix is to assert the literal vault day).
+From the peer review of the one-snapshot unit (round 3, 2026-12-11), one
+pre-existing rare naming: a bar start mapped to a note property literally
+named `__proto__` that the note does NOT hold reads `Object.prototype`
+instead of nothing, because three plain-object reads inherit it:
+`BasesDataAdapter`'s `readFrontmatterProperty`, the note-cache entry's
+`getValue`, and the signature's `entryValueSignature` (a note that holds its
+own `__proto__` value reads that value). Beside an end mapped to a formula,
+`readMatchedRow` returns the entry before its own-key guard, so the guard
+does not cover that case (corrected from the peer review of the controller
+clock, round 3); the fix to evaluate is an own-key read in those three
+places.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
