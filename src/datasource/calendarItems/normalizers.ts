@@ -13,6 +13,7 @@
 
 import type { CalendarDerivationWindow, LocalDay } from './types';
 import { UTC_OFFSET_SUFFIX } from '../dateValue';
+import { toVaultWallClock } from '../vaultTimeZone';
 
 /** An inclusive observer-local day span. */
 export interface LocalDaySpan {
@@ -50,8 +51,9 @@ const ISO_INSTANT_PATTERN = new RegExp(
  * The observer-local calendar day an absolute instant falls on, or `null`
  * when the value is not a parseable timestamp string. Accepts `unknown` so
  * callers can feed raw external data and treat `null` as "skip this fact".
+ * With TaskNotes' vault `zone`, the observer is that zone's wall clock.
  */
-export function localDayOfInstant(instant: unknown): LocalDay | null {
+export function localDayOfInstant(instant: unknown, zone?: string): LocalDay | null {
   if (typeof instant !== 'string' || instant.trim() === '') return null;
   const trimmed = instant.trim();
   // Validate ISO-shaped components first; a non-ISO but Date-parseable string
@@ -63,7 +65,12 @@ export function localDayOfInstant(instant: unknown): LocalDay | null {
   }
   const parsed = new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) return null;
-  return formatLocalDay(parsed);
+  return formatLocalDay(observedAt(parsed, zone));
+}
+
+/** The instant on the observer's wall clock: the vault zone's when one is given, else the device's. */
+function observedAt(instant: Date, zone: string | undefined): Date {
+  return zone === undefined ? instant : toVaultWallClock(instant, zone);
 }
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -149,7 +156,7 @@ function isRealWallClockTime(hour?: string, minute?: string, second?: string): b
  * bare dates as UTC midnight). An offset-stamped stray still converts as an
  * absolute instant. `null` for anything unparseable.
  */
-export function localDayOfWallClock(value: unknown): LocalDay | null {
+export function localDayOfWallClock(value: unknown, zone?: string): LocalDay | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   if (DATE_ONLY_PATTERN.test(trimmed)) {
@@ -163,7 +170,7 @@ export function localDayOfWallClock(value: unknown): LocalDay | null {
     }
     return floatingDay;
   }
-  return localDayOfInstant(trimmed);
+  return localDayOfInstant(trimmed, zone);
 }
 
 /** The local day `deltaDays` away from `day` (calendar arithmetic, DST-safe). */
@@ -172,13 +179,14 @@ export function shiftLocalDay(day: LocalDay, deltaDays: number): LocalDay {
   return formatLocalDay(new Date(year, month - 1, dayOfMonth + deltaDays));
 }
 
-function isObserverLocalMidnight(value: unknown): boolean {
+function isObserverLocalMidnight(value: unknown, zone: string | undefined): boolean {
   if (typeof value !== 'string') return false;
   const trimmed = value.trim();
   if (FLOATING_MIDNIGHT_PATTERN.test(trimmed)) return true;
-  const parsed = new Date(trimmed);
+  const instant = new Date(trimmed);
+  if (Number.isNaN(instant.getTime())) return false;
+  const parsed = observedAt(instant, zone);
   return (
-    !Number.isNaN(parsed.getTime()) &&
     parsed.getHours() === 0 &&
     parsed.getMinutes() === 0 &&
     parsed.getSeconds() === 0 &&
@@ -196,13 +204,14 @@ function isObserverLocalMidnight(value: unknown): boolean {
 export function localDaySpanOfInstants(
   startInstant: unknown,
   endInstant: unknown,
+  zone?: string,
 ): LocalDaySpan | null {
-  const startDay = localDayOfWallClock(startInstant);
-  const endDay = localDayOfWallClock(endInstant);
+  const startDay = localDayOfWallClock(startInstant, zone);
+  const endDay = localDayOfWallClock(endInstant, zone);
   if (startDay === null || endDay === null) return null;
   if (startDay > endDay) return { startDay: endDay, endDay: startDay };
   const inclusiveEndDay =
-    endDay > startDay && isObserverLocalMidnight(endInstant)
+    endDay > startDay && isObserverLocalMidnight(endInstant, zone)
       ? shiftLocalDay(endDay, -1)
       : endDay;
   return { startDay, endDay: inclusiveEndDay };

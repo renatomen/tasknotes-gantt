@@ -37,6 +37,8 @@ export interface TimeEntrySourceDeps {
   toggles(): TimeEntryToggles;
   /** Change-event seam ({@link import('../TaskNotesSource').TaskNotesSource.subscribe} shape) driving the epoch. */
   subscribe?(handler: (eventName: string, payload?: unknown) => void): () => void;
+  /** TaskNotes' vault time zone, read on every collect; absent means the device's. */
+  timezone?(): string | undefined;
 }
 
 /** The time-entry source; `dispose` releases the change-event subscription. */
@@ -49,6 +51,8 @@ export interface TimeEntryExpansionInput {
   tasks: readonly TaskNotesTaskInfo[];
   toggles: TimeEntryToggles;
   window: CalendarDerivationWindow;
+  /** The zone whose wall clock attributes the days; absent means the device's. */
+  timezone?: string;
 }
 
 interface TimeEntryCandidate {
@@ -58,13 +62,13 @@ interface TimeEntryCandidate {
   endDay: LocalDay;
 }
 
-function toCandidate(entry: unknown, sourceIndex: number): TimeEntryCandidate | null {
+function toCandidate(entry: unknown, sourceIndex: number, timezone: string | undefined): TimeEntryCandidate | null {
   // Raw frontmatter / API drift can hand us a null or non-object entry; skip it
   // rather than dereferencing (one malformed fact must not fail the whole build).
   if (typeof entry !== 'object' || entry === null) return null;
   const candidate = entry as TaskNotesTimeEntry;
   if (candidate.endTime === undefined) return null;
-  const span = localDaySpanOfInstants(candidate.startTime, candidate.endTime);
+  const span = localDaySpanOfInstants(candidate.startTime, candidate.endTime, timezone);
   if (span === null) return null;
   return { entry: { ...candidate, endTime: candidate.endTime }, sourceIndex, ...span };
 }
@@ -133,7 +137,7 @@ export function expandTimeEntryItems(input: TimeEntryExpansionInput): CalendarIt
     const candidates: TimeEntryCandidate[] = [];
     rawEntries.forEach((entry, index) => {
       try {
-        const candidate = toCandidate(entry, index);
+        const candidate = toCandidate(entry, index, input.timezone);
         // Drop entries outside the derivation window: a task with years of
         // historical tracking must not append out-of-window rows that stretch
         // the timeline. The window is the shared span predicate.
@@ -175,6 +179,7 @@ export function createTimeEntrySource(deps: TimeEntrySourceDeps): TimeEntrySourc
         tasks: await deps.listTasks(),
         toggles: deps.toggles(),
         window: context.window,
+        timezone: deps.timezone?.(),
       }),
     dispose: () => {
       unsubscribe?.();

@@ -295,6 +295,7 @@ export function createCalendarItemSourcesProvider(
     createTimeEntrySource({
       ...sharedSeams,
       toggles: () => ({ showTimeEntries: deps.toggles().showTimeEntries }),
+      timezone: readCurrentVaultTimeZone,
     });
 
   const createTimeblocks = (
