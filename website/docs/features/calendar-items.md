@@ -208,7 +208,7 @@ device clock. TaskNotes' task menu, opened on an occurrence, opens the note
 of the occurrence drawn on that day, with or without a vault zone; on
 TaskNotes 5.2.0 a task that recurs from its completion is the exception, and
 Complete and Skip still use TaskNotes' own day. Moving a recurring task's bar
-so that its `scheduled` day changes records a
+so that its `scheduled` day moves off its rule day records a
 [moved occurrence](editing.md#rescheduling-a-recurring-task) with its
 original rule day, also when the vault zone puts its scheduled time on
 another day than the one it is written on.
