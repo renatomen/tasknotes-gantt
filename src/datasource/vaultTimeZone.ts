@@ -24,7 +24,15 @@ export function readVaultTimeZone(taskNotesPlugin: unknown): string | undefined 
  * real instant: never read it back through getTime() or toISOString().
  */
 export function readVaultNow(taskNotesPlugin: unknown, instant: Date): Date {
-  const zone = readVaultTimeZone(taskNotesPlugin);
+  return onVaultClock(instant, readVaultTimeZone(taskNotesPlugin));
+}
+
+/** {@link readVaultNow} for the TaskNotes plugin found through Obsidian's plugin registry. */
+export function readAppVaultNow(app: unknown, instant: Date): Date {
+  return onVaultClock(instant, readAppVaultTimeZone(app));
+}
+
+function onVaultClock(instant: Date, zone: string | undefined): Date {
   return zone === undefined ? new Date(instant.getTime()) : toVaultWallClock(instant, zone);
 }
 
