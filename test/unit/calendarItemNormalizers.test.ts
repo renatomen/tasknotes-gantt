@@ -252,4 +252,10 @@ describe("Day attribution on TaskNotes' vault time zone", () => {
   ])('should keep a time without an offset written with $caseName on its written day', ({ value }) => {
     expect(localDayOfWallClock(value, VAULT_ZONE_BEHIND_THE_DEVICE)).toBe('2026-03-08');
   });
+
+  it('should end a span on the next day when a time without an offset stops just after midnight', () => {
+    const span = localDaySpanOfInstants('2026-03-08 09:00', '2026-03-09 00:30', 'Pacific/Kiritimati');
+
+    expect(span).toEqual({ startDay: '2026-03-08', endDay: '2026-03-09' });
+  });
 });
