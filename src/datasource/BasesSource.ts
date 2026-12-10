@@ -24,7 +24,7 @@ import { bareProperty } from './dateFieldMapping';
 import { coerceEstimateMinutes } from './noteEstimate';
 import type { BasesEntryLike } from '../bases/types/bases-entry';
 import { placeNoteDateOnVaultDay, readAppVaultTimeZone } from './vaultTimeZone';
-import { readEntryThroughNoteCache } from './noteCacheEntry';
+import { readBarDateSnapshot, readEntryThroughNoteCache } from './noteCacheEntry';
 import type {
   DataSource,
   DataSourceCapabilities,
@@ -94,9 +94,7 @@ export class BasesSource implements DataSource {
     const cache = this.app.metadataCache.getFileCache(entry.file);
     // The refresh fingerprint reads this cache; retained query entries can lag a write.
     const values = readEntryThroughNoteCache(entry, cache);
-    const hasComputedDate = [this.mappings.startProperty, this.mappings.endProperty]
-      .some(property => property?.startsWith('formula.'));
-    const dateValues = hasComputedDate ? entry : values;
+    const dateValues = readBarDateSnapshot(entry, { metadataCache: this.app.metadataCache, mappings: this.mappings });
 
     return {
       path,

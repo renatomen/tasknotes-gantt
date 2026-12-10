@@ -1538,7 +1538,7 @@ class ObsidianGanttBasesView extends BasesView {
     };
     const cellData = buildMatchedCellData(
       this.data?.data ?? [],
-      (entry) => this.app.metadataCache.getFileCache(entry.file),
+      { metadataCache: this.app.metadataCache, mappings: effectiveMappings },
       visiblePropIds,
       cellDataContext,
     );

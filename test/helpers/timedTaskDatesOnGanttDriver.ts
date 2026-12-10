@@ -104,7 +104,7 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
     plugins: { getPlugin: (id: string) => (id === 'tasknotes' ? taskNotesPlugin : null) },
   } as unknown as App;
   const readGridCells = (columnId: string) =>
-    buildMatchedCellData(entries, (entry) => app.metadataCache.getFileCache(entry.file), [columnId], {
+    buildMatchedCellData(entries, { metadataCache: app.metadataCache, mappings }, [columnId], {
       extractor: new BasesDataAdapter(),
       resolveRenderType: (propId, valueKind) =>
         resolveCellRenderType(propId, {

@@ -21,8 +21,8 @@
 import type { Branded } from '../brandedValue';
 import type { PaletteGlyph } from '../datasource/types';
 import { paletteGlyphKey } from '../datasource/taskNotesIconState';
-import type { BasesEntry, CachedMetadata } from 'obsidian';
-import { readEntryThroughNoteCache } from '../datasource/noteCacheEntry';
+import type { BasesEntry } from 'obsidian';
+import { readBarDateSnapshot, type MatchedNoteSnapshot } from '../datasource/noteCacheEntry';
 import { placeNoteDateOnVaultDay } from '../datasource/vaultTimeZone';
 import { buildCellMarkdownSource } from './cellMarkdownSource';
 import type { CellRenderType } from './cellRenderType';
@@ -176,17 +176,17 @@ export function buildCellData(
 }
 
 /**
- * {@link buildCellData} for the Base's matched rows, each note read from
- * Obsidian's metadata cache as the bars read it: the Base's retained entry can
- * lag a write to the note, and a cell built from it would disagree with its bar.
+ * {@link buildCellData} for the Base's matched rows, each note read from the
+ * snapshot its bar's dates are read from: a cell built from another (the Base's
+ * entry can lag the metadata cache) would show its bar's date on another day.
  */
 export function buildMatchedCellData(
   entries: readonly BasesEntry[],
-  readNoteCache: (entry: BasesEntry) => CachedMetadata | null,
+  snapshot: MatchedNoteSnapshot,
   visiblePropIds: readonly string[],
   context: CellDataContext,
 ): CellData {
-  const notes = entries.map((entry) => readEntryThroughNoteCache(entry, readNoteCache(entry)));
+  const notes = entries.map((entry) => readBarDateSnapshot(entry, snapshot));
   return buildCellData(notes, visiblePropIds, context);
 }
 

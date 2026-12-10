@@ -38,6 +38,8 @@ export interface TaskBarsOnVault {
   addTask(task: TimedTask): void;
   /** The user changes the task's `scheduled` in the note itself; the Base has not caught up yet. */
   changeScheduledOutsideTheGrid(scheduled: string): void;
+  /** The user changes the task's `due` in the note itself; the Base has not caught up yet. */
+  changeDueOutsideTheGrid(due: string): void;
   barStartDay(): Promise<string>;
   barEndDay(): Promise<string>;
   /** The day "YYYY-MM-DD" the task's grid start cell shows. */
@@ -46,8 +48,12 @@ export interface TaskBarsOnVault {
   endDayShownInGrid(): Promise<string>;
   /** The user picks a start day "YYYY-MM-DD" in the task's grid date cell. */
   pickStartDayInGrid(day: string): Promise<void>;
+  /** The user picks an end day "YYYY-MM-DD" in the task's grid date cell. */
+  pickEndDayInGrid(day: string): Promise<void>;
   /** The note's `scheduled` value as it is now saved. */
   savedScheduled(): string;
+  /** The note's `due` value as it is now saved. */
+  savedDue(): string;
   /** The user types a new `followUp` value into the task's grid cell. */
   typeFollowUpInGrid(text: string): Promise<void>;
   /** The note's `followUp` value as it is now saved. */
@@ -88,12 +94,15 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
     addTask: (task) =>
       chart.addNote({ scheduled: task.scheduled, due: task.due ?? DEFAULT_DUE, followUp: task.followUp }),
     changeScheduledOutsideTheGrid: (scheduled) => chart.changeNoteOutsideTheGrid('scheduled', scheduled),
+    changeDueOutsideTheGrid: (due) => chart.changeNoteOutsideTheGrid('due', due),
     barStartDay: () => chart.readBarDay('start'),
     barEndDay: () => chart.readBarDay('end'),
     startDayShownInGrid: () => chart.readDayShownInGrid('start'),
     endDayShownInGrid: () => chart.readDayShownInGrid('end'),
     pickStartDayInGrid: (day) => chart.pickDayInGrid('start', day),
+    pickEndDayInGrid: (day) => chart.pickDayInGrid('end', day),
     savedScheduled: () => chart.readSavedDate('scheduled'),
+    savedDue: () => chart.readSavedDate('due'),
     typeFollowUpInGrid: (text) => chart.typeInGrid('followUp', text),
     savedFollowUp: () => chart.readSavedDate('followUp'),
   };
