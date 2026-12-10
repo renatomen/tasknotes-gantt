@@ -9,6 +9,7 @@ import { BasesSource } from '../../src/datasource/BasesSource';
 import { toYmd } from '../../src/datasource/dateFieldMapping';
 import { readAppVaultTimeZone } from '../../src/datasource/vaultTimeZone';
 import { TaskNotesSource, type TaskNotesApi } from '../../src/datasource/TaskNotesSource';
+import { deviceDayOf } from './deviceDay';
 
 /**
  * Protocol driver for the timed-task-date specs: the only place that knows
@@ -61,14 +62,7 @@ export interface GanttOnNotes {
   readSavedDate(field: NoteField): string;
 }
 
-export function readDeviceDay(instantIso: string): string {
-  return localDayOf(new Date(instantIso));
-}
-
-function localDayOf(date: Date): string {
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
+export { readDeviceDay } from './deviceDay';
 
 /** How the date editor hands a picked day to the grid: the device's midnight of that day. */
 function toDeviceMidnight(day: string): Date {
@@ -182,7 +176,7 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
       const [task] = await readBars();
       const date = edge === 'start' ? task?.start : task?.end;
       if (!(date instanceof Date)) throw new Error(`The task bar has no ${edge} date`);
-      return localDayOf(date);
+      return deviceDayOf(date);
     },
     readDayShownInGrid: async (edge) => {
       const columnId = `note.${NOTE_FIELD_OF_EDGE[edge]}`;
@@ -241,7 +235,7 @@ export function openGanttOnTaskNotesTasks(taskNotesPlugin: object): GanttOnNotes
       const [task] = await source.getTasks();
       const date = edge === 'start' ? task?.start : task?.end;
       if (!(date instanceof Date)) throw new Error(`The subtask bar has no ${edge} date`);
-      return localDayOf(date);
+      return deviceDayOf(date);
     },
     changeNoteOutsideTheGrid: () => {
       throw new Error('A subtask shown from outside the Base is not edited through this driver');
