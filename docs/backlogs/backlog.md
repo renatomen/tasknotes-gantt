@@ -898,7 +898,12 @@ task with neither date, and the calendar derivation window; one vault clock
 now serves it and the today line) follow the vault zone. Timed events from
 external calendars still sit on the device's day: their source passes no
 vault zone (the fix to evaluate is giving it the same timezone dependency
-the time-entry source takes). The zoom buttons and a zoom with no focused
+the time-entry source takes). Now that the calendar derivation window starts
+on the vault's day, that filter can drop an event: a timed external event
+on the window's first vault day whose device-local span is the day before
+(a UTC device at 13:00Z, a Pacific/Kiritimati vault, a 14:00Z-15:00Z event)
+falls outside the window and is not drawn, where the device-day window kept
+it (peer review of the controller clock, 2026-12-11; that fix closes it). The zoom buttons and a zoom with no focused
 date still centre the timeline on the device's now (`GanttContainer.svelte`
 `stepZoom` and the plan's `centerDate` fallback), so when the zones are on
 different days the view can centre a day away from the today line (visual
@@ -961,7 +966,12 @@ wall clock is rebuilt as a device-local Date, so during a device
 daylight-saving change the line can sit an hour off for the skipped or
 repeated hour, and a day late when the skipped hour ends at the device's
 midnight (America/Nuuk jumps from 22:59 to 00:00, so a vault time of 23:30
-lands on the next day; measured); and an idle chart reads the
+lands on the next day; measured; the controller's now is rebuilt the same
+way, so on that night the placeholder bar of a task with no dates also starts
+a day late: an America/Nuuk device with a UTC vault at 2027-03-27T23:30Z puts
+it on March 28, peer review of the controller clock, 2026-12-11; the fix to
+evaluate is handing the controller the vault's calendar day rather than a
+rebuilt instant); and an idle chart reads the
 clock only when it redraws, so the line stays on the old day past midnight
 until the next redraw (the device clock behaved the same before U1).
 The docs state this under
@@ -982,9 +992,11 @@ concern for its own PR. Source:
 `docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
 (Scope Boundaries, KTD1).
 A U1 test residual, acknowledged from its peer review: the acceptance
-test's steady window (30 seconds) is shorter than the time it allows the
-zone change and the chart to open (up to about 90 seconds), so a slow open
-across the device's midnight could let a device-clock line pass.
+test does not pin the clock, so a run that opens the chart slowly across the
+device's midnight cannot tell the vault clock from the device clock. The
+steady window is now 60 seconds and such a reading fails with a run-again
+message rather than passing (peer review of the controller clock,
+2026-12-11), so the residual is an occasional rerun near midnight.
 U3 residuals, acknowledged from its peer review (rounds 1 and 2,
 2026-12-10). Offset-carrying bar dates share U1's device-local rebuild: a
 vault time in the hour the device skips lands an hour late, so on
