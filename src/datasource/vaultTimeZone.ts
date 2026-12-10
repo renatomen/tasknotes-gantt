@@ -29,6 +29,24 @@ export function readAppVaultNow(app: unknown, instant: Date): Date {
   return zone === undefined ? new Date(instant.getTime()) : toVaultWallClock(instant, zone);
 }
 
+/** Noon never falls in a daylight-saving gap, so a Date built there keeps its calendar day. */
+const DAY_KEEPING_HOUR = 12;
+
+/**
+ * The vault's calendar day as a device-local Date at noon, for callers that
+ * need only the day (the controller's placeholder bar and data window).
+ * Unlike {@link readAppVaultNow}, it keeps the vault's day when the device
+ * clock skips the hour the vault's wall clock is in.
+ */
+export function readAppVaultToday(app: unknown, instant: Date): Date {
+  const zone = readAppVaultTimeZone(app);
+  if (zone === undefined) {
+    return new Date(instant.getFullYear(), instant.getMonth(), instant.getDate(), DAY_KEEPING_HOUR);
+  }
+  const vaultDay = calendarInstantToDate(instant.getTime(), zone).slice(0, 'YYYY-MM-DD'.length);
+  return new Date(`${vaultDay}T${String(DAY_KEEPING_HOUR).padStart(2, '0')}:00`);
+}
+
 /** The instant as a Date whose LOCAL fields hold `zone`'s wall clock (see {@link readAppVaultNow}). */
 export function toVaultWallClock(instant: Date, zone: string): Date {
   return new Date(calendarInstantToDate(instant.getTime(), zone));

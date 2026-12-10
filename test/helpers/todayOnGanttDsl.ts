@@ -4,7 +4,8 @@ import * as driver from './todayOnGanttDriver';
 /**
  * DSL for specs about where the Gantt puts "today". Specs say which vault time
  * zone TaskNotes holds and read today back as the wall clock
- * "YYYY-MM-DD HH:mm" at a given instant.
+ * "YYYY-MM-DD HH:mm" at a given instant, or the day "YYYY-MM-DD" a task with
+ * no dates is placed on.
  */
 export interface VaultSetup {
   taskNotes?: 'installed' | 'absent';
@@ -16,6 +17,8 @@ export interface VaultSetup {
 
 export interface GanttOnVault {
   todayAt(instantIso: string): string;
+  /** The day a task with neither a start nor a due date is placed on at that instant. */
+  undatedTaskDayAt(instantIso: string): string;
 }
 
 /** The device's own wall clock at an instant, for specs where the vault zone must not apply. */
@@ -33,5 +36,6 @@ export function ganttOnVault(setup: VaultSetup = {}): GanttOnVault {
         });
   return {
     todayAt: (instantIso) => driver.readTodayLine(taskNotes, instantIso),
+    undatedTaskDayAt: (instantIso) => driver.readUndatedTaskDay(taskNotes, instantIso),
   };
 }

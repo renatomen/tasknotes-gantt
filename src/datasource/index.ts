@@ -31,7 +31,7 @@ export {
   type ResolvedDateMapping,
 } from './dateFieldMapping';
 
-export { readVaultTimeZone, readAppVaultNow } from './vaultTimeZone';
+export { readVaultTimeZone, readAppVaultNow, readAppVaultToday } from './vaultTimeZone';
 
 export {
   CALENDAR_ITEM_ID_PREFIX,
