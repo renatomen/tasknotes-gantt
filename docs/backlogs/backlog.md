@@ -942,6 +942,16 @@ U1's device daylight-saving residual below: on a device whose clock skips
 its midnight hour (America/Havana, America/Santiago), a session ending at
 the vault's midnight is rebuilt at 01:00 and counts one more day (peer
 review of tracked time, 2026-12-11).
+The same device rebuild can move a property event or tracked session whose
+vault wall clock falls in the device's skipped hour (an America/Nuuk device
+with an Atlantic/Reykjavik vault puts 23:30 on the next day), and a
+slash-form floating time the device parses inside that hour moves the same
+way. A vault whose clock repeats its midnight hour (America/Havana in
+November) can end a session that ran into the second midnight on the day
+before, because any end reading 00:00 counts as exclusive (the fix to
+evaluate is attributing the last included instant, not the end, to its vault
+day). All are rare-trigger daylight-saving hours, acknowledged from the
+third peer round on tracked time.
 Two narrower U1 residuals, acknowledged from its peer review: the vault
 wall clock is rebuilt as a device-local Date, so during a device
 daylight-saving change the line can sit an hour off for the skipped or
