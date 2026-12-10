@@ -21,8 +21,8 @@ export interface GanttWithRecurringTask {
 export interface RecurringDaily {
   from: string;
   to: string;
-  /** Moves the occurrence of `from` to be drawn on `to`. */
-  movingOccurrence?: { from: string; to: string };
+  /** Moves the occurrence that recurs `on` one day to be drawn on another, `to`. */
+  movingOccurrence?: { on: string; to: string };
 }
 
 export async function openGanttWithTaskRecurringDaily(days: RecurringDaily): Promise<GanttWithRecurringTask> {

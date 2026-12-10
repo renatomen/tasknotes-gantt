@@ -44,7 +44,7 @@ function daysBetween(from: string, to: string): number {
  * occurrence is TaskNotes' pending one: `scheduled` holds the day it is drawn
  * on and `recurrence_original_date` the day it recurs on.
  */
-export function taskRecurringDaily(from: string, to: string, moved?: { from: string; to: string }): string {
+export function taskRecurringDaily(from: string, to: string, moved?: { on: string; to: string }): string {
   const count = daysBetween(from, to) + 1;
   if (count < 1) throw new Error(`a task cannot recur from ${from} to the earlier ${to}`);
   const pendingDay = moved?.to ?? from;
@@ -54,7 +54,7 @@ export function taskRecurringDaily(from: string, to: string, moved?: { from: str
     `scheduled: ${pendingDay}`,
     `due: ${pendingDay}`,
     `recurrence: DTSTART:${compactDay(from)};FREQ=DAILY;COUNT=${count}`,
-    ...(moved ? [`recurrence_original_date: ${moved.from}`] : []),
+    ...(moved ? [`recurrence_original_date: ${moved.on}`] : []),
     "---",
     "",
   ].join("\n");

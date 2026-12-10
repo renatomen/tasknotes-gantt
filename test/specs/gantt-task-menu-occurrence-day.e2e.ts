@@ -14,7 +14,7 @@ describe("TaskNotes' task menu opened from the Gantt", () => {
     const gantt = await openGanttWithTaskRecurringDaily({
       from: "2026-03-10",
       to: "2026-03-12",
-      movingOccurrence: { from: "2026-03-10", to: "2026-03-08" },
+      movingOccurrence: { on: "2026-03-10", to: "2026-03-08" },
     });
 
     await gantt.openTaskMenuOnOccurrenceDrawnOn("2026-03-08");

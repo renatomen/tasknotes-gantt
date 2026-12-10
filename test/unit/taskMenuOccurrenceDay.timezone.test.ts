@@ -5,8 +5,8 @@ import { TaskNotesInteractions } from '../../src/bases/taskNotesInteractions';
 
 /**
  * Runs under every device time zone of `npm run test:timezones`. TaskNotes
- * reads a menu's day through the date's UTC fields, so the day it acts on must
- * not depend on the device's zone.
+ * reads a menu's day through the date's UTC fields, so the day handed to it
+ * must not depend on the device's zone.
  */
 
 function taskNotesMenuDays(): { app: App; daysAskedFor: () => Array<string | undefined> } {

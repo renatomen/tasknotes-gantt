@@ -146,8 +146,9 @@ export class TaskNotesInteractions {
 
   /**
    * Show the native TaskNotes task context menu for `path` at the event
-   * position, acting on `occurrenceDay` ("YYYY-MM-DD") when the click landed
-   * on an occurrence. Inert (no-op) when TaskNotes is unavailable.
+   * position, handing it `occurrenceDay` ("YYYY-MM-DD") as `targetDate` when
+   * the click landed on an occurrence. Inert (no-op) when TaskNotes is
+   * unavailable.
    */
   public showContextMenu(path: string, event: MouseEvent, occurrenceDay?: string): void {
     try {
