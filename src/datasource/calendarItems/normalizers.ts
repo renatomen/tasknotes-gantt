@@ -12,6 +12,7 @@
  */
 
 import type { CalendarDerivationWindow, LocalDay } from './types';
+import { UTC_OFFSET_SUFFIX } from '../dateValue';
 
 /** An inclusive observer-local day span. */
 export interface LocalDaySpan {
@@ -41,8 +42,9 @@ function formatLocalDay(date: Date): LocalDay {
 // An ISO datetime with an optional zone (Z or ±HH:MM). Captures the date and
 // clock parts so an impossible one (2026-02-30T12:00Z, T24:00) is rejected
 // BEFORE `Date` silently rolls it into the next month/day.
-const ISO_INSTANT_PATTERN =
-  /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
+const ISO_INSTANT_PATTERN = new RegExp(
+  String.raw`^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?${UTC_OFFSET_SUFFIX}?$`,
+);
 
 /**
  * The observer-local calendar day an absolute instant falls on, or `null`
@@ -73,8 +75,9 @@ const FLOATING_MIDNIGHT_PATTERN = /^\d{4}-\d{2}-\d{2}T00:00(?::00(?:\.0+)?)?$/;
 // datetime at exactly midnight in ANY zone (floating, `Z`, or ±HH:MM). Google/
 // Microsoft serialize all-day DTSTART/DTEND this way; every such boundary is the
 // same exclusive whole-day edge regardless of the (irrelevant) zone.
-const ALL_DAY_MIDNIGHT_PATTERN =
-  /^\d{4}-\d{2}-\d{2}(?:T00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+const ALL_DAY_MIDNIGHT_PATTERN = new RegExp(
+  String.raw`^\d{4}-\d{2}-\d{2}(?:T00:00(?::00(?:\.0+)?)?${UTC_OFFSET_SUFFIX}?)?$`,
+);
 
 /** Whether a value is an all-day whole-day (midnight) boundary in any zone. */
 export function isAllDayMidnightBoundary(value: unknown): boolean {

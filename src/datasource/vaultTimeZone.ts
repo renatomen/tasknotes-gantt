@@ -44,11 +44,6 @@ export function readAppVaultTimeZone(app: unknown): string | undefined {
   }
 }
 
-/** A written time that names its own offset ("Z", "+02:00", "-0800"); dates and floating times do not. */
-export function carriesUtcOffset(value: unknown): boolean {
-  return typeof value === 'string' && /T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:Z|[+-]\d{2}:?\d{2})$/i.test(value.trim());
-}
-
 /** Mirrors TaskNotes' namedTimeZone: "local", blanks, offsets and unknown names mean no zone. */
 function namedTimeZone(value: unknown): string | undefined {
   if (typeof value !== 'string' || !/^[A-Za-z]/.test(value) || value.toLowerCase() === 'local') {
