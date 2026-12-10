@@ -192,8 +192,10 @@ recurring days, and bar dates written as a time with an explicit offset
 follow it: with TaskNotes installed and a vault zone set, the line, each
 occurrence, and such a bar's start or end sit on the vault's day, as in
 TaskNotes' calendar. A date without a time, or a time without an offset,
-keeps its written day, and a date a Base formula computes keeps the
-device's day. Without TaskNotes, or with no vault zone, they follow the
+keeps its written day. TaskNotes reads its own date fields, so a Base
+that points the dates at a formula reads TaskNotes' scheduled and due
+instead; only without TaskNotes' field settings does a formula date keep
+the device's day. Without TaskNotes, or with no vault zone, they follow the
 device clock. A time entry that carries an explicit offset, and the
 placeholder bar of a task with no dates, still use the device clock, so
 they can land on a different day than in TaskNotes' calendar, or than the

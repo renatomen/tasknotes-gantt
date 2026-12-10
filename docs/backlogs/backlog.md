@@ -899,11 +899,11 @@ derivation window) still use the device zone, so they can show different
 days from TaskNotes, and the placeholder from the today line, when the zones
 differ. Passing the same vault clock to `GanttController`'s `now` option is
 the fix to evaluate for the placeholder (raised in layer-one review of U1).
-A vault-zone change alone triggers no refresh: recurring days move at the
-Gantt's next data refresh (a vault, Bases or TaskNotes data change; a zoom
-redraw reuses the rows and is not one), because TaskNotes signals the zone
-change only with events the Gantt does not subscribe to (plan KTD2
-deferral; raised in layer-one review of U2). Two rare-trigger residuals
+A vault-zone change alone triggers no refresh: recurring days and
+offset-carrying bar dates move at the Gantt's next data refresh (a vault,
+Bases or TaskNotes data change; a zoom redraw reuses the rows and is not
+one), because TaskNotes signals the zone change only with events the Gantt
+does not subscribe to (plan KTD2 deferral; raised in layer-one review of U2). Two rare-trigger residuals
 acknowledged from U2's peer review: the recurring source reads the zone
 after awaiting the task list, so a zone changed and changed back while that
 read is pending can cache a batch under the wrong zone until the next
@@ -943,6 +943,17 @@ A U1 test residual, acknowledged from its peer review: the acceptance
 test's steady window (30 seconds) is shorter than the time it allows the
 zone change and the chart to open (up to about 90 seconds), so a slow open
 across the device's midnight could let a device-clock line pass.
+
+### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
+
+Five modules find TaskNotes through Obsidian's plugin registry on their own
+(`register.ts` `getTaskNotesPluginHandle`, and module-level lookups in
+`TaskNotesSource`, `taskNotesInteractions`, `taskNotesFieldTypes` and
+`vaultTimeZone`'s `readAppVaultTimeZone`). Hoist one helper, or inject a
+vault-zone reader from `register.ts` the way the today clock is injected, so
+a change to how the plugin is found lands once. `register.ts` is a
+ranked-defect file: a PR touching it cites its entry. Raised in layer-one
+review of the vault-time-zone plan's U3.
 
 ### P2 — A dateless materialized child is drawn on its occurrence date (2026-12-09)
 
