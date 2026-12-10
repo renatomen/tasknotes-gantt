@@ -1063,6 +1063,15 @@ one more of the DST-rebuild class the maintainer deferred: a grid sort
 rebuilds vault wall clocks on the device, so two times inside the device's
 spring-forward hour can sort reversed (the spring-forward twin of the
 fall-back residual above).
+From peer round 4 (2026-12-10), one pre-existing class made easier to reach:
+the row fingerprint holds a date cell's calendar day, not its time, so an
+edit made outside the grid that moves a non-bar offset time within the same
+vault day (on a UTC device with a Los Angeles vault, 2026-01-08T01:00Z to
+2026-01-07T18:00Z, both January 7) leaves the row unchanged to the diff, and
+a sort on that column keeps the old order until another change refreshes
+the row. Before the vault day the same edit crossed the device's day and
+refreshed. The fix to evaluate is a fingerprint that holds the cell's
+instant as well as the day it shows.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
