@@ -781,6 +781,40 @@ describe('named rows', () => {
     expect(plan.writes.map((write) => Object.keys(write.patch))).toEqual([['start', 'end']]);
   });
 
+  const P = 'notes/P.md';
+  it.each([
+    { kept: 'start', grown: 'due', parent: 'dated parent', dateStatus: 'complete', childAfter: dueDragged, written: ['end'] },
+    { kept: 'due', grown: 'start', parent: 'dated parent', dateStatus: 'complete', childAfter: startDragged, written: ['start'] },
+    { kept: 'start', grown: 'due', parent: 'parent with an inferred due', dateStatus: 'inferred-end', childAfter: dueDragged, written: ['end'] },
+    { kept: 'due', grown: 'start', parent: 'parent with an inferred start', dateStatus: 'inferred-start', childAfter: startDragged, written: ['start'] },
+  ] as const)('should keep the $kept of a $parent as authored when a child drag grows its $grown', ({ dateStatus, childAfter, written }) => {
+    const plan = planParentGrowth(dateStatus, childAfter);
+
+    expect(plan.writes.map((write) => Object.keys(write.patch))).toEqual([written]);
+  });
+
+  it('should write both dates of a parent with an inferred start when a child drag grows its due', () => {
+    const plan = planParentGrowth('inferred-start', dueDragged);
+
+    expect(plan.writes.map((write) => Object.keys(write.patch))).toEqual([['start', 'end']]);
+  });
+
+  /** A parent P over child T, both 03-07..03-12; T is dragged to childAfter and P grows to hold it. */
+  function planParentGrowth(dateStatus: DateStatus, childAfter: { start: Date; end: Date }): Plan {
+    const instances: PlannerInstance[] = [
+      { ...inst(P, P, '2026-03-07', '2026-03-12'), dateStatus },
+      inst(T, T, '2026-03-07', '2026-03-12', P),
+    ];
+    const outcome: CascadeOutcome = {
+      instanceId: T,
+      name: T,
+      before: { start: day('2026-03-07'), end: dayEnd('2026-03-12'), estimateMinutes: null },
+      after: childAfter,
+      settlement: { kind: 'plain' },
+    };
+    return planCascade(outcome, instances, { cascadeMode: 'auto' }, derivation());
+  }
+
   it('R10: a resize spanning only blocked days writes dates and leaves the estimate untouched', () => {
     // Fri 08-07 (1 working day, 90-minute estimate) resized to Fri..Sun: still 1 working day.
     const fixture: Fixture = { instances: [inst(T, T, '2026-08-07', '2026-08-07')], draggedId: T };
