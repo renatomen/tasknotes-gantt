@@ -14,6 +14,8 @@ export interface VaultSetup {
   startComputedByFormula?: boolean;
   /** The Base computes each bar's end with a formula instead of reading the note's property. */
   endComputedByFormula?: boolean;
+  /** The task is a subtask the Base does not match, shown because TaskNotes lists it ("Show all subtasks"). */
+  shownAsSubtaskOutsideTheBase?: boolean;
 }
 
 export interface TimedTask {
@@ -42,10 +44,15 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
     settingTimeZone: setup.taskNotesVaultTimeZone ?? '',
     mdbaseTimeZone: undefined,
   });
-  const chart = gantt.openGanttOnNotes(plugin, {
-    startByFormula: setup.startComputedByFormula ?? false,
-    endByFormula: setup.endComputedByFormula ?? false,
-  });
+  if (setup.shownAsSubtaskOutsideTheBase && (setup.startComputedByFormula || setup.endComputedByFormula)) {
+    throw new Error('A subtask shown from outside the Base has no Base formula to compute its dates');
+  }
+  const chart = setup.shownAsSubtaskOutsideTheBase
+    ? gantt.openGanttOnTaskNotesTasks(plugin)
+    : gantt.openGanttOnNotes(plugin, {
+        startByFormula: setup.startComputedByFormula ?? false,
+        endByFormula: setup.endComputedByFormula ?? false,
+      });
   return {
     addTask: (task) =>
       chart.addNote({ scheduled: task.scheduled, due: task.due ?? DEFAULT_DUE }),

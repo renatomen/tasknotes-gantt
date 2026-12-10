@@ -36,6 +36,7 @@ import type { App } from 'obsidian';
 import type { RelationshipIndex } from './companionResolve';
 import { toYmd } from './dateFieldMapping';
 import { parseDateValue } from './dateValue';
+import { placeTaskDateOnVaultDay, readAppVaultTimeZone } from './vaultTimeZone';
 import { canLookupTaskByPath, lookupTaskByPath, offersGetByPath } from './taskLookup';
 import {
   priorityGlyphInputs,
@@ -508,7 +509,8 @@ export class TaskNotesSource implements DataSource {
       if (!Array.isArray(tasks)) {
         return [];
       }
-      return tasks.map((task) => this.toSourceTask(task));
+      const vaultTimeZone = readAppVaultTimeZone(this.app);
+      return tasks.map((task) => this.toSourceTask(task, vaultTimeZone));
     } catch {
       return [];
     }
@@ -1076,12 +1078,12 @@ export class TaskNotesSource implements DataSource {
   }
 
   /** Convert a TaskNotes TaskInfo into a raw {@link SourceTask}. */
-  private toSourceTask(task: TaskNotesTaskInfo): SourceTask {
+  private toSourceTask(task: TaskNotesTaskInfo, vaultTimeZone: string | undefined): SourceTask {
     return {
       path: task.path,
       text: task.title ?? '',
-      start: parseDateValue(task.scheduled),
-      end: parseDateValue(task.due),
+      start: placeTaskDateOnVaultDay(parseDateValue(task.scheduled), task.scheduled, vaultTimeZone),
+      end: placeTaskDateOnVaultDay(parseDateValue(task.due), task.due, vaultTimeZone),
       // Companion-fetched tasks have no Bases entry, so progress is resolved from
       // the note by path (checklist compute or frontmatter property, mode-aware)
       // via the controller-installed resolver. `null` when no resolver is set

@@ -1,5 +1,6 @@
 import type { App, BasesEntry } from 'obsidian';
 import { BasesSource } from '../../src/datasource/BasesSource';
+import { TaskNotesSource, type TaskNotesApi } from '../../src/datasource/TaskNotesSource';
 
 /**
  * Protocol driver for the timed-task-date specs: the only place that knows
@@ -73,6 +74,33 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
       const [task] = await source.getTasks();
       const date = edge === 'start' ? task?.start : task?.end;
       if (!(date instanceof Date)) throw new Error(`The task bar has no ${edge} date`);
+      return localDayOf(date);
+    },
+  };
+}
+
+/**
+ * The chart's other channel: a subtask the Base does not match, which the
+ * Gantt shows because TaskNotes lists it ("Show all subtasks"). Its dates
+ * reach the chart as TaskNotes reports them, through TaskNotes' API on the
+ * same running plugin that holds the vault time zone.
+ */
+export function openGanttOnTaskNotesTasks(taskNotesPlugin: object): GanttOnNotes {
+  const tasks: Array<{ path: string; scheduled: string; due: string }> = [];
+  const api: TaskNotesApi = { apiVersion: 1, tasks: { list: () => tasks, get: () => null } };
+  const plugin = Object.assign(taskNotesPlugin, { api });
+  const app = { plugins: { getPlugin: (id: string) => (id === 'tasknotes' ? plugin : null) } } as unknown as App;
+
+  return {
+    addNote: (dates) => {
+      tasks.push({ path: `tasks/subtask-${tasks.length + 1}.md`, scheduled: dates.scheduled, due: dates.due });
+    },
+    readBarDay: async (edge) => {
+      const source = await TaskNotesSource.create(app);
+      if (!source) throw new Error('TaskNotes did not open as a task source');
+      const [task] = await source.getTasks();
+      const date = edge === 'start' ? task?.start : task?.end;
+      if (!(date instanceof Date)) throw new Error(`The subtask bar has no ${edge} date`);
       return localDayOf(date);
     },
   };
