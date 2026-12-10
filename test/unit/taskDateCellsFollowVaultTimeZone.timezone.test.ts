@@ -1,0 +1,22 @@
+import { describe, expect, it } from '@jest/globals';
+import { taskBarsOnVault } from '../helpers/timedTaskDatesOnGanttDsl';
+
+describe("The grid's date cells follow TaskNotes' vault time zone", () => {
+  it("should keep a task's offset time when the user picks, in the grid, the day its bar already starts on", async () => {
+    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+    gantt.addTask({ scheduled: '2026-03-08T10:30:00Z' });
+
+    await gantt.pickStartDayInGrid('2026-03-07');
+
+    expect(gantt.savedScheduled()).toBe('2026-03-08T10:30:00Z');
+  });
+
+  it('should save the day the user picks in the grid when the bar starts on the vault day before it', async () => {
+    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+    gantt.addTask({ scheduled: '2026-03-08T10:30:00Z' });
+
+    await gantt.pickStartDayInGrid('2026-03-08');
+
+    expect(gantt.savedScheduled()).toBe('2026-03-08');
+  });
+});

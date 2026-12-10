@@ -92,7 +92,7 @@ describe('buildCellData', () => {
   };
   const resolve: ResolveRenderType = (propId) =>
     propId === 'note.assignee' ? MD : CONV;
-  const context: CellDataContext = { extractor, resolveRenderType: resolve, dateLocale: 'de-DE' };
+  const context: CellDataContext = { extractor, resolveRenderType: resolve, dateLocale: 'de-DE', vaultTimeZone: undefined };
 
   it('builds both maps keyed by source path in one pass, dates in the pass locale', () => {
     const due = new Date(2026, 0, 1);
@@ -164,7 +164,7 @@ describe('buildFetchedCellData', () => {
     const { cellRenders } = buildFetchedCellData(
       [{ path: 'c.md', basename: 'c', frontmatter: { 'note.assignee': '[[Hayden]]' } }],
       ['note.assignee'],
-      { extractor, resolveRenderType: resolve, dateLocale: 'en-US' },
+      { extractor, resolveRenderType: resolve, dateLocale: 'en-US', vaultTimeZone: undefined },
     );
     expect(cellRenders.get('c.md')?.['note.assignee']).toEqual({
       mode: 'markdown',

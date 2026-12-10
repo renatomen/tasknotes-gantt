@@ -141,6 +141,7 @@ describe('cellRendersWithPaletteMarks', () => {
         },
         resolveRenderType: () => ({ display: 'conventional', tags: false }),
         dateLocale: 'en-US',
+        vaultTimeZone: undefined,
       },
     );
     expect(data.propertyValues.get('A.md')?.['note.status']?.kind).toBe('link');
@@ -177,6 +178,7 @@ describe('cellRendersWithPaletteMarks', () => {
         },
         resolveRenderType: () => ({ display: 'conventional', tags: false }),
         dateLocale: 'en-US',
+        vaultTimeZone: undefined,
       },
     );
 

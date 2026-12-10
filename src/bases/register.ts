@@ -1527,7 +1527,12 @@ class ObsidianGanttBasesView extends BasesView {
     // Snapshot the display locale ONCE per assembly pass and thread it down, so
     // every cell of this pass (matched + fetched) formats dates identically.
     const dateLocale = resolveDateLocale();
-    const cellDataContext = { extractor: this.gridAdapter, resolveRenderType, dateLocale };
+    const cellDataContext = {
+      extractor: this.gridAdapter,
+      resolveRenderType,
+      dateLocale,
+      vaultTimeZone: readVaultTimeZone(getTaskNotesPluginHandle(this.app)),
+    };
     const cellData = buildCellData(this.data?.data ?? [], visiblePropIds, cellDataContext);
     // Show-all *context* rows (companion-fetched subtasks) are NOT in the Bases
     // result, so the matched-only maps above leave their grid cells blank. Fill

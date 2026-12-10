@@ -5,7 +5,8 @@ import * as taskNotes from './taskNotesVaultZoneDriver';
  * DSL for specs about which day the Gantt starts and ends a task bar on when
  * the task's dates are written as times. Specs say which vault time zone
  * TaskNotes holds, add a task by its `scheduled` and `due` values as written
- * in the note, and read the bar's first or last day "YYYY-MM-DD".
+ * in the note, and read the bar's first or last day "YYYY-MM-DD", or
+ * pick a day in the task's grid date cell and read the note's saved date.
  */
 export interface VaultSetup {
   /** TaskNotes' own "Vault time zone" setting. */
@@ -29,6 +30,10 @@ export interface TaskBarsOnVault {
   addTask(task: TimedTask): void;
   barStartDay(): Promise<string>;
   barEndDay(): Promise<string>;
+  /** The user picks a start day "YYYY-MM-DD" in the task's grid date cell. */
+  pickStartDayInGrid(day: string): Promise<void>;
+  /** The note's `scheduled` value as it is now saved. */
+  savedScheduled(): string;
 }
 
 /** The device's own calendar day at an instant, for specs where the vault zone must not apply. */
@@ -58,5 +63,7 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
       chart.addNote({ scheduled: task.scheduled, due: task.due ?? DEFAULT_DUE }),
     barStartDay: () => chart.readBarDay('start'),
     barEndDay: () => chart.readBarDay('end'),
+    pickStartDayInGrid: (day) => chart.pickDayInGrid('start', day),
+    savedScheduled: () => chart.readSavedDate('scheduled'),
   };
 }
