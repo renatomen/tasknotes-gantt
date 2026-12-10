@@ -1029,7 +1029,10 @@ as Z or +00:00, so no spec pins that a nonzero offset changes the vault day
 (test-strength gap; the fix is a spec with a nonzero offset).
 From layer-one review of the grid date cell on the vault day (2026-12-10):
 the register.ts wiring that hands the vault zone to the grid's cell data has
-no test that fails when it is removed (the acceptance spec supplies the
+no test that fails when it is removed, nor has the wiring added 2026-12-11
+that hands it the bar's snapshot (the metadata cache and the view's mappings
+to buildMatchedCellData; peer round 3 of that change raised it as P1: revert
+the call to buildCellData and every spec stays green) (the acceptance spec supplies the
 zone through its driver; same untested-glue class as the signature wiring
 above, and the fix to evaluate is one shared factory for the per-pass cell
 context, which the one-snapshot unit below builds anyway; peer round 2
