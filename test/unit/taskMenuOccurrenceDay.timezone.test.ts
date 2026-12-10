@@ -20,7 +20,7 @@ function taskNotesMenuDays(): { app: App; daysAskedFor: () => Array<string | und
   };
 }
 
-describe("TaskNotes' task menu opened from the Gantt acts on the clicked occurrence", () => {
+describe("the day the Gantt hands TaskNotes' task menu for a clicked occurrence", () => {
   it("should ask TaskNotes for the occurrence's day whatever the device's time zone", () => {
     const taskNotes = taskNotesMenuDays();
 

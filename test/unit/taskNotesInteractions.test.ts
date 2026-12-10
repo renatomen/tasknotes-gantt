@@ -382,7 +382,7 @@ describe('TaskNotesInteractions.showContextMenu', () => {
 
   // Two days through the same call, so a fixed day cannot pass. TaskNotes reads
   // a menu's day through the date's UTC fields, so that is the day asserted.
-  it("should ask TaskNotes' menu to act on the clicked occurrence's day", () => {
+  it("should hand TaskNotes' menu the clicked occurrence's day as its targetDate", () => {
     const env = makeEnv({});
     const interactions = new TaskNotesInteractions(env.app);
 
