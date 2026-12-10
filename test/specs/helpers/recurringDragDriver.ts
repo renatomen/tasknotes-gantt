@@ -100,20 +100,33 @@ export async function openGantt(): Promise<void> {
     if (file) await app.workspace.getLeaf(true).openFile(file as never);
   }, GANTT_BASE);
   await waitUntilOrExplain(
-    async () => $(BAR_SELECTOR).isExisting(),
+    async () => {
+      await frontGantt();
+      return $(BAR_SELECTOR).isExisting();
+    },
     () => `the Gantt on ${GANTT_BASE} drew no bar for ${RECURRING_TASK}`,
     { timeout: LOAD_TIMEOUT_MS },
   );
 }
 
-/** TaskNotes can open a starter note in a fresh vault after the Gantt mounts; this puts the Gantt back in front. */
-async function bringGanttToFront(): Promise<void> {
+/**
+ * TaskNotes can open a starter note in a fresh vault at any moment, which
+ * takes the active leaf and unmounts the Gantt; every readiness poll puts the
+ * Gantt back in front.
+ */
+async function frontGantt(): Promise<void> {
   await browser.executeObsidian(({ app }) => {
     const leaf = app.workspace.getLeavesOfType("bases")[0];
     if (leaf) app.workspace.setActiveLeaf(leaf, { focus: true });
   });
+}
+
+async function bringGanttToFront(): Promise<void> {
   await waitUntilOrExplain(
-    async () => $(BAR_SELECTOR).isDisplayed(),
+    async () => {
+      await frontGantt();
+      return $(BAR_SELECTOR).isDisplayed();
+    },
     () => `the Gantt on ${GANTT_BASE} does not show the bar of ${RECURRING_TASK}`,
     { timeout: SETTLE_TIMEOUT_MS },
   );
