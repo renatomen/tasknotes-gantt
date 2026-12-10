@@ -165,6 +165,7 @@ import {
   type NotesAsRead,
   type SignatureEntry,
 } from './entrySignature';
+import { readCachedNotes } from './cachedNotes';
 import {
   computeCalendarShadingCss,
   associationTaskPaths,
@@ -670,19 +671,11 @@ class ObsidianGanttBasesView extends BasesView {
   }
 
   private readLiveNotes(): NotesAsRead {
-    const app = this.app;
-    return {
-      entries: (this.data?.data ?? []) as ReadonlyArray<SignatureEntry>,
-      noteCacheOf: (entry) => {
-        const path = entry.file?.path;
-        if (!path) return null;
-        const file = app.vault.getAbstractFileByPath(path);
-        if (!(file instanceof TFile)) return null;
-        const cache = app.metadataCache.getFileCache(file);
-        return { frontmatter: cache?.frontmatter ?? null, listItems: cache?.listItems };
-      },
-      vaultTimeZone: readVaultTimeZone(getTaskNotesPluginHandle(app)),
-    };
+    return readCachedNotes(
+      this.app,
+      (this.data?.data ?? []) as ReadonlyArray<SignatureEntry>,
+      readVaultTimeZone(getTaskNotesPluginHandle(this.app)),
+    );
   }
 
   private computeEntrySignature(notes: NotesAsRead = this.readLiveNotes()): string {
