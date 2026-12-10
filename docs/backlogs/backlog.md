@@ -957,10 +957,7 @@ differently from the Base's own sort. A task date the TaskNotes API hands
 over as a Date object (its type allows one; TaskNotes writes strings) keeps
 the device day. Offset spellings the host date parser reads but the
 offset check does not (a spaced "z", "UTC", "GMT+0100", a two-digit "+01")
-also keep the device day. From round 3: a
-vault zone that changes while a mount is still loading its tasks seeds the
-entry signature with the new zone, so unchanged entries keep the old zone's
-days until a data change; the sibling-order residual above also reverses two
+also keep the device day. From round 3: the sibling-order residual above also reverses two
 offset times inside a vault fall-back hour; date-policy day comparisons, like
 the existing day normalization, rebuild dates through the numeric Date
 constructor and so misread years 0 to 99; and the outside-the-Base subtask
@@ -1061,13 +1058,11 @@ took an edit but before the Base replaced its entry records the new cache
 signature while reading the old entry, so when the Base catches up the
 signature is unchanged, the controller reuses the stale task, and the bar keeps
 the old day until another change forces a re-read (the fix to evaluate is a
-signature that reads the snapshot the bar reads). The mount has a variant of
-the same reuse (peer round 2, raised as P0): the mount reads the bar's tasks
-and only then seeds the entry signature from the metadata cache, so an edit
-that lands between the two is recorded as already seen, and the next refresh
-reuses the task read before it, leaving the bar on the old day until another
-change forces a re-read (fix to evaluate: seed the signature before the first
-task read). Within a row, only the bar's start and end cells read the
+signature that reads the snapshot the bar reads). The mount's variant of the
+same reuse (peer round 2, raised as P0) is fixed (2026-12-11): the mount
+seeds the entry signature from the entries, note caches and vault zone it
+captured before its first task read, so a note edited or a zone changed
+while the chart opens re-reads at the next update. Within a row, only the bar's start and end cells read the
 metadata cache: every other column, formulas included, stays on the Base's
 entry, so while the Base lags an outside edit a formula computed over the
 bar's date (a duration, an overdue flag) still shows the old date's result
@@ -1133,6 +1128,17 @@ one, since the bar-date rule answers before the widget lookup; every vault
 day spec uses a vault behind the device (Pago Pago), none ahead; the widened
 date classification has no unit-tier spelling table; and a context row
 fetched from outside the Base is not tested with a vault zone.
+From peer round 6 of the same unit (2026-12-11), two more: a frontmatter key
+literally named like a formula mapping (a note property called
+`formula.deadline` beside a bar mapped to `note.formula.deadline`) matches the
+bar-date render rule, so that column renders as a date on the bar's day
+(rare naming; the fix to evaluate is matching the mapping's property id, not
+its stripped key); and the +09:00 grid specs read the day a cell shows back
+and compare it with the bar's, rather than asserting the literal day, so a
+bar and a cell wrong in the same way still pass (test-strength gap; the fix
+is to assert the literal day in each). The mount's signature seed now has a
+unit test on the capture, but the register.ts call that takes the capture
+before the first task read is untested glue like the rest of that wiring.
 From peer round 5 (2026-12-11), two rare setups beyond the classes above
 (its other three findings repeat the accepted Bases-entry lag, same-instant
 respelling and fall-back-hour sort residuals): a bar start or end held as a
