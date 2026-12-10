@@ -147,14 +147,24 @@ async function readRecordedTask(): Promise<RecordedTask> {
 }
 
 /**
- * Drags the task's bar by whole days. Passes only once TaskNotes holds a new
- * scheduled value, and only if that value is the day `landsOn` (the Gantt
- * writes a date-only value): a bar drawn on any other day, or a gesture that
- * moved it another distance, fails here.
+ * Drags the task's bar by whole days, starting once TaskNotes holds its
+ * scheduled value exactly as `from`: a chart that rewrote the value before
+ * the drag fails here. Passes only once TaskNotes holds a new scheduled
+ * value, and only if that value is the day `landsOn` (the Gantt writes a
+ * date-only value): a bar drawn on any other day, or a gesture that moved it
+ * another distance, fails here.
  */
-export async function moveTaskByDays(days: number, landsOn: string): Promise<void> {
-  const before = await readRecordedTask();
-  if (before.scheduled === null) throw new Error(`TaskNotes holds no scheduled value for ${RECURRING_TASK}`);
+export async function moveTaskByDays(days: number, move: { from: string; landsOn: string }): Promise<void> {
+  const { from, landsOn } = move;
+  let before: RecordedTask = { scheduled: null, recurrenceOriginalDate: null };
+  await waitUntilOrExplain(
+    async () => {
+      before = await readRecordedTask();
+      return before.scheduled === from;
+    },
+    () => `before the move TaskNotes held ${RECURRING_TASK} scheduled at ${JSON.stringify(before.scheduled)}, not at ${from}`,
+    { timeout: SETTLE_TIMEOUT_MS },
+  );
   await bringGanttToFront();
   await $(BAR_SELECTOR).scrollIntoView({ block: "center", inline: "center" });
   await browser.execute(performGanttGesture, { notePath: RECURRING_TASK, edge: "move" as const, days });

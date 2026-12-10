@@ -50,7 +50,8 @@ export async function openGanttWithTimedRecurringTask(task: TimedRecurringTask):
   await driver.openGantt();
   const vaultDay = vaultDayOf(task.scheduledAt, zone);
   return {
-    moveTheTaskByDays: (days) => driver.moveTaskByDays(days, dayShiftedBy(vaultDay, days)),
+    moveTheTaskByDays: (days) =>
+      driver.moveTaskByDays(days, { from: task.scheduledAt, landsOn: dayShiftedBy(vaultDay, days) }),
     occurrenceRecordedAsMoved: () => driver.readOccurrenceRecordedAsMoved(),
   };
 }
