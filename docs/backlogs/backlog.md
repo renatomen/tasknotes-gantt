@@ -986,18 +986,22 @@ whose unchanged edge carries an offset time is rewritten as its displayed
 vault day (the fix to evaluate is writing only the edges whose day the
 cascade changed); and a task with swapped dates still writes both edges on
 a one-edge resize, because its displayed edges are crossed relative to its
-written start and due. From round 5, rare-trigger residuals (the maintainer
-accepted deferring the first two, raised as P1, on 2026-12-10): when start and
-end are both mapped to the same property, a resize writes only the dragged
-edge, so dragging the start moves that shared date (before, the end's write
-won and the start drag was lost on refresh; the fix to evaluate is detecting
-a shared write target before planning); the entry signature keys the vault
-zone but not the device zone, so a device zone change while the view stays
-open reuses cached days until a data change (pre-existing: every cached
-bar date is built in the device zone, and no signature ever keyed it); and the SVAR gesture probe's
-mutation mock ignores which note it writes, so a patch routed to the parent
-would still pass (pre-existing; the fix to evaluate is applying each captured
-write to the addressed fixture note before the refresh).
+written start and due. From round 5, two rare-trigger residuals the peer
+raised as P1 (the maintainer accepted deferring both on 2026-12-10): when
+start and end are both mapped to the same property, a resize writes only the
+dragged edge, so dragging the start moves that shared date (before, the end's
+write won and the start drag was lost on refresh; the fix to evaluate is
+detecting a shared write target before planning); and the entry signature
+keys the vault zone but not the device zone, so a device zone change while
+the view stays open reuses cached days until a data change. That staleness
+is older than this work for date-only and floating dates, which parse to
+device-local midnight and which no signature ever keyed; U3 extends it to
+offset-carrying times, which were zone-independent instants until U3 rebuilt
+them in device-local fields. Also from round 5, a test-strength gap: the
+SVAR gesture probe's mutation mock ignores which note it writes, so a patch
+routed to the parent would still pass (pre-existing; the fix to evaluate is
+applying each captured write to the addressed fixture note before the
+refresh).
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
