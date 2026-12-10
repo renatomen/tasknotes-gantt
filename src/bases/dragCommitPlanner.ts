@@ -31,13 +31,14 @@
  */
 
 import type { DerivedGeometry } from '../controller/calendar/derivation';
+import type { DateStatus } from '../controller/datePolicy';
 import {
   buildInferredDragPatch, classifyDraggedEdge, resolveInferredDragOutcome, resolveInferredEdge,
   type DraggedEdge, type InferredDragAction,
 } from './inferredDragGate';
 import {
   computeMoveDelta, computeMoveExtensions, computeShrinkFit, computeSubtreeMove,
-  normalizeCascadeMode, type DateRange, type SubtreeShift,
+  normalizeCascadeMode, type AncestorExtension, type DateRange, type SubtreeShift,
 } from './cascadeGate';
 import {
   echoGeometryFor, emptyPlan, gestureRestoreEchoes, persistedMovedRange, plainGeometry,
@@ -128,7 +129,7 @@ function planBarCommit(
     draggedEdge && estimate
       ? planInferredCommit({ gesture, instances, choice, derivation, sourcePath, estimate, draggedEdge })
       : null;
-  return inferred ?? planDefaultCommit(gesture, instances, derivation, sourcePath, estimate);
+  return inferred ?? planDefaultCommit({ gesture, instances, derivation, sourcePath, estimate, draggedEdge });
 }
 
 /** The derived estimate for a span: day-count, minutes, and the day-count-gated write. */
@@ -236,15 +237,26 @@ function inferredCommitGeometry(
   return echoGeometryFor(derivation, sourcePath, gesture.after);
 }
 
-/** The default commit: dates as dragged, plus the day-count-gated estimate. */
-function planDefaultCommit(
-  gesture: BarGesture,
-  instances: ReadonlyArray<PlannerInstance>,
-  derivation: PlannerDerivation,
-  sourcePath: string,
-  estimate: WriteEstimate | undefined,
-): GesturePlan {
-  const patch: PlannedPatch = { start: gesture.after.start, end: gesture.after.end };
+/** Whether the task's note writes this edge, rather than the date policy deriving it. */
+function isAuthoredEdge(status: DateStatus | null, edge: 'start' | 'end'): boolean {
+  return status === 'complete' || status === (edge === 'start' ? 'inferred-end' : 'inferred-start');
+}
+
+type DefaultCommitArgs = Omit<InferredCommitArgs, 'choice' | 'estimate' | 'draggedEdge'> & {
+  estimate: WriteEstimate | undefined;
+  draggedEdge: DraggedEdge | null;
+};
+
+/** The default commit: the dragged dates, plus the day-count-gated estimate. */
+function planDefaultCommit(args: DefaultCommitArgs): GesturePlan {
+  const { gesture, instances, derivation, sourcePath, estimate, draggedEdge } = args;
+  // An authored edge the user did not drag keeps its written value: its displayed
+  // day may differ from it (a vault-zone instant), so writing it back would move
+  // it. An inferred edge is still written, which materializes it.
+  const status = gesture.before.dateStatus;
+  const patch: PlannedPatch = {};
+  if (!(draggedEdge === 'end' && isAuthoredEdge(status, 'start'))) patch.start = gesture.after.start;
+  if (!(draggedEdge === 'start' && isAuthoredEdge(status, 'end'))) patch.end = gesture.after.end;
   if (estimate?.write !== undefined) patch.estimate = estimate.write;
   return gesturePlan(
     {
@@ -492,8 +504,18 @@ function planAncestorExtend(
   plan.writes = extensions.map((ext) => ({
     sourcePath: ext.sourcePath,
     instanceId: ext.instanceId,
-    patch: { start: ext.newStart, end: ext.newEnd },
+    patch: buildExtensionPatch(ext, instances.find((i) => i.id === ext.instanceId)?.dateStatus ?? null),
     unmirrored: 'ancestor-extend-refresh-only' as const,
   }));
   return plan;
+}
+
+/** The grown edges of an ancestor; an authored edge the extension leaves in place keeps its written value. */
+function buildExtensionPatch(ext: AncestorExtension, status: DateStatus | null): PlannedPatch {
+  const patch: PlannedPatch = {};
+  const keepStart = ext.newStart.getTime() === ext.oldStart?.getTime() && isAuthoredEdge(status, 'start');
+  const keepEnd = ext.newEnd.getTime() === ext.oldEnd?.getTime() && isAuthoredEdge(status, 'end');
+  if (!keepStart) patch.start = ext.newStart;
+  if (!keepEnd) patch.end = ext.newEnd;
+  return patch;
 }

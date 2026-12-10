@@ -67,6 +67,18 @@ describe('applyDatePolicy', () => {
       expectEndOfDay(r.end);
     });
 
+    it('should keep a task that starts later on its due day complete, on that one day', () => {
+      const r = applyDatePolicy(
+        { start: new Date(2026, 2, 8, 10, 30), end: new Date(2026, 2, 8) },
+        { defaultDuration: 1, today: TODAY },
+      );
+      expect({ status: r.dateStatus, startDay: r.start.getDate(), endDay: r.end.getDate() }).toEqual({
+        status: 'complete',
+        startDay: 8,
+        endDay: 8,
+      });
+    });
+
     it('swaps an inverted range (start > due) and flags swapped (AE4)', () => {
       const r = applyDatePolicy(
         { start: ymd(2026, 1, 10), end: ymd(2026, 1, 5) },

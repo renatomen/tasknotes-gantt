@@ -1,0 +1,62 @@
+import * as gantt from './timedTaskDatesOnGanttDriver';
+import * as taskNotes from './taskNotesVaultZoneDriver';
+
+/**
+ * DSL for specs about which day the Gantt starts and ends a task bar on when
+ * the task's dates are written as times. Specs say which vault time zone
+ * TaskNotes holds, add a task by its `scheduled` and `due` values as written
+ * in the note, and read the bar's first or last day "YYYY-MM-DD".
+ */
+export interface VaultSetup {
+  /** TaskNotes' own "Vault time zone" setting. */
+  taskNotesVaultTimeZone?: string;
+  /** The Base computes each bar's start with a formula instead of reading the note's property. */
+  startComputedByFormula?: boolean;
+  /** The Base computes each bar's end with a formula instead of reading the note's property. */
+  endComputedByFormula?: boolean;
+  /** The task is a subtask the Base does not match, shown because TaskNotes lists it ("Show all subtasks"). */
+  shownAsSubtaskOutsideTheBase?: boolean;
+}
+
+export interface TimedTask {
+  /** The note's `scheduled` value: a date, a time, or a time with an offset. */
+  scheduled: string;
+  /** The note's `due` value, written the same ways; a late default unless a spec reads the bar's end. */
+  due?: string;
+}
+
+export interface TaskBarsOnVault {
+  addTask(task: TimedTask): void;
+  barStartDay(): Promise<string>;
+  barEndDay(): Promise<string>;
+}
+
+/** The device's own calendar day at an instant, for specs where the vault zone must not apply. */
+export function deviceDayOf(instantIso: string): string {
+  return gantt.readDeviceDay(instantIso);
+}
+
+/** Late enough to follow any `scheduled` a spec writes. */
+const DEFAULT_DUE = '2026-12-31';
+
+export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
+  const plugin = taskNotes.startTaskNotes({
+    settingTimeZone: setup.taskNotesVaultTimeZone ?? '',
+    mdbaseTimeZone: undefined,
+  });
+  if (setup.shownAsSubtaskOutsideTheBase && (setup.startComputedByFormula || setup.endComputedByFormula)) {
+    throw new Error('A subtask shown from outside the Base has no Base formula to compute its dates');
+  }
+  const chart = setup.shownAsSubtaskOutsideTheBase
+    ? gantt.openGanttOnTaskNotesTasks(plugin)
+    : gantt.openGanttOnNotes(plugin, {
+        startByFormula: setup.startComputedByFormula ?? false,
+        endByFormula: setup.endComputedByFormula ?? false,
+      });
+  return {
+    addTask: (task) =>
+      chart.addNote({ scheduled: task.scheduled, due: task.due ?? DEFAULT_DUE }),
+    barStartDay: () => chart.readBarDay('start'),
+    barEndDay: () => chart.readBarDay('end'),
+  };
+}

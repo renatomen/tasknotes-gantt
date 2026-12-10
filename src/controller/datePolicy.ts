@@ -24,8 +24,8 @@
 
 /**
  * How a task's display dates were resolved:
- * - `complete` — both dates present, `start ≤ due`, used as-is.
- * - `swapped` — both present but inverted (`start > due`); endpoints swapped.
+ * - `complete` — both dates present, start's day ≤ due's day, used as-is.
+ * - `swapped` — both present but start falls on a later day than due; endpoints swapped.
  * - `inferred-start` — only a due date; start inferred `defaultDuration` back.
  * - `inferred-end` — only a start date; end inferred `defaultDuration` forward.
  * - `placeholder` — neither date; bar placed at `today`.
@@ -127,8 +127,8 @@ export function endFromExclusiveBoundary(end: Date): Date {
  *
  * | start | due | resolved bar | `dateStatus` |
  * |-------|-----|--------------|--------------|
- * | set | set, `start ≤ due` | `[start, due]` | `complete` |
- * | set | set, `start > due` | `[due, start]` | `swapped` |
+ * | set | set, start day ≤ due day | `[start, due]` | `complete` |
+ * | set | set, start day > due day | `[due, start]` | `swapped` |
  * | —   | set | `[due − (D−1), due]` | `inferred-start` |
  * | set | —   | `[start, start + (D−1)]` | `inferred-end` |
  * | —   | —   | `[today, today + (D−1)]` | `placeholder` |
@@ -144,7 +144,8 @@ export function applyDatePolicy(
   const span = Math.max(0, options.defaultDuration - 1);
 
   if (start && end) {
-    if (start.getTime() <= end.getTime()) {
+    // Bars are whole days, so a start later on its due day is still in order.
+    if (startOfDay(start).getTime() <= startOfDay(end).getTime()) {
       return { ...normalizeTaskDateSpan(start, end), dateStatus: 'complete' };
     }
     // Inverted range → swap the endpoints.

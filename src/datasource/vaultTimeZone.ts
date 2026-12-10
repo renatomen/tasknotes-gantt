@@ -4,6 +4,9 @@
  */
 import { calendarInstantToDate } from '@tasknotes/model/calendar';
 import { asRecord } from './calendarItems/types';
+import { carriesUtcOffset } from './dateValue';
+
+const TASKNOTES_PLUGIN_ID = 'tasknotes';
 
 /** mdbase.yaml's zone wins over TaskNotes' own setting, as in TaskNotes 5.2.0. */
 export function readVaultTimeZone(taskNotesPlugin: unknown): string | undefined {
@@ -21,9 +24,34 @@ export function readVaultTimeZone(taskNotesPlugin: unknown): string | undefined 
  */
 export function readVaultNow(taskNotesPlugin: unknown, instant: Date): Date {
   const zone = readVaultTimeZone(taskNotesPlugin);
-  return zone === undefined
-    ? new Date(instant.getTime())
-    : new Date(calendarInstantToDate(instant.getTime(), zone));
+  return zone === undefined ? new Date(instant.getTime()) : toVaultWallClock(instant, zone);
+}
+
+/** The instant as a Date whose LOCAL fields hold `zone`'s wall clock (see {@link readVaultNow}). */
+export function toVaultWallClock(instant: Date, zone: string): Date {
+  return new Date(calendarInstantToDate(instant.getTime(), zone));
+}
+
+/**
+ * A task date placed as TaskNotes' calendar places it: a time written with its
+ * own offset is an instant, so it moves to the vault's wall clock; dates and
+ * floating times keep their day. `written` is the value as the note holds it.
+ */
+export function placeTaskDateOnVaultDay(date: Date | null, written: unknown, zone: string | undefined): Date | null {
+  return date !== null && zone !== undefined && carriesUtcOffset(written) ? toVaultWallClock(date, zone) : date;
+}
+
+/** The running TaskNotes plugin's vault zone, found through Obsidian's plugin registry. */
+export function readAppVaultTimeZone(app: unknown): string | undefined {
+  try {
+    const plugins = asRecord(asRecord(app)?.plugins);
+    const getPlugin = plugins?.getPlugin;
+    return typeof getPlugin === 'function'
+      ? readVaultTimeZone(getPlugin.call(plugins, TASKNOTES_PLUGIN_ID))
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Mirrors TaskNotes' namedTimeZone: "local", blanks, offsets and unknown names mean no zone. */

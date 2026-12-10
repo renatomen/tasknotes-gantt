@@ -107,6 +107,7 @@ export interface PlannerInstance {
   parent?: string;
   start: Date | null;
   end: Date | null;
+  dateStatus?: DateStatus;
   ghostRuns?: ReadonlyArray<{ startDate: string; days: number }>;
   stretchFlagged?: boolean;
 }

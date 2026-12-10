@@ -70,16 +70,21 @@ test.each(['root', 'nested'] as const)('moves and both resize edges from the %s 
   };
 
   let writes = 0;
-  for (const [edge, days, first, last] of [
-    ['move', -1, 20, 22], ['move', 1, 21, 23], ['move', -1, 20, 22],
-    ['start', 1, 21, 22], ['start', -1, 20, 22], ['end', 1, 20, 23], ['end', -1, 20, 22],
+  for (const [edge, days, first, last, saved] of [
+    ['move', -1, 20, 22, { scheduled: '2026-09-20', due: '2026-09-22' }],
+    ['move', 1, 21, 23, { scheduled: '2026-09-21', due: '2026-09-23' }],
+    ['move', -1, 20, 22, { scheduled: '2026-09-20', due: '2026-09-22' }],
+    ['start', 1, 21, 22, { scheduled: '2026-09-21' }],
+    ['start', -1, 20, 22, { scheduled: '2026-09-20' }],
+    ['end', 1, 20, 23, { due: '2026-09-23' }],
+    ['end', -1, 20, 22, { due: '2026-09-22' }],
   ] as const) {
     performGanttGesture({ notePath: 'Child.md', instanceId, edge, days }, root);
     writes += 1;
     await vi.waitFor(() => expect(onMutate).toHaveBeenCalledTimes(writes));
     try {
       await vi.waitFor(() => expectSpan(first, last));
-      expect(buildTaskUpdates(onMutate.mock.calls[writes - 1][1])).toEqual({ scheduled: `2026-09-${first}`, due: `2026-09-${last}` });
+      expect(buildTaskUpdates(onMutate.mock.calls[writes - 1][1])).toEqual(saved);
     } finally {
       settleWrite();
     }

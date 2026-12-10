@@ -190,6 +190,11 @@ export interface EntrySignatureInputs {
    * fields from the watched set.
    */
   calendarItemProperties?: ReadonlyArray<string | undefined>;
+  /**
+   * TaskNotes' vault time zone, which decides the day an offset-carrying date
+   * lands on. A zone change edits no note, so it must flip the signature itself.
+   */
+  vaultTimeZone?: string;
 }
 
 /**
@@ -213,7 +218,8 @@ export function composeEntrySignature(input: EntrySignatureInputs): string {
     mappingSignatureTag(watched) +
     progressModeSignatureTag(viewMappings.progressMode) +
     (input.calendarStateTag ?? '') +
-    (input.calendarItemsTag ?? '');
+    (input.calendarItemsTag ?? '') +
+    `tz:${input.vaultTimeZone ?? ''}|`;
   const tasknotesProgress = viewMappings.progressMode === 'tasknotes';
 
   if (fmKeys.length === 0 && !tasknotesProgress) {

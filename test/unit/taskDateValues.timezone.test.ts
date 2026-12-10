@@ -98,11 +98,12 @@ describe.each([
   { name: 'TaskNotes companion', read: readTaskNotesDates },
 ])('$name calendar dates', ({ read }) => {
   it.each([
-    { gesture: 'whole-bar move', first: 20, last: 22 },
-    { gesture: 'start-edge resize', first: 22, last: 23 },
-    { gesture: 'end-edge resize', first: 21, last: 24 },
-  ])('$gesture echoes the boundary-encoded span that its saved dates render', async ({ first, last }) => {
-    const task = await read('2026-09-21', '2026-09-23');
+    { gesture: 'whole-bar move', first: 20, last: 22, written: { scheduled: '2026-09-20', due: '2026-09-22' } },
+    { gesture: 'start-edge resize', first: 22, last: 23, written: { scheduled: '2026-09-22' } },
+    { gesture: 'end-edge resize', first: 21, last: 24, written: { due: '2026-09-24' } },
+  ])('$gesture echoes the boundary-encoded span that its saved dates render', async ({ first, last, written }) => {
+    const authored = { scheduled: '2026-09-21', due: '2026-09-23' };
+    const task = await read(authored.scheduled, authored.due);
     const before = applyDatePolicy(task, { defaultDuration: 1, today: new Date(2026, 8, 1) });
     const plan = planGestureCommit({
       kind: 'bar', instanceId: 'Approval.md', before: { ...before, estimateMinutes: null },
@@ -111,10 +112,10 @@ describe.each([
     }, [{ id: 'Approval.md', sourcePath: 'Approval.md', text: 'Approval', ...before }], undefined, plainDerivation);
     const updates = buildTaskUpdates(plan.writes[0].patch);
     const echo = echoTaskPatch(plan.echoes[0].rows[0].payload, undefined);
-    const reread = await read(String(updates.scheduled), String(updates.due));
+    const reread = await read(String(updates.scheduled ?? authored.scheduled), String(updates.due ?? authored.due));
     const refreshed = applyDatePolicy(reread, { defaultDuration: 1, today: new Date(2026, 8, 1) });
 
-    expect(updates).toEqual({ scheduled: `2026-09-${first}`, due: `2026-09-${last}` });
+    expect(updates).toEqual(written);
     // The echo stores the exclusive boundary after the closing day — the
     // SVAR-space encoding of the same inclusive span the saved dates render.
     expect(echo).toEqual({ start: new Date(2026, 8, first), end: new Date(2026, 8, last + 1) });

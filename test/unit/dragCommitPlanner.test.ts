@@ -434,8 +434,11 @@ function assertWriteAsTodayShape(
   flow: Flow,
   patch: Plan['writes'][number]['patch'] | undefined,
 ): void {
-  expect(patch?.start).toBeDefined();
-  expect(patch?.end).toBeDefined();
+  // A resize of an authored task writes only the edge it moved.
+  expect({ start: patch?.start !== undefined, end: patch?.end !== undefined }).toEqual({
+    start: combo.gesture !== 'resize-end',
+    end: combo.gesture !== 'resize-start',
+  });
   // A move keeps the 4-day count, so the estimate write is suppressed.
   if (combo.gesture === 'move' || combo.gesture === 'none') expect(patch?.estimate).toBeUndefined();
   else expect(patch?.estimate).toBeDefined();
@@ -658,7 +661,7 @@ describe('impossible combinations are impossible by behavior, not skipped', () =
     const plan = planGestureCommit(gesture, fixture.instances, undefined, deriv);
     expect(plan.prompt).toBeNull();
     expect(plan.writes[0]?.patch.estimate).toBeUndefined();
-    expect(plan.writes[0]?.patch.start).toBeDefined();
+    expect(plan.writes[0]?.patch.end).toBeDefined();
   });
 
   it('a cancelled gesture cascades nothing, even with narrow ancestors and auto mode', () => {
@@ -733,6 +736,83 @@ describe('named rows', () => {
     expect(plan.writes[0]?.patch.start).toEqual(day('2026-08-04'));
     expect(plan.writes[0]?.patch.end).toEqual(dayEnd('2026-08-04'));
   });
+
+  const dueDragged = { start: day('2026-03-07'), end: dayEnd('2026-03-13') };
+  const startDragged = { start: day('2026-03-05'), end: dayEnd('2026-03-12') };
+  it.each([
+    { kept: 'start', dragged: 'due', task: 'dated task', dateStatus: 'complete', after: dueDragged, written: ['end'] },
+    { kept: 'due', dragged: 'start', task: 'dated task', dateStatus: 'complete', after: startDragged, written: ['start'] },
+    { kept: 'start', dragged: 'due', task: 'task with an inferred due', dateStatus: 'inferred-end', after: dueDragged, written: ['end'] },
+    { kept: 'due', dragged: 'start', task: 'task with an inferred start', dateStatus: 'inferred-start', after: startDragged, written: ['start'] },
+  ] as const)('should leave the $kept of a $task as authored when only the $dragged edge is dragged', ({ dateStatus, after, written }) => {
+    const instances = [inst(T, T, '2026-03-07', '2026-03-12')];
+    const gesture: CommitGesture = {
+      kind: 'bar',
+      instanceId: T,
+      before: { start: day('2026-03-07'), end: dayEnd('2026-03-12'), dateStatus, estimateMinutes: null },
+      after,
+      estimateWritable: false,
+      inferredDragMode: 'ask',
+    };
+
+    const plan = planGestureCommit(gesture, instances, undefined, derivation());
+
+    expect(plan.writes.map((write) => Object.keys(write.patch))).toEqual([written]);
+  });
+
+  it.each([
+    { task: 'task with an inferred due', dragged: 'start', dateStatus: 'inferred-end', after: startDragged },
+    { task: 'task with an inferred start', dragged: 'due', dateStatus: 'inferred-start', after: dueDragged },
+    { task: 'dateless task', dragged: 'due', dateStatus: 'placeholder', after: dueDragged },
+    { task: 'task with swapped dates', dragged: 'start', dateStatus: 'swapped', after: startDragged },
+  ] as const)('should write both dates of a $task when only its $dragged edge is dragged', ({ dateStatus, after }) => {
+    const instances = [inst(T, T, '2026-03-07', '2026-03-12')];
+    const gesture: CommitGesture = {
+      kind: 'bar',
+      instanceId: T,
+      before: { start: day('2026-03-07'), end: dayEnd('2026-03-12'), dateStatus, estimateMinutes: null },
+      after,
+      estimateWritable: false,
+      inferredDragMode: 'ask',
+    };
+
+    const plan = planGestureCommit(gesture, instances, undefined, derivation());
+
+    expect(plan.writes.map((write) => Object.keys(write.patch))).toEqual([['start', 'end']]);
+  });
+
+  const P = 'notes/P.md';
+  it.each([
+    { kept: 'start', grown: 'due', parent: 'dated parent', dateStatus: 'complete', childAfter: dueDragged, saved: { end: dueDragged.end } },
+    { kept: 'due', grown: 'start', parent: 'dated parent', dateStatus: 'complete', childAfter: startDragged, saved: { start: startDragged.start } },
+    { kept: 'start', grown: 'due', parent: 'parent with an inferred due', dateStatus: 'inferred-end', childAfter: dueDragged, saved: { end: dueDragged.end } },
+    { kept: 'due', grown: 'start', parent: 'parent with an inferred start', dateStatus: 'inferred-start', childAfter: startDragged, saved: { start: startDragged.start } },
+  ] as const)('should keep the $kept of a $parent as authored when a child drag grows its $grown', ({ dateStatus, childAfter, saved }) => {
+    const plan = planParentGrowth(dateStatus, childAfter);
+
+    expect(plan.writes.map((write) => write.patch)).toEqual([saved]);
+  });
+
+  it('should write both dates of a parent with an inferred start when a child drag grows its due', () => {
+    const plan = planParentGrowth('inferred-start', dueDragged);
+
+    expect(plan.writes.map((write) => write.patch)).toEqual([{ start: day('2026-03-07'), end: dueDragged.end }]);
+  });
+
+  function planParentGrowth(dateStatus: DateStatus, childAfter: { start: Date; end: Date }): Plan {
+    const instances: PlannerInstance[] = [
+      { ...inst(P, P, '2026-03-07', '2026-03-12'), dateStatus },
+      inst(T, T, '2026-03-07', '2026-03-12', P),
+    ];
+    const outcome: CascadeOutcome = {
+      instanceId: T,
+      name: T,
+      before: { start: day('2026-03-07'), end: dayEnd('2026-03-12'), estimateMinutes: null },
+      after: childAfter,
+      settlement: { kind: 'plain' },
+    };
+    return planCascade(outcome, instances, { cascadeMode: 'auto' }, derivation());
+  }
 
   it('R10: a resize spanning only blocked days writes dates and leaves the estimate untouched', () => {
     // Fri 08-07 (1 working day, 90-minute estimate) resized to Fri..Sun: still 1 working day.

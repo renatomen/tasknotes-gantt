@@ -36,6 +36,7 @@ import {
 import { hasDerivedBarGeometry } from '../../src/bases/eventRowGuards';
 import { makeCalendarItemId, type CalendarOccupancy } from '../../src/datasource/calendarItems';
 import type { RenderInstance } from '../../src/controller/InstanceExpansion';
+import type { DateStatus } from '../../src/controller/datePolicy';
 
 const day = (iso: string): Date => new Date(`${iso}T00:00:00`);
 const dayEnd = (iso: string): Date => new Date(`${iso}T23:59:59.999`);
@@ -46,7 +47,7 @@ const addDays = (date: Date, days: number): Date => {
 };
 
 interface OverlayRow extends PlannerInstance {
-  dateStatus: string | null;
+  dateStatus: DateStatus;
   estimateMinutes: number | null;
 }
 

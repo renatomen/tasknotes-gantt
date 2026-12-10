@@ -892,18 +892,20 @@ TaskNotes 5.1 can give the vault its own time zone (from `mdbase.yaml` or its
 settings), and its calendar then places "today" and offset-carrying times on
 the vault-local day. The Gantt's today line (plan
 `docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md`,
-U1) and recurring days (U2) follow the vault zone, but offset-carrying
-times and the controller's
+U1), recurring days (U2) and offset-carrying bar dates (U3) follow the
+vault zone, but offset-carrying time entries and the controller's
 `now` (the placeholder bar of a task with neither date, and the calendar
 derivation window) still use the device zone, so they can show different
 days from TaskNotes, and the placeholder from the today line, when the zones
 differ. Passing the same vault clock to `GanttController`'s `now` option is
 the fix to evaluate for the placeholder (raised in layer-one review of U1).
-A vault-zone change alone triggers no refresh: recurring days move at the
-Gantt's next data refresh (a vault, Bases or TaskNotes data change; a zoom
-redraw reuses the rows and is not one), because TaskNotes signals the zone
-change only with events the Gantt does not subscribe to (plan KTD2
-deferral; raised in layer-one review of U2). Two rare-trigger residuals
+A vault-zone change alone triggers no refresh: recurring days and
+offset-carrying bar dates move at the Gantt's next data refresh (a vault,
+Bases or TaskNotes data change; a zoom redraw reuses the rows and is not
+one; subtasks shown from outside the Base wait for a TaskNotes data
+change, since their relationship index is cached until then), because
+TaskNotes signals the zone change only with events the Gantt does not
+subscribe to (plan KTD2 deferral; raised in layer-one review of U2). Two rare-trigger residuals
 acknowledged from U2's peer review: the recurring source reads the zone
 after awaiting the task list, so a zone changed and changed back while that
 read is pending can cache a batch under the wrong zone until the next
@@ -943,6 +945,96 @@ A U1 test residual, acknowledged from its peer review: the acceptance
 test's steady window (30 seconds) is shorter than the time it allows the
 zone change and the chart to open (up to about 90 seconds), so a slow open
 across the device's midnight could let a device-clock line pass.
+U3 residuals, acknowledged from its peer review (rounds 1 and 2,
+2026-12-10). Offset-carrying bar dates share U1's device-local rebuild: a
+vault time in the hour the device skips lands an hour late, so on
+America/Nuuk a UTC vault's 23:30 bar starts the next day (only in that one
+hour of a daylight-saving change; the fix to evaluate is placing by vault
+calendar day rather than by rebuilt wall time). A subtask shown from outside
+the Base is positioned among its Base-sorted siblings by its projected vault
+wall time, so a floating sibling time and an offset time can order
+differently from the Base's own sort. A task date the TaskNotes API hands
+over as a Date object (its type allows one; TaskNotes writes strings) keeps
+the device day. Offset spellings the host date parser reads but the
+offset check does not (a spaced "z", "UTC", "GMT+0100", a two-digit "+01")
+also keep the device day. From round 3: the grid's date cell still shows and
+compares the device day, so picking the bar's displayed vault day is read as
+a change and rewrites an offset time as that day without its time and offset,
+with no visible sign (peer round 7 rated this P0; the planned next unit, the
+grid date cell on the vault day, fixes it); a
+vault zone that changes while a mount is still loading its tasks seeds the
+entry signature with the new zone, so unchanged entries keep the old zone's
+days until a data change; the sibling-order residual above also reverses two
+offset times inside a vault fall-back hour; date-policy day comparisons, like
+the existing day normalization, rebuild dates through the numeric Date
+constructor and so misread years 0 to 99; and the outside-the-Base subtask
+specs read TaskNotes' task list directly, so they pin the vault-day
+projection but not that the relationship index keeps the child. The register.ts wiring that feeds the vault zone into the entry
+signature has no test that fails when it is removed (untested glue, the
+same class as the rest of `register.ts`). From round 4, two rare-trigger
+residuals: a TaskNotes data refresh rereads the matched tasks under the
+current zone but leaves the Bases entry signature keyed to the zone it last
+saw, so a zone switched away and back between a TaskNotes event and the next
+Bases notification reuses the other zone's days until a data change (the fix
+to evaluate is keying the reuse check on the zone that produced the cached
+tasks); and when one bar edge is a Base formula, both edges read the retained
+query entry, so a note-backed due date edited while that entry still lags the
+metadata cache keeps its previous vault day, and round 7 found it can stay
+stale even after Bases delivers the corrected entry, because the signature
+already recorded the new value, so it lasts until the next data change (the
+fix to evaluate is choosing the input per edge). Round 7 also found the
+vault-day bar specs read the source task's end rather than the rendered bar,
+so dropping the exclusive-end conversion would not fail them (test-strength
+gap). From layer-one review of the
+round-4 fixes: a drag and an ancestor extend now write only the edges they
+move, but a shrink-fit of a parent still writes both of its edges, so a
+parent whose unchanged edge carries an offset time is rewritten as its
+displayed vault day (the fix to evaluate is writing only the edges whose day
+the fit changed); and a task with swapped dates still writes both edges on
+a one-edge resize, because its displayed edges are crossed relative to its
+written start and due. From round 5, two rare-trigger residuals the peer
+raised as P1 (the maintainer accepted deferring both on 2026-12-10): when
+start and end are both mapped to the same property, a resize writes only the
+dragged edge, so dragging the start moves that shared date (before, the end's
+write won and the start drag was lost on refresh; the fix to evaluate is
+detecting a shared write target before planning); and the entry signature
+keys the vault zone but not the device zone, so a device zone change while
+the view stays open reuses cached days until a data change. That staleness
+is older than this work for date-only and floating dates, which parse to
+device-local midnight and which no signature ever keyed; U3 extends it to
+offset-carrying times, which were zone-independent instants until U3 rebuilt
+them in device-local fields. Also from round 5, a test-strength gap: the
+SVAR gesture probe's mutation mock ignores which note it writes, so a patch
+routed to the parent would still pass (pre-existing; the fix to evaluate is
+applying each captured write to the addressed fixture note before the
+refresh). From round 6: "Undo resize" on a parent that would shrink past its
+children writes the pre-drag span back as dates, so a dragged edge that had a
+time and offset comes back as its displayed vault day without them (every
+date write is day-only, so main lost the time too; the fix to evaluate is
+restoring the dragged edge's written value instead of its displayed day); on
+a device in a zone with daylight saving, an offset time that falls in the
+device's spring-forward hour is rebuilt an hour later, so a fetched child
+sorted by time can land after a sibling that starts minutes later (rare
+trigger: the hour that does not exist on the device clock); and the gesture
+probe's refresh step supplies the dates the gesture already drew, so it
+would pass if a refresh stopped updating bars (pre-existing test-strength
+gap, the same fix as the mutation-mock one above). From round 8 and the
+final gate: outside-the-Base children are projected before the relationship
+index caches them, and a Bases refresh reuses that index, so after a vault
+zone change a parent can move to the new zone's day while its child keeps the
+old one until the next TaskNotes event (the fix to evaluate is marking
+enrichment dirty when the zone changes).
+
+### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
+
+Five modules find TaskNotes through Obsidian's plugin registry on their own
+(`register.ts` `getTaskNotesPluginHandle`, and module-level lookups in
+`TaskNotesSource`, `taskNotesInteractions`, `taskNotesFieldTypes` and
+`vaultTimeZone`'s `readAppVaultTimeZone`). Hoist one helper, or inject a
+vault-zone reader from `register.ts` the way the today clock is injected, so
+a change to how the plugin is found lands once. `register.ts` is a
+ranked-defect file: a PR touching it cites its entry. Raised in layer-one
+review of the vault-time-zone plan's U3.
 
 ### P2 — A dateless materialized child is drawn on its occurrence date (2026-12-09)
 
