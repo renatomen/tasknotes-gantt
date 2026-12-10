@@ -1039,7 +1039,7 @@ own property in the grid, the bar keeps the device's day while the cell
 shows the vault day, so picking the bar's day in that cell saves it
 date-only (rare setup). From the peer review of the same change (round
 1), four rare-trigger residuals (the maintainer accepted deferring all four
-on 2026-12-10; the first two are the next unit's fix). Two shared one root, the bar and the cell
+on 2026-12-10). Two shared one root, the bar and the cell
 reading different inputs in one pass. The first is fixed (2026-12-11): the
 grid now reads each matched row from the snapshot its bar's dates come from
 (Obsidian's metadata cache, or the Base's entry when the Base computes a bar
@@ -1064,7 +1064,12 @@ and only then seeds the entry signature from the metadata cache, so an edit
 that lands between the two is recorded as already seen, and the next refresh
 reuses the task read before it, leaving the bar on the old day until another
 change forces a re-read (fix to evaluate: seed the signature before the first
-task read). With TaskNotes as the source the bar reads TaskNotes' task while the cell reads the
+task read). Within a row, only the bar's start and end cells read the
+metadata cache: every other column, formulas included, stays on the Base's
+entry, so while the Base lags an outside edit a formula computed over the
+bar's date (a duration, an overdue flag) still shows the old date's result
+beside a date cell showing the new one (accepted so that a date cell shows
+its bar's day; self-correcting when the Base re-emits). With TaskNotes as the source the bar reads TaskNotes' task while the cell reads the
 metadata cache, so for the moment between TaskNotes' event and Obsidian's
 re-parse the two can differ the other way (self-correcting on the next
 refresh). The second remains (the
