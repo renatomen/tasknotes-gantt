@@ -1032,7 +1032,9 @@ the register.ts wiring that hands the vault zone to the grid's cell data has
 no test that fails when it is removed (the acceptance spec supplies the
 zone through its driver; same untested-glue class as the signature wiring
 above, and the fix to evaluate is one shared factory for the per-pass cell
-context); the grid classifies a date only by its ISO shape, so an offset
+context, which the one-snapshot unit below builds anyway; peer round 2
+raised it again, and its other half, a driver whose save ignored the row
+and column, is fixed); the grid classifies a date only by its ISO shape, so an offset
 spelling the bar reads but that shape rejects (lower case, or a space before
 the offset) shows as text, and any pick in that cell saves the picked day
 without the time (rare spellings; TaskNotes writes the canonical form);
@@ -1052,9 +1054,9 @@ shows the old one, so picking the bar's day in that moment saves it date-only
 over the new time; and a vault zone changed between the controller's task
 read and the cell assembly of the same pass puts the bar and the cell on
 different zones' days, with the same effect. The other two: a TaskNotes text
-field holding an offset time is shown as a vault wall-clock date, so retyping
-it as the same instant written for the vault wall clock compares equal and
-is dropped; and a grid sort on a date column orders two offset times inside a
+field holding an offset time is compared as the date written in it (since
+peer round 2's fix, the written wall clock, no longer the vault day), so
+retyping it as that day without the time compares equal and is dropped; and a grid sort on a date column orders two offset times inside a
 vault fall-back hour by their rebuilt wall times, reversing them, as the
 sibling-order residual above does for bars.
 
