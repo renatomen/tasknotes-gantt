@@ -95,7 +95,7 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
       dateLocale: GRID_DATE_LOCALE,
       vaultTimeZone: readAppVaultTimeZone(app),
     });
-  const firstNote = (): BasesEntry => {
+  const readFirstNote = (): BasesEntry => {
     const [entry] = entries;
     if (!entry) throw new Error('The grid has no task row');
     return entry;
@@ -124,7 +124,7 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
     },
     readDayShownInGrid: async (edge) => {
       const columnId = `note.${NOTE_FIELD_OF_EDGE[edge]}`;
-      const render = readGridCells(columnId).cellRenders.get(firstNote().file.path)?.[columnId];
+      const render = readGridCells(columnId).cellRenders.get(readFirstNote().file.path)?.[columnId];
       const shown = render?.mode === 'markdown' ? render.source : render?.text;
       const day = shown?.match(LEADING_DAY)?.[0];
       if (!day) throw new Error(`The grid's ${edge} cell shows no day: ${String(shown)}`);
@@ -133,7 +133,7 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
     pickDayInGrid: async (edge, day) => {
       const field = NOTE_FIELD_OF_EDGE[edge];
       const columnId = `note.${field}`;
-      const entry = firstNote();
+      const entry = readFirstNote();
       const [task] = await readBars();
       if (!task) throw new Error('The chart has no task bar');
       const storedValue = readGridCells(columnId).propertyValues.get(entry.file.path)?.[columnId];

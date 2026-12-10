@@ -56,6 +56,9 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
   if (setup.shownAsSubtaskOutsideTheBase && (setup.startComputedByFormula || setup.endComputedByFormula)) {
     throw new Error('A subtask shown from outside the Base has no Base formula to compute its dates');
   }
+  if (setup.shownAsSubtaskOutsideTheBase && setup.scheduledIsTextProperty) {
+    throw new Error("A subtask shown from outside the Base has no grid cell for its scheduled property's type");
+  }
   const chart = setup.shownAsSubtaskOutsideTheBase
     ? gantt.openGanttOnTaskNotesTasks(plugin)
     : gantt.openGanttOnNotes(plugin, {
