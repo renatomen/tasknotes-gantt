@@ -43,8 +43,27 @@ export function readAppVaultToday(app: unknown, instant: Date): Date {
   if (zone === undefined) {
     return new Date(instant.getFullYear(), instant.getMonth(), instant.getDate(), DAY_KEEPING_HOUR);
   }
-  const vaultDay = calendarInstantToDate(instant.getTime(), zone).slice(0, 'YYYY-MM-DD'.length);
-  return new Date(`${vaultDay}T${String(DAY_KEEPING_HOUR).padStart(2, '0')}:00`);
+  const [year, month, day] = calendarInstantToDate(instant.getTime(), zone, true).split('-').map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  return new Date(year, month - 1, day, DAY_KEEPING_HOUR);
+}
+
+/** The view's two vault clocks; each reads the instant from `readInstant`, the system clock by default. */
+export interface VaultClocks {
+  /** The controller's `now`: only its calendar day is read (see {@link readAppVaultToday}). */
+  controllerToday(): Date;
+  /** The today line's wall clock (see {@link readAppVaultNow}). */
+  todayLine(): Date;
+}
+
+export function createVaultClocks(app: unknown, readInstant: () => Date = () => new Date()): VaultClocks {
+  return {
+    controllerToday: () => readAppVaultToday(app, readInstant()),
+    todayLine: () => readAppVaultNow(app, readInstant()),
+  };
 }
 
 /** The instant as a Date whose LOCAL fields hold `zone`'s wall clock (see {@link readAppVaultNow}). */

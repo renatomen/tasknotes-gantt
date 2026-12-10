@@ -337,7 +337,7 @@ export interface GanttControllerOptions {
   deps?: GanttControllerDeps;
   /**
    * The clock that anchors a dateless task's placeholder and the calendar
-   * window: the view passes TaskNotes' vault clock. Defaults to `() => new Date()`.
+   * window; only its calendar day is read. The view passes TaskNotes' vault day. Defaults to `() => new Date()`.
    */
   now?: () => Date;
   /**
