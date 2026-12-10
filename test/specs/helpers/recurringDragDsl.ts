@@ -51,14 +51,15 @@ export async function openGanttWithTimedRecurringTask(task: TimedRecurringTask):
   await driver.launchScratchVault();
   await setVaultTimeZone(zone);
   await driver.openGantt();
-  const vaultDay = vaultDayOf(task.scheduledAt, zone);
+  let heldAt = task.scheduledAt;
+  let vaultDay = vaultDayOf(task.scheduledAt, zone);
   let movedFromWhenLanded: string | null | undefined;
   return {
     moveTheTaskByDays: async (days) => {
-      movedFromWhenLanded = await driver.moveTaskByDays(days, {
-        from: task.scheduledAt,
-        landsOn: dayShiftedBy(vaultDay, days),
-      });
+      const landsOn = dayShiftedBy(vaultDay, days);
+      movedFromWhenLanded = await driver.moveTaskByDays(days, { from: heldAt, landsOn });
+      heldAt = landsOn;
+      vaultDay = landsOn;
     },
     occurrenceRecordedAsMoved: async () =>
       movedFromWhenLanded === undefined ? driver.readOccurrenceRecordedAsMoved() : movedFromWhenLanded,
