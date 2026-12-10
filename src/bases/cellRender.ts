@@ -192,7 +192,7 @@ function placeDateCellOnShownDay(typed: TypedValue, cell: DateCellSource): Typed
   const shown =
     cell.renderType.display === 'markdown'
       ? (readWrittenWallClock(cell.raw) ?? date)
-      : placeNoteDateOnVaultDay(cell.propId, date, cell.raw, cell.vaultTimeZone);
+      : placeNoteDateOnVaultDay(cell.propId, date, () => cell.raw, cell.vaultTimeZone);
   return { kind: 'date', value: shown };
 }
 

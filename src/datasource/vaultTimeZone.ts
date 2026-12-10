@@ -45,14 +45,15 @@ export function placeTaskDateOnVaultDay(date: Date | null, written: unknown, zon
 /**
  * A date read from `property` placed by {@link placeTaskDateOnVaultDay} when the
  * property is the note's own frontmatter; a computed value keeps its local day.
+ * `readWritten` is called only for frontmatter, so a formula is never evaluated again.
  */
 export function placeNoteDateOnVaultDay(
   property: string,
   date: Date | null,
-  written: unknown,
+  readWritten: () => unknown,
   zone: string | undefined,
 ): Date | null {
-  return noteFrontmatterKey(property) === null ? date : placeTaskDateOnVaultDay(date, written, zone);
+  return noteFrontmatterKey(property) === null ? date : placeTaskDateOnVaultDay(date, readWritten(), zone);
 }
 
 /** The running TaskNotes plugin's vault zone, found through Obsidian's plugin registry. */

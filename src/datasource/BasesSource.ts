@@ -82,7 +82,7 @@ export class BasesSource implements DataSource {
    */
   private extractBarDate(values: BasesEntryLike, property: string, vaultTimeZone: string | undefined): Date | null {
     const date = this.adapter.extractDate(values, property);
-    return placeNoteDateOnVaultDay(property, date, this.adapter.extractValue(values, property), vaultTimeZone);
+    return placeNoteDateOnVaultDay(property, date, () => this.adapter.extractValue(values, property), vaultTimeZone);
   }
 
   /**
