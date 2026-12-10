@@ -1043,9 +1043,22 @@ on 2026-12-10; the first two are the next unit's fix). Two shared one root, the 
 reading different inputs in one pass. The first is fixed (2026-12-11): the
 grid now reads each matched row from the snapshot its bar's dates come from
 (Obsidian's metadata cache, or the Base's entry when the Base computes a bar
-edge), so the two cannot show different days. Left from that fix: in a view
-that computes a bar edge both still read the Base's entry, so a cell keeps the
-old value until the Base catches up (as before); in a row the grid shows a
+edge), so the two read the note the same way. Left from that fix: the bar's
+dates are read when the controller reads its tasks, which a refresh can reuse,
+while the cells are read again in every pass, so an edit made outside the grid
+between the two reads (within a refresh, or while cached tasks are reused)
+still shows a bar and its cell on different days until the next re-read, and a
+pick of the bar's day in that moment saves it date-only (peer round 1 of this
+fix, raised as P0; transient, since the edit itself triggers the re-read; the
+fix to evaluate is the next unit's: build the cells from the values the bar was
+read from, with the vault zone of that read). In a view that computes a bar
+edge both still read the Base's entry, as before, and that view has a
+pre-existing persistent case: a refresh that runs after the metadata cache
+took an edit but before the Base replaced its entry records the new cache
+signature while reading the old entry, so when the Base catches up the
+signature is unchanged, the controller reuses the stale task, and the bar keeps
+the old day until another change forces a re-read (the fix to evaluate is a
+signature that reads the snapshot the bar reads). In a row the grid shows a
 fresh note cell beside a Base-computed formula cell for that moment; and with
 TaskNotes as the source the bar reads TaskNotes' task while the cell reads the
 metadata cache, so for the moment between TaskNotes' event and Obsidian's
