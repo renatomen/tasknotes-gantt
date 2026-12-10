@@ -10,6 +10,7 @@ import { setVaultTimeZone } from "./todayLineDriver";
  */
 
 export interface GanttWithTimedRecurringTask {
+  /** Fails unless TaskNotes then holds the task on its vault day shifted by `days`. */
   moveTheTaskByDays(days: number): Promise<void>;
   /** The occurrence TaskNotes holds as moved, or null when it recorded no move. */
   occurrenceRecordedAsMoved(): Promise<string | null>;
@@ -17,7 +18,7 @@ export interface GanttWithTimedRecurringTask {
 
 export interface TimedRecurringTask {
   recursDaily: { from: string; to: string };
-  /** An instant with an offset, such as "2026-03-11T06:00:00Z". */
+  /** An instant with an offset, such as "2026-03-11T11:00:00Z". */
   scheduledAt: string;
   /**
    * TaskNotes' vault time zone (an IANA name). It must put `scheduledAt` on
