@@ -761,9 +761,11 @@ describe('named rows', () => {
   });
 
   it.each([
-    { inferred: 'due', dragged: 'start', dateStatus: 'inferred-end', after: startDragged },
-    { inferred: 'start', dragged: 'due', dateStatus: 'inferred-start', after: dueDragged },
-  ] as const)('should write the inferred $inferred when the $dragged edge is dragged', ({ dateStatus, after }) => {
+    { task: 'task with an inferred due', dragged: 'start', dateStatus: 'inferred-end', after: startDragged },
+    { task: 'task with an inferred start', dragged: 'due', dateStatus: 'inferred-start', after: dueDragged },
+    { task: 'dateless task', dragged: 'due', dateStatus: 'placeholder', after: dueDragged },
+    { task: 'task with swapped dates', dragged: 'start', dateStatus: 'swapped', after: startDragged },
+  ] as const)('should write both dates of a $task when only its $dragged edge is dragged', ({ dateStatus, after }) => {
     const instances = [inst(T, T, '2026-03-07', '2026-03-12')];
     const gesture: CommitGesture = {
       kind: 'bar',
