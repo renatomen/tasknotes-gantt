@@ -48,7 +48,7 @@ function localDayOf(date: Date): string {
 }
 
 /** How the date editor hands a picked day to the grid: the device's midnight of that day. */
-function pickedDay(day: string): Date {
+function toDeviceMidnight(day: string): Date {
   const [year, month, date] = day.split('-').map(Number);
   return new Date(year ?? Number.NaN, (month ?? Number.NaN) - 1, date);
 }
@@ -116,7 +116,7 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
           instanceId: entry.file.path,
           columnId,
           kind: 'date',
-          rawValue: pickedDay(day),
+          rawValue: toDeviceMidnight(day),
           storedValue,
           dateRole: edge,
           datedRow: { start: task.start, end: task.end, dateStatus: 'complete' },
@@ -166,9 +166,9 @@ export function openGanttOnTaskNotesTasks(taskNotesPlugin: object): GanttOnNotes
       if (!(date instanceof Date)) throw new Error(`The subtask bar has no ${edge} date`);
       return localDayOf(date);
     },
-    pickDayInGrid: () => Promise.reject(new Error('This driver does not edit grid cells yet')),
+    pickDayInGrid: () => Promise.reject(new Error('A subtask shown from outside the Base is not edited through this driver')),
     readSavedDate: () => {
-      throw new Error('This driver does not read saved dates yet');
+      throw new Error('A subtask shown from outside the Base has no saved dates in this driver');
     },
   };
 }

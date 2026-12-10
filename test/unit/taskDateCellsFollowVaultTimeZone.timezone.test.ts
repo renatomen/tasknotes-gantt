@@ -6,7 +6,7 @@ describe("The grid's date cells follow TaskNotes' vault time zone", () => {
     const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
     gantt.addTask({ scheduled: '2026-03-08T10:30:00Z' });
 
-    await gantt.pickStartDayInGrid('2026-03-07');
+    await gantt.pickStartDayInGrid(await gantt.barStartDay());
 
     expect(gantt.savedScheduled()).toBe('2026-03-08T10:30:00Z');
   });
