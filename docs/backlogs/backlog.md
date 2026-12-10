@@ -945,15 +945,17 @@ A U1 test residual, acknowledged from its peer review: the acceptance
 test's steady window (30 seconds) is shorter than the time it allows the
 zone change and the chart to open (up to about 90 seconds), so a slow open
 across the device's midnight could let a device-clock line pass.
-Three U3 residuals, acknowledged from its peer review (round 1, 2026-12-10).
-Offset-carrying bar dates share U1's device-local rebuild: a vault time in
-the hour the device skips lands an hour late, so on America/Nuuk a UTC
-vault's 23:30 bar starts the next day. When the vault clock falls back, a
-short task straddling the repeated hour (05:45Z to 06:15Z in an
-America/New_York vault) is placed 01:45 to 01:15 and flagged as swapped
-dates. Both trigger only in that one hour of a daylight-saving change; the
-fix to evaluate is placing by vault calendar day rather than by rebuilt wall
-time. The register.ts wiring that feeds the vault zone into the entry
+U3 residuals, acknowledged from its peer review (rounds 1 and 2,
+2026-12-10). Offset-carrying bar dates share U1's device-local rebuild: a
+vault time in the hour the device skips lands an hour late, so on
+America/Nuuk a UTC vault's 23:30 bar starts the next day (only in that one
+hour of a daylight-saving change; the fix to evaluate is placing by vault
+calendar day rather than by rebuilt wall time). A subtask shown from outside
+the Base is positioned among its Base-sorted siblings by its projected vault
+wall time, so a floating sibling time and an offset time can order
+differently from the Base's own sort. A task date the TaskNotes API hands
+over as a Date object (its type allows one; TaskNotes writes strings) keeps
+the device day. The register.ts wiring that feeds the vault zone into the entry
 signature has no test that fails when it is removed (untested glue, the
 same class as the rest of `register.ts`).
 
