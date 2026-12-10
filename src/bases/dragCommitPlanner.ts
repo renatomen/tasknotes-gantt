@@ -504,14 +504,14 @@ function planAncestorExtend(
   plan.writes = extensions.map((ext) => ({
     sourcePath: ext.sourcePath,
     instanceId: ext.instanceId,
-    patch: extensionPatch(ext, instances.find((i) => i.id === ext.instanceId)?.dateStatus ?? null),
+    patch: buildExtensionPatch(ext, instances.find((i) => i.id === ext.instanceId)?.dateStatus ?? null),
     unmirrored: 'ancestor-extend-refresh-only' as const,
   }));
   return plan;
 }
 
 /** The grown edges of an ancestor; an authored edge the extension leaves in place keeps its written value. */
-function extensionPatch(ext: AncestorExtension, status: DateStatus | null): PlannedPatch {
+function buildExtensionPatch(ext: AncestorExtension, status: DateStatus | null): PlannedPatch {
   const patch: PlannedPatch = {};
   const keepStart = ext.newStart.getTime() === ext.oldStart?.getTime() && isAuthoredEdge(status, 'start');
   const keepEnd = ext.newEnd.getTime() === ext.oldEnd?.getTime() && isAuthoredEdge(status, 'end');

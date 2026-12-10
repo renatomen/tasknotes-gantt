@@ -783,23 +783,22 @@ describe('named rows', () => {
 
   const P = 'notes/P.md';
   it.each([
-    { kept: 'start', grown: 'due', parent: 'dated parent', dateStatus: 'complete', childAfter: dueDragged, written: ['end'] },
-    { kept: 'due', grown: 'start', parent: 'dated parent', dateStatus: 'complete', childAfter: startDragged, written: ['start'] },
-    { kept: 'start', grown: 'due', parent: 'parent with an inferred due', dateStatus: 'inferred-end', childAfter: dueDragged, written: ['end'] },
-    { kept: 'due', grown: 'start', parent: 'parent with an inferred start', dateStatus: 'inferred-start', childAfter: startDragged, written: ['start'] },
-  ] as const)('should keep the $kept of a $parent as authored when a child drag grows its $grown', ({ dateStatus, childAfter, written }) => {
+    { kept: 'start', grown: 'due', parent: 'dated parent', dateStatus: 'complete', childAfter: dueDragged, saved: { end: dueDragged.end } },
+    { kept: 'due', grown: 'start', parent: 'dated parent', dateStatus: 'complete', childAfter: startDragged, saved: { start: startDragged.start } },
+    { kept: 'start', grown: 'due', parent: 'parent with an inferred due', dateStatus: 'inferred-end', childAfter: dueDragged, saved: { end: dueDragged.end } },
+    { kept: 'due', grown: 'start', parent: 'parent with an inferred start', dateStatus: 'inferred-start', childAfter: startDragged, saved: { start: startDragged.start } },
+  ] as const)('should keep the $kept of a $parent as authored when a child drag grows its $grown', ({ dateStatus, childAfter, saved }) => {
     const plan = planParentGrowth(dateStatus, childAfter);
 
-    expect(plan.writes.map((write) => Object.keys(write.patch))).toEqual([written]);
+    expect(plan.writes.map((write) => write.patch)).toEqual([saved]);
   });
 
   it('should write both dates of a parent with an inferred start when a child drag grows its due', () => {
     const plan = planParentGrowth('inferred-start', dueDragged);
 
-    expect(plan.writes.map((write) => Object.keys(write.patch))).toEqual([['start', 'end']]);
+    expect(plan.writes.map((write) => write.patch)).toEqual([{ start: day('2026-03-07'), end: dueDragged.end }]);
   });
 
-  /** A parent P over child T, both 03-07..03-12; T is dragged to childAfter and P grows to hold it. */
   function planParentGrowth(dateStatus: DateStatus, childAfter: { start: Date; end: Date }): Plan {
     const instances: PlannerInstance[] = [
       { ...inst(P, P, '2026-03-07', '2026-03-12'), dateStatus },
