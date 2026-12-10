@@ -15,6 +15,8 @@ import {
   watchedMappingValues,
   mappingSignatureTag,
   composeEntrySignature,
+  captureNotesAsRead,
+  type NotesAsRead,
   type SignatureEntry,
 } from '../../src/bases/entrySignature';
 import {
@@ -483,5 +485,41 @@ describe('composeEntrySignature', () => {
 
       expect(edited).toBe(before);
     });
+  });
+});
+
+describe('captureNotesAsRead (the signature a mount seeds)', () => {
+  const config = {
+    viewMappings: { startProperty: 'note.scheduled' },
+    resolvedMappings: { startProperty: 'note.scheduled' },
+    estimateReadKey: null,
+  };
+  const signatureOf = (notes: NotesAsRead) => composeEntrySignature({ ...config, ...notes });
+  const liveVault = (scheduled: string) => {
+    const notes: Record<string, Record<string, unknown>> = { 'a.md': { scheduled } };
+    return {
+      edit: (value: string) => { notes['a.md'] = { scheduled: value }; },
+      notes: () => ({
+        entries: [{ file: { path: 'a.md' } }],
+        noteCacheOf: (entry: SignatureEntry) => ({ frontmatter: notes[entry.file?.path ?? ''] ?? null }),
+        vaultTimeZone: 'UTC',
+      }),
+    };
+  };
+
+  it('should re-read at the next update a note edited after the chart read it', () => {
+    const vault = liveVault('2026-03-01');
+    const asRead = captureNotesAsRead(vault.notes());
+
+    vault.edit('2026-03-02');
+
+    expect(signatureOf(asRead)).not.toBe(signatureOf(vault.notes()));
+  });
+
+  it('should reuse the tasks at the next update when nothing changed since the chart read the notes', () => {
+    const vault = liveVault('2026-03-01');
+    const asRead = captureNotesAsRead(vault.notes());
+
+    expect(signatureOf(asRead)).toBe(signatureOf(vault.notes()));
   });
 });

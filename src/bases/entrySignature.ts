@@ -235,6 +235,25 @@ export function composeEntrySignature(input: EntrySignatureInputs): string {
   );
 }
 
+/** The part of the signature inputs that describes the notes, not the view's config. */
+export type NotesAsRead = Pick<EntrySignatureInputs, 'entries' | 'noteCacheOf' | 'vaultTimeZone'>;
+
+/**
+ * The notes as they stand now, frozen, for a signature composed later. A mount
+ * captures them before its first task read: a signature taken after the read
+ * would describe an edit the tasks never saw, and the next update would reuse
+ * them as if unchanged.
+ */
+export function captureNotesAsRead(live: NotesAsRead): NotesAsRead {
+  const entries = [...live.entries];
+  const caches = new Map(entries.map((entry) => [entry, live.noteCacheOf(entry)]));
+  return {
+    entries,
+    noteCacheOf: (entry) => caches.get(entry) ?? null,
+    vaultTimeZone: live.vaultTimeZone,
+  };
+}
+
 /** The instance-driving mapping slice {@link watchedMappingValues} reads. */
 export interface WatchedMappings {
   startProperty?: string;

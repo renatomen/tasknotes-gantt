@@ -158,7 +158,13 @@ function buildDateMappingNotice(info: DateMappingInfo): string | undefined {
   return parts.length > 0 ? parts.join(' ') : undefined;
 }
 import { readDatePolicyConfig, readRowVisibilityOptions } from './datePolicyConfig';
-import { composeEntrySignature, frontmatterSignatureKeys, type SignatureEntry } from './entrySignature';
+import {
+  captureNotesAsRead,
+  composeEntrySignature,
+  frontmatterSignatureKeys,
+  type NotesAsRead,
+  type SignatureEntry,
+} from './entrySignature';
 import {
   computeCalendarShadingCss,
   associationTaskPaths,
@@ -663,16 +669,10 @@ class ObsidianGanttBasesView extends BasesView {
     };
   }
 
-  private computeEntrySignature(): string {
+  private readLiveNotes(): NotesAsRead {
     const app = this.app;
-    const calendarItemToggles = this.getCalendarItemToggles();
-    return composeEntrySignature({
+    return {
       entries: (this.data?.data ?? []) as ReadonlyArray<SignatureEntry>,
-      // The LIVE view config: this runs BEFORE the refresh re-selects the source, so
-      // the controller's resolved mappings still describe the previous config.
-      viewMappings: this.buildFieldMappings(),
-      resolvedMappings: this.getEffectiveMappings(),
-      estimateReadKey: this.ganttController?.getEstimateReadKey() ?? null,
       noteCacheOf: (entry) => {
         const path = entry.file?.path;
         if (!path) return null;
@@ -681,6 +681,19 @@ class ObsidianGanttBasesView extends BasesView {
         const cache = app.metadataCache.getFileCache(file);
         return { frontmatter: cache?.frontmatter ?? null, listItems: cache?.listItems };
       },
+      vaultTimeZone: readVaultTimeZone(getTaskNotesPluginHandle(app)),
+    };
+  }
+
+  private computeEntrySignature(notes: NotesAsRead = this.readLiveNotes()): string {
+    const calendarItemToggles = this.getCalendarItemToggles();
+    return composeEntrySignature({
+      ...notes,
+      // The LIVE view config: this runs BEFORE the refresh re-selects the source, so
+      // the controller's resolved mappings still describe the previous config.
+      viewMappings: this.buildFieldMappings(),
+      resolvedMappings: this.getEffectiveMappings(),
+      estimateReadKey: this.ganttController?.getEstimateReadKey() ?? null,
       // Calendar-note edits change no task entry; the watch epochs flip the
       // signature so the refresh re-reads instead of reusing stale calendar
       // state. The timeblock watch and the external-calendar source fold in
@@ -694,7 +707,6 @@ class ObsidianGanttBasesView extends BasesView {
       // switched off removes them.
       calendarItemsTag: calendarItemTogglesSignatureTag(calendarItemToggles),
       calendarItemProperties: calendarItemWatchedProperties(calendarItemToggles),
-      vaultTimeZone: readVaultTimeZone(getTaskNotesPluginHandle(app)),
     });
   }
 
@@ -1239,6 +1251,7 @@ class ObsidianGanttBasesView extends BasesView {
         unwireTimeblockThisMount();
       };
 
+      const notesAsRead = captureNotesAsRead(this.readLiveNotes());
       try {
         await controller.init();
       } catch (error) {
@@ -1314,10 +1327,10 @@ class ObsidianGanttBasesView extends BasesView {
       const interactions = new TaskNotesInteractions(this.app);
 
       const data = await this.buildGanttData(controller);
-      // Seed the entry signature from the mount-time entries so the FIRST
-      // config-only onDataUpdated already reuses the cached tasks (no re-read,
-      // no storm) instead of paying one full re-read before the gate engages.
-      this.lastEntrySignature = this.computeEntrySignature();
+      // Seed the entry signature from the notes as the tasks read them so the
+      // FIRST config-only onDataUpdated already reuses the cached tasks (no
+      // re-read, no storm), while a note edited during the mount still re-reads.
+      this.lastEntrySignature = this.computeEntrySignature(notesAsRead);
 
       // Re-check after the second await window.
       if (!this.mountTokens.isCurrent(token)) {
