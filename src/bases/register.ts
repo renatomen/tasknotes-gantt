@@ -1403,8 +1403,8 @@ class ObsidianGanttBasesView extends BasesView {
             const target = controller.resolveBarActivationPath(path);
             if (target !== null) void interactions.handleActivate(target, opts);
           },
-          onBarContextMenu: (path: string, event: MouseEvent) =>
-            interactions.showContextMenu(path, event),
+          onBarContextMenu: (path: string, event: MouseEvent, occurrenceDay?: string) =>
+            interactions.showContextMenu(path, event, occurrenceDay),
           // Focus-on-task command wiring (R2): the view publishes its opener on
           // mount and retracts it on teardown, so the plugin command targets the
           // active Gantt view. Tracked per-view so one view's teardown never

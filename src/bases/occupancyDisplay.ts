@@ -184,6 +184,33 @@ export function resolveOccupancyActivationPath(
   return piece.stateClass === 'materialized' && piece.notePath ? piece.notePath : taskSourcePath;
 }
 
+/** The attribute an occupancy piece carries its occurrence's day on. */
+export const OCCURRENCE_DAY_ATTRIBUTE = 'data-og-occurrence-day';
+
+/** The day of the occurrence a piece draws; the plain stretch of a recurring bar draws none. */
+export function occurrenceDayOf(piece: { day: string; stateClass?: string }): string | undefined {
+  return piece.stateClass === PLAIN_OCCUPANCY_STATE ? undefined : piece.day;
+}
+
+/** An element under the pointer, as far as finding its occurrence piece goes; a DOM Element is one. */
+export interface PointedNode {
+  closest(selector: string): { getAttribute(name: string): string | null } | null;
+}
+
+/**
+ * The day of the occurrence piece under the pointer, given the elements there
+ * from the top down. Searching the whole stack, not just the top element,
+ * finds the piece under the bar's label, which is drawn over the pieces.
+ */
+export function occurrenceDayUnderPointer(underPointer: readonly PointedNode[]): string | undefined {
+  const selector = `[${OCCURRENCE_DAY_ATTRIBUTE}]`;
+  for (const node of underPointer) {
+    const day = node.closest(selector)?.getAttribute(OCCURRENCE_DAY_ATTRIBUTE);
+    if (day) return day;
+  }
+  return undefined;
+}
+
 /** What hovering an occupancy piece shows: its day and state, and the real due date of a cut instance. */
 export function occupancyPieceTitle(piece: Pick<OccupancyPiece, 'day' | 'stateClass' | 'overrun'>): string {
   const parts = [piece.day];

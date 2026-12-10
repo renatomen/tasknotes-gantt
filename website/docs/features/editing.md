@@ -13,7 +13,8 @@ through TaskNotes' own UI from the bars, and inline in the grid.
 - **⌘/Ctrl-click** opens the note in a new tab.
 - **Right-click** a bar for TaskNotes' **own task context menu** — change status,
   priority, contexts, tags, dates, and more, using the exact same UI as
-  everywhere else in TaskNotes.
+  everywhere else in TaskNotes. Right-clicking one occurrence of a recurring
+  task opens the menu on that occurrence's day, as TaskNotes' calendar does.
 
 Because these use TaskNotes' native surfaces, edits behave identically to
 editing a task anywhere else.

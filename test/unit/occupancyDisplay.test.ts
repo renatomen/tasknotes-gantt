@@ -6,7 +6,15 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { occupancyPieceTitle, resolveOccupancyActivationPath } from '../../src/bases/occupancyDisplay';
+import {
+  OCCURRENCE_DAY_ATTRIBUTE,
+  PLAIN_OCCUPANCY_STATE,
+  type PointedNode,
+  occupancyPieceTitle,
+  occurrenceDayOf,
+  occurrenceDayUnderPointer,
+  resolveOccupancyActivationPath,
+} from '../../src/bases/occupancyDisplay';
 
 const STANDUP_PATH = 'routines/standup.md';
 
@@ -45,5 +53,37 @@ describe('occupancyPieceTitle — what hovering an instance shows', () => {
         overrun: { left: 0.4, width: 0.2, due: '2026-03-12' },
       }),
     ).toBe('2026-03-02 — next — due 2026-03-12');
+  });
+});
+
+describe('occurrenceDayUnderPointer — which occurrence a click landed on', () => {
+  /** An element under the pointer whose nearest carrier of `attribute` holds `value`. */
+  function elementInside(attribute: string, value: string): PointedNode {
+    const piece = { getAttribute: (name: string) => (name === attribute ? value : null) };
+    return { closest: (selector: string) => (selector === `[${attribute}]` ? piece : null) };
+  }
+
+  const outsideEveryOccurrence: PointedNode = { closest: () => null };
+
+  it('should read the day of the occurrence under the pointer', () => {
+    const piece = { day: '2026-03-11', stateClass: 'projected' };
+
+    const underPointer = [elementInside(OCCURRENCE_DAY_ATTRIBUTE, occurrenceDayOf(piece) ?? '')];
+
+    expect(occurrenceDayUnderPointer(underPointer)).toBe('2026-03-11');
+  });
+
+  it("should read the occurrence under the bar's label when the label covers it", () => {
+    const underPointer = [outsideEveryOccurrence, elementInside(OCCURRENCE_DAY_ATTRIBUTE, '2026-03-11')];
+
+    expect(occurrenceDayUnderPointer(underPointer)).toBe('2026-03-11');
+  });
+
+  it('should name no occurrence for the plain stretch of a recurring bar', () => {
+    expect(occurrenceDayOf({ day: '2026-03-11', stateClass: PLAIN_OCCUPANCY_STATE })).toBeUndefined();
+  });
+
+  it('should name no occurrence for a click outside every occurrence', () => {
+    expect(occurrenceDayUnderPointer([outsideEveryOccurrence])).toBeUndefined();
   });
 });

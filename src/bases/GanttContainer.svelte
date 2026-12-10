@@ -22,6 +22,7 @@
   import { buildTreatmentStyle } from './barTreatment';
   import { nextInstanceScopeClass } from './instanceScope';
   import { buildMarkerOverlay } from './markerOverlay';
+  import { occurrenceDayUnderPointer } from './occupancyDisplay';
   import { chartSpanSnapshot } from '../render/svarContract';
   import { lucideIcon } from './lucideIconAction';
   import BarContent from './BarContent.svelte';
@@ -210,9 +211,9 @@
     onBarActivate?: (path: string, opts: { kind: 'single' | 'double'; ctrlOrMeta: boolean }) => void;
     /**
      * Native context menu: invoked on right-click of a bar with the resolved
-     * note path and the mouse event, routed to TaskNotes' own task menu.
+     * note path, the event and any clicked occurrence's day, for TaskNotes' menu.
      */
-    onBarContextMenu?: (path: string, event: MouseEvent) => void;
+    onBarContextMenu?: (path: string, event: MouseEvent, occurrenceDay?: string) => void;
     /**
      * Persist a column's new width (U5/R8). Invoked on a resize commit with the
      * Bases property id the column maps to (the name column reports its name
@@ -807,7 +808,7 @@
       // editor content) and show the native TaskNotes task menu instead.
       e.preventDefault();
       e.stopPropagation();
-      onBarContextMenu(path, e);
+      onBarContextMenu(path, e, occurrenceDayUnderPointer(document.elementsFromPoint(e.clientX, e.clientY)));
     };
     const onKeyDown = (e: KeyboardEvent) => {
       // A keyboard activation (Enter → show-editor) acts on the SELECTED ROW,

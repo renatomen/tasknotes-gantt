@@ -204,7 +204,8 @@ TaskNotes reads its own date fields, so a Base
 that points the dates at a formula reads TaskNotes' scheduled and due
 instead; only without TaskNotes' field settings does a formula date keep
 the device's day. Without TaskNotes, or with no vault zone, they follow the
-device clock.
+device clock. TaskNotes' task menu, opened on an occurrence, acts on the day
+that occurrence is drawn on, with or without a vault zone.
 
 Recurring **placement** follows that release's rules on every TaskNotes, so a 4.x
 calendar may show different days than the Gantt. The usual gaps:
