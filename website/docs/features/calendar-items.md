@@ -196,7 +196,8 @@ as in TaskNotes' calendar. The grid's date cells show the same day as the bar,
 so picking that day again keeps the note's time. That holds even when
 Obsidian or TaskNotes types the bar's start or end property as Text: its
 grid cell still shows the bar's day as a date. A date without a time, or a time without an offset,
-keeps its written day. TaskNotes reads its own date fields, so a Base
+keeps its written day. Timed events from external calendars still sit on
+the device's day. TaskNotes reads its own date fields, so a Base
 that points the dates at a formula reads TaskNotes' scheduled and due
 instead; only without TaskNotes' field settings does a formula date keep
 the device's day. Without TaskNotes, or with no vault zone, they follow the

@@ -893,18 +893,25 @@ settings), and its calendar then places "today" and offset-carrying times on
 the vault-local day. The Gantt's today line (plan
 `docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md`,
 U1), recurring days (U2), offset-carrying bar dates (U3), tracked time and
-property-based events follow the vault zone, but the controller's `now`
+property-based events follow the vault zone. Timed events from external
+calendars still sit on the device's day: their source passes no vault zone
+(the fix to evaluate is giving it the same timezone dependency the time-entry
+source takes). The controller's `now`
 (the placeholder bar of a task with neither date, and the calendar
 derivation window) still uses the device zone, so the placeholder can show a
 different day from the today line when the zones differ. Passing the same vault clock to `GanttController`'s `now` option is
 the fix to evaluate for the placeholder (raised in layer-one review of U1).
-A vault-zone change alone triggers no refresh: recurring days and
-offset-carrying bar dates move at the Gantt's next data refresh (a vault,
+A vault-zone change alone triggers no refresh: recurring days,
+offset-carrying bar dates, tracked time and property-based events move at
+the Gantt's next data refresh (a vault,
 Bases or TaskNotes data change; a zoom redraw reuses the rows and is not
 one; subtasks shown from outside the Base wait for a TaskNotes data
 change, since their relationship index is cached until then), because
 TaskNotes signals the zone change only with events the Gantt does not
-subscribe to (plan KTD2 deferral; raised in layer-one review of U2). Two rare-trigger residuals
+subscribe to (plan KTD2 deferral; raised in layer-one review of U2). Tracked time reads the vault wall clock without its seconds, so a
+session that stops within the first minute after the vault's midnight
+(00:00:30) still ends on the day before, as one stopping exactly at midnight
+does (layer-one review of tracked time, 2026-12-11). Two rare-trigger residuals
 acknowledged from U2's peer review: the recurring source reads the zone
 after awaiting the task list, so a zone changed and changed back while that
 read is pending can cache a batch under the wrong zone until the next
