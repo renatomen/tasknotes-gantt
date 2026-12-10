@@ -892,12 +892,11 @@ TaskNotes 5.1 can give the vault its own time zone (from `mdbase.yaml` or its
 settings), and its calendar then places "today" and offset-carrying times on
 the vault-local day. The Gantt's today line (plan
 `docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md`,
-U1), recurring days (U2) and offset-carrying bar dates (U3) follow the
-vault zone, but offset-carrying time entries and the controller's
-`now` (the placeholder bar of a task with neither date, and the calendar
-derivation window) still use the device zone, so they can show different
-days from TaskNotes, and the placeholder from the today line, when the zones
-differ. Passing the same vault clock to `GanttController`'s `now` option is
+U1), recurring days (U2), offset-carrying bar dates (U3), tracked time and
+property-based events follow the vault zone, but the controller's `now`
+(the placeholder bar of a task with neither date, and the calendar
+derivation window) still uses the device zone, so the placeholder can show a
+different day from the today line when the zones differ. Passing the same vault clock to `GanttController`'s `now` option is
 the fix to evaluate for the placeholder (raised in layer-one review of U1).
 A vault-zone change alone triggers no refresh: recurring days and
 offset-carrying bar dates move at the Gantt's next data refresh (a vault,
@@ -1018,10 +1017,7 @@ zone change a parent can move to the new zone's day while its child keeps the
 old one until the next TaskNotes event (the fix to evaluate is marking
 enrichment dirty when the zone changes). From round 9: when start and end are both
 mapped to the same property, an ancestor extend also writes only the grown
-edge, the same shared-target residual as the resize above; property-based
-calendar events still place an offset-carrying time on the device's day,
-because their source reads the day without the vault zone (the planned
-time-entries unit covers them); and every vault-day spec writes its offset
+edge, the same shared-target residual as the resize above; and every vault-day spec writes its offset
 as Z or +00:00, so no spec pins that a nonzero offset changes the vault day
 (test-strength gap; the fix is a spec with a nonzero offset).
 From layer-one review of the grid date cell on the vault day (2026-12-10):
