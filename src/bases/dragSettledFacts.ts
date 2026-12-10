@@ -139,9 +139,9 @@ export function createSettledFactsLedger(
 /**
  * What a settled geometry write means for the source's date-provenance status
  * — the planner's write→facts vocabulary read backwards. Writing both edges
- * authors the full span. A single-edge write only ever comes from the
- * inferred gate materialising the inferred edge, whose counterpart is already
- * authored — so it completes the span too (a placeholder, with neither edge
+ * authors the full span. A single-edge write leaves the other edge as authored:
+ * the inferred gate materialising the inferred edge, or a resize writing only
+ * the edge it moved — so it completes the span too (a placeholder, with neither edge
  * authored, is the one prior where the other edge stays inferred; the gate
  * never engages there, kept for completeness).
  */

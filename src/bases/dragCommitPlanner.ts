@@ -31,6 +31,7 @@
  */
 
 import type { DerivedGeometry } from '../controller/calendar/derivation';
+import type { DateStatus } from '../controller/datePolicy';
 import {
   buildInferredDragPatch, classifyDraggedEdge, resolveInferredDragOutcome, resolveInferredEdge,
   type DraggedEdge, type InferredDragAction,
@@ -236,7 +237,12 @@ function inferredCommitGeometry(
   return echoGeometryFor(derivation, sourcePath, gesture.after);
 }
 
-/** The default commit: dates as dragged, plus the day-count-gated estimate. */
+/** Whether the task's note writes this edge, rather than the date policy deriving it. */
+function isAuthoredEdge(status: DateStatus | null, edge: 'start' | 'end'): boolean {
+  return status === 'complete' || status === (edge === 'start' ? 'inferred-end' : 'inferred-start');
+}
+
+/** The default commit: the dragged dates, plus the day-count-gated estimate. */
 function planDefaultCommit(
   gesture: BarGesture,
   instances: ReadonlyArray<PlannerInstance>,
@@ -248,10 +254,10 @@ function planDefaultCommit(
   // An authored edge the user did not drag keeps its written value: its displayed
   // day may differ from it (a vault-zone instant), so writing it back would move
   // it. An inferred edge is still written, which materializes it.
-  const keepsAuthored = gesture.before.dateStatus === 'complete';
+  const status = gesture.before.dateStatus;
   const patch: PlannedPatch = {};
-  if (!(keepsAuthored && draggedEdge === 'end')) patch.start = gesture.after.start;
-  if (!(keepsAuthored && draggedEdge === 'start')) patch.end = gesture.after.end;
+  if (!(draggedEdge === 'end' && isAuthoredEdge(status, 'start'))) patch.start = gesture.after.start;
+  if (!(draggedEdge === 'start' && isAuthoredEdge(status, 'end'))) patch.end = gesture.after.end;
   if (estimate?.write !== undefined) patch.estimate = estimate.write;
   return gesturePlan(
     {
