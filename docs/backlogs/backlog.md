@@ -1258,9 +1258,9 @@ rare-trigger): the task-menu e2e prepares its scratch vault at a fixed
 `os.tmpdir()/og-task-menu-e2e`, so two worktrees running that spec at the
 same moment can delete each other's fixture (the same shape as the other
 fixed scratch vaults; the fix to evaluate is a per-run directory); and an
-occurrence day in years 0000 to 0099 reaches TaskNotes a century late,
+occurrence day in years 0000 to 0099 reaches TaskNotes as 1900 to 1999,
 because `isoDayUtcMs` builds it through `Date.UTC`, which maps years 0 to 99
-to 1900 to 1999 (the same class as the date-policy residual above).
+that way (the same class as the date-policy residual above).
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
