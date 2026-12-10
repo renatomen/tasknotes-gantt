@@ -84,8 +84,8 @@ export interface PropertyExtractor {
   extractValue(entry: unknown, propertyId: string): unknown;
 }
 
-/** A full-string match for an ISO / `YYYY-MM-DD` date (optionally with time). */
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}([T ][\d:.+Z-]*)?$/;
+/** A full-string match for an ISO / `YYYY-MM-DD` date (optionally with time), in either letter case as a bar reads it. */
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}([T ][\d:.+Z-]*)?$/i;
 
 /** A bare wikilink `[[target]]` or `[[target|alias]]`. */
 const WIKILINK_RE = /^\[\[([^\]]+)\]\]$/;
