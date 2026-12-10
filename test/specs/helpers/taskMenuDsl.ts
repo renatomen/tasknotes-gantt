@@ -24,14 +24,18 @@ export interface RecurringDaily {
   to: string;
   /** Moves the occurrence that recurs `on` one day to be drawn on another, `to`. */
   movingOccurrence?: { on: string; to: string };
-  /** TaskNotes' vault time zone (an IANA name); none by default. */
-  vaultTimeZone?: string;
+  /** TaskNotes' vault time zone (an IANA name), west of this device; none by default. */
+  vaultTimeZoneWestOfDevice?: string;
 }
 
 export async function openGanttWithTaskRecurringDaily(days: RecurringDaily): Promise<GanttWithRecurringTask> {
   driver.prepareScratchVault(driver.taskRecurringDaily(days.from, days.to, days.movingOccurrence));
   await driver.launchScratchVault();
-  if (days.vaultTimeZone) await setVaultTimeZone(days.vaultTimeZone);
+  const zone = days.vaultTimeZoneWestOfDevice;
+  if (zone) {
+    if (!driver.isWestOfDevice(zone, days.from)) throw new Error(`${zone} is not west of this device's time zone`);
+    await setVaultTimeZone(zone);
+  }
   await driver.openGantt(days.movingOccurrence?.to ?? days.from);
   await driver.recordTaskMenuRequests();
   return {

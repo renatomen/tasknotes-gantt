@@ -115,11 +115,14 @@ export async function recordTaskMenuRequests(): Promise<void> {
     }).plugins.getPlugin("tasknotes")?.api?.ui?.taskMenu;
     if (!taskMenu) return false;
     if (typeof taskMenu.show !== "function") return false;
-    const show = taskMenu.show as (options: { targetDate?: Date }) => Promise<void>;
-    const requests: Array<{ targetDate: string | null }> = [];
+    const show = taskMenu.show as (options: { targetDate?: unknown }) => Promise<void>;
+    const requests: Array<{ carriedTargetDate: boolean; targetDate: string | null }> = [];
     (window as unknown as { ogTaskMenuRequests: typeof requests }).ogTaskMenuRequests = requests;
-    const recorder = async (options: { targetDate?: Date }): Promise<void> => {
-      requests.push({ targetDate: options.targetDate instanceof Date ? options.targetDate.toISOString() : null });
+    const recorder = async (options: { targetDate?: unknown }): Promise<void> => {
+      requests.push({
+        carriedTargetDate: Object.prototype.hasOwnProperty.call(options, "targetDate"),
+        targetDate: options.targetDate instanceof Date ? options.targetDate.toISOString() : null,
+      });
       await show(options);
     };
     taskMenu.show = recorder;
@@ -128,7 +131,7 @@ export async function recordTaskMenuRequests(): Promise<void> {
   if (!replaced) throw new Error("TaskNotes offers no task menu to record");
 }
 
-type TaskMenuRequest = { targetDate: string | null };
+type TaskMenuRequest = { carriedTargetDate: boolean; targetDate: string | null };
 
 function recordedTaskMenuRequests(): Promise<TaskMenuRequest[]> {
   return browser.execute(
@@ -194,7 +197,22 @@ export async function readOccurrenceOfOpenNote(): Promise<string> {
 /** The UTC day of the last menu request's `targetDate`, or null when it carried none. */
 export async function readTaskMenuDay(): Promise<string | null> {
   const requests = await recordedTaskMenuRequests();
-  if (requests.length === 0) throw new Error("TaskNotes was never asked to show its task menu");
-  const targetDate = requests[requests.length - 1]?.targetDate ?? null;
-  return targetDate === null ? null : targetDate.slice(0, 10);
+  const last = requests[requests.length - 1];
+  if (!last) throw new Error("TaskNotes was never asked to show its task menu");
+  if (!last.carriedTargetDate) return null;
+  if (last.targetDate === null) throw new Error("TaskNotes' task menu was handed a targetDate that is not a Date");
+  return last.targetDate.slice(0, 10);
+}
+
+/** Whether `zone` is behind this device's zone at noon UTC on `day`. */
+export function isWestOfDevice(zone: string, day: string): boolean {
+  const instant = new Date(`${day}T12:00:00Z`);
+  const wallClockIn = (timeZone?: string): number => {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }).formatToParts(instant);
+    const part = (type: string): number => Number(parts.find((p) => p.type === type)?.value);
+    return Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"));
+  };
+  return wallClockIn(zone) < wallClockIn(undefined);
 }
