@@ -21,6 +21,7 @@
 import type { Branded } from '../brandedValue';
 import type { PaletteGlyph } from '../datasource/types';
 import { paletteGlyphKey } from '../datasource/taskNotesIconState';
+import { readWrittenWallClock } from '../datasource/dateValue';
 import { placeNoteDateOnVaultDay } from '../datasource/vaultTimeZone';
 import { buildCellMarkdownSource } from './cellMarkdownSource';
 import type { CellRenderType } from './cellRenderType';
@@ -161,12 +162,11 @@ export function buildCellData(
     const typed: Record<string, TypedValue> = {};
     for (const propId of visiblePropIds) {
       const raw = extractor.extractValue(entry, propId);
-      const tv = placeDateCellOnVaultDay(classifyTypedValue(raw), raw, propId, vaultTimeZone);
+      const classified = classifyTypedValue(raw);
+      const renderType = resolveRenderType(propId, classified.kind);
+      const tv = placeDateCellOnShownDay(classified, { raw, propId, renderType, vaultTimeZone });
       typed[propId] = tv;
-      renders[propId] = withStoredText(
-        buildCellRender(raw, tv, resolveRenderType(propId, tv.kind), dateLocale),
-        raw,
-      );
+      renders[propId] = withStoredText(buildCellRender(raw, tv, renderType, dateLocale), raw);
     }
     cellRenders.set(path, renders);
     propertyValues.set(path, typed);
@@ -174,15 +174,26 @@ export function buildCellData(
   return toCellData({ cellRenders, propertyValues, dateLocale });
 }
 
-/** A date cell shows the day a bar reading the same property would use. */
-function placeDateCellOnVaultDay(
-  typed: TypedValue,
-  raw: unknown,
-  propId: string,
-  vaultTimeZone: string | undefined,
-): TypedValue {
+interface DateCellSource {
+  raw: unknown;
+  propId: string;
+  renderType: CellRenderType;
+  vaultTimeZone: string | undefined;
+}
+
+/**
+ * A date cell holds the day it shows, so a re-pick of that day is no change. A
+ * cell drawn as a date shows the day a bar reading the same property would use;
+ * a cell drawn as the note's text shows the wall clock written in that text.
+ */
+function placeDateCellOnShownDay(typed: TypedValue, cell: DateCellSource): TypedValue {
   if (typed.kind !== 'date') return typed;
-  return { kind: 'date', value: placeNoteDateOnVaultDay(propId, typed.value as Date, raw, vaultTimeZone) };
+  const date = typed.value as Date;
+  const shown =
+    cell.renderType.display === 'markdown'
+      ? (readWrittenWallClock(cell.raw) ?? date)
+      : placeNoteDateOnVaultDay(cell.propId, date, cell.raw, cell.vaultTimeZone);
+  return { kind: 'date', value: shown };
 }
 
 /** Keep the extracted string on the descriptor. Display classification can drop it. */

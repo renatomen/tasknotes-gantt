@@ -26,12 +26,16 @@ export interface BaseMapping {
   startByFormula: boolean;
   /** The Base maps the bar's end to a formula, which Obsidian evaluates to a Date. */
   endByFormula: boolean;
+  /** Obsidian types `scheduled` as Text; every other date property is typed Date & time. */
+  scheduledIsText: boolean;
 }
 
 export interface GanttOnNotes {
   addNote(dates: NoteDates): void;
   /** The local calendar day of the bar's start or end, as the chart receives it from the Base. */
   readBarDay(edge: 'start' | 'end'): Promise<string>;
+  /** The day "YYYY-MM-DD" the grid's date cell for the bar's start or end shows. */
+  readDayShownInGrid(edge: 'start' | 'end'): Promise<string>;
   /** The user picks a day "YYYY-MM-DD" in the grid's date cell for the bar's start or end. */
   pickDayInGrid(edge: 'start' | 'end', day: string): Promise<void>;
   /** The date property as the note now holds it. */
@@ -55,6 +59,11 @@ function toDeviceMidnight(day: string): Date {
 
 const NOTE_FIELD_OF_EDGE = { start: 'scheduled', end: 'due' } as const;
 
+/** The grid formats a date cell in this locale, which writes the day as "YYYY-MM-DD". */
+const GRID_DATE_LOCALE = 'sv-SE';
+
+const LEADING_DAY = /^\d{4}-\d{2}-\d{2}/;
+
 export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping): GanttOnNotes {
   const entries: BasesEntry[] = [];
   const frontmatterByPath = new Map<string, NoteDates>();
@@ -74,6 +83,23 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
     },
     plugins: { getPlugin: (id: string) => (id === 'tasknotes' ? taskNotesPlugin : null) },
   } as unknown as App;
+  const readGridCells = (columnId: string) =>
+    buildCellData(entries, [columnId], {
+      extractor: new BasesDataAdapter(),
+      resolveRenderType: (propId, valueKind) =>
+        resolveCellRenderType(propId, {
+          taskNotesFieldType: () => null,
+          obsidianWidget: (name) => (name === 'scheduled' && mapping.scheduledIsText ? 'text' : 'datetime'),
+          valueKind,
+        }),
+      dateLocale: GRID_DATE_LOCALE,
+      vaultTimeZone: readAppVaultTimeZone(app),
+    });
+  const firstNote = (): BasesEntry => {
+    const [entry] = entries;
+    if (!entry) throw new Error('The grid has no task row');
+    return entry;
+  };
 
   return {
     addNote: (dates) => {
@@ -96,20 +122,21 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
       if (!(date instanceof Date)) throw new Error(`The task bar has no ${edge} date`);
       return localDayOf(date);
     },
+    readDayShownInGrid: async (edge) => {
+      const columnId = `note.${NOTE_FIELD_OF_EDGE[edge]}`;
+      const render = readGridCells(columnId).cellRenders.get(firstNote().file.path)?.[columnId];
+      const shown = render?.mode === 'markdown' ? render.source : render?.text;
+      const day = shown?.match(LEADING_DAY)?.[0];
+      if (!day) throw new Error(`The grid's ${edge} cell shows no day: ${String(shown)}`);
+      return day;
+    },
     pickDayInGrid: async (edge, day) => {
       const field = NOTE_FIELD_OF_EDGE[edge];
       const columnId = `note.${field}`;
-      const [entry] = entries;
+      const entry = firstNote();
       const [task] = await readBars();
-      if (!entry || !task) throw new Error('The grid has no task row');
-      const cells = buildCellData(entries, [columnId], {
-        extractor: new BasesDataAdapter(),
-        resolveRenderType: (propId, valueKind) =>
-          resolveCellRenderType(propId, { taskNotesFieldType: () => null, obsidianWidget: () => 'datetime', valueKind }),
-        dateLocale: 'sv-SE',
-        vaultTimeZone: readAppVaultTimeZone(app),
-      });
-      const storedValue = cells.propertyValues.get(entry.file.path)?.[columnId];
+      if (!task) throw new Error('The chart has no task bar');
+      const storedValue = readGridCells(columnId).propertyValues.get(entry.file.path)?.[columnId];
       if (!storedValue) throw new Error(`The grid has no ${field} cell`);
       commitBridgeCellEdit(
         {
@@ -166,6 +193,7 @@ export function openGanttOnTaskNotesTasks(taskNotesPlugin: object): GanttOnNotes
       if (!(date instanceof Date)) throw new Error(`The subtask bar has no ${edge} date`);
       return localDayOf(date);
     },
+    readDayShownInGrid: () => Promise.reject(new Error('A subtask shown from outside the Base is not read through this driver\'s grid')),
     pickDayInGrid: () => Promise.reject(new Error('A subtask shown from outside the Base is not edited through this driver')),
     readSavedDate: () => {
       throw new Error('A subtask shown from outside the Base has no saved dates in this driver');

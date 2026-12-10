@@ -17,6 +17,8 @@ export interface VaultSetup {
   endComputedByFormula?: boolean;
   /** The task is a subtask the Base does not match, shown because TaskNotes lists it ("Show all subtasks"). */
   shownAsSubtaskOutsideTheBase?: boolean;
+  /** Obsidian types the note's `scheduled` property as Text, so the grid shows it as written. */
+  scheduledIsTextProperty?: boolean;
 }
 
 export interface TimedTask {
@@ -30,6 +32,8 @@ export interface TaskBarsOnVault {
   addTask(task: TimedTask): void;
   barStartDay(): Promise<string>;
   barEndDay(): Promise<string>;
+  /** The day "YYYY-MM-DD" the task's grid start cell shows. */
+  startDayShownInGrid(): Promise<string>;
   /** The user picks a start day "YYYY-MM-DD" in the task's grid date cell. */
   pickStartDayInGrid(day: string): Promise<void>;
   /** The note's `scheduled` value as it is now saved. */
@@ -57,12 +61,14 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
     : gantt.openGanttOnNotes(plugin, {
         startByFormula: setup.startComputedByFormula ?? false,
         endByFormula: setup.endComputedByFormula ?? false,
+        scheduledIsText: setup.scheduledIsTextProperty ?? false,
       });
   return {
     addTask: (task) =>
       chart.addNote({ scheduled: task.scheduled, due: task.due ?? DEFAULT_DUE }),
     barStartDay: () => chart.readBarDay('start'),
     barEndDay: () => chart.readBarDay('end'),
+    startDayShownInGrid: () => chart.readDayShownInGrid('start'),
     pickStartDayInGrid: (day) => chart.pickDayInGrid('start', day),
     savedScheduled: () => chart.readSavedDate('scheduled'),
   };

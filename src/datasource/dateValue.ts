@@ -11,6 +11,13 @@ export function carriesUtcOffset(value: unknown): boolean {
   return typeof value === 'string' && TIME_WITH_UTC_OFFSET.test(value.trim());
 }
 
+const TRAILING_UTC_OFFSET = /\s?(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+/** A time written with its own offset, read as the wall clock it was written in; `null` for any other value. */
+export function readWrittenWallClock(value: unknown): Date | null {
+  return carriesUtcOffset(value) ? parseDateValue(String(value).trim().replace(TRAILING_UTC_OFFSET, '')) : null;
+}
+
 /** Calendar dates use local midnight; datetimes, timestamps and Dates keep their instant. */
 export function parseDateValue(value: unknown): Date | null {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
