@@ -75,7 +75,7 @@ function observedAt(instant: Date, zone: string | undefined): Date {
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const FLOATING_DATE_TIME_PATTERN =
-  /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
+  /^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
 const ISO_DATE_PREFIX_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:[T ].*)?$/;
 const FLOATING_MIDNIGHT_PATTERN = /^\d{4}-\d{2}-\d{2}T00:00(?::00(?:\.0+)?)?$/;
 // A whole-day (midnight) boundary for an all-day event: a bare date, OR a
@@ -149,12 +149,13 @@ function isRealWallClockTime(hour?: string, minute?: string, second?: string): b
 }
 
 /**
- * The calendar day of a floating (wall-clock) value, read WITHOUT zone
- * conversion: a date-only string and an offset-less datetime both mean "this
- * date wherever the observer is", so their date part is verbatim — routing
- * them through `Date` day-extraction would shift dates (the engine parses
- * bare dates as UTC midnight). An offset-stamped stray still converts as an
- * absolute instant. `null` for anything unparseable.
+ * The calendar day a written date value names. A date-only string and an
+ * offset-less datetime (`T`, `t` or space before the clock) are floating:
+ * they mean "this date wherever the observer is", so their date part is read
+ * verbatim, since routing them through `Date` would shift dates (the engine
+ * parses bare dates as UTC midnight). An offset-stamped value is an absolute
+ * instant and lands on the observer's day (the vault `zone`'s when given).
+ * `null` for anything unparseable.
  */
 export function localDayOfWallClock(value: unknown, zone?: string): LocalDay | null {
   if (typeof value !== 'string') return null;
