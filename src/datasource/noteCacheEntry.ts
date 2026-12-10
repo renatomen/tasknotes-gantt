@@ -47,7 +47,11 @@ export function readMatchedRow(entry: BasesEntry, snapshot: MatchedNoteSnapshot)
   const barDates = readBarDateSnapshot(entry, snapshot);
   if (barDates === entry) return entry;
   const retained: BasesEntryLike = entry;
-  const frontmatter = { ...(retained.frontmatter ?? retained.properties ?? {}) };
+  // Null prototype: a property literally named __proto__ stays an own key.
+  const frontmatter: Record<string, unknown> = Object.assign(
+    Object.create(null),
+    retained.frontmatter ?? retained.properties,
+  );
   for (const property of [snapshot.mappings.startProperty, snapshot.mappings.endProperty]) {
     const key = noteFrontmatterKey(property);
     if (key !== null) frontmatter[key] = barDates.frontmatter?.[key];
