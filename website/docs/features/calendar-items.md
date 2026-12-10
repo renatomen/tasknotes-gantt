@@ -188,11 +188,12 @@ and dependencies keep working on TaskNotes 4.11 through 4.x; the Gantt's only
 hard version check is TaskNotes' general compatibility gate.
 
 TaskNotes 5.1 can give the vault its own time zone. The Gantt's today line,
-recurring days, tracked time, and bar dates and property-based events
-written as a time with an explicit offset follow it: with TaskNotes
-installed and a vault zone set, the line, each occurrence, each tracked
-session, and such a bar's or event's start or end sit on the vault's day,
-as in TaskNotes' calendar. The grid's date cells show the same day as the bar,
+recurring days, tracked time, the placeholder bar of a task with no dates,
+and bar dates and property-based events written as a time with an explicit
+offset follow it: with TaskNotes installed and a vault zone set, the line,
+each occurrence, each tracked session, the placeholder, and such a bar's or
+event's start or end sit on the vault's day, as in TaskNotes' calendar. The
+grid's date cells show the same day as the bar,
 so picking that day again keeps the note's time. That holds even when
 Obsidian or TaskNotes types the bar's start or end property as Text: its
 grid cell still shows the bar's day as a date. A date without a time, or a time without an offset,
@@ -201,9 +202,7 @@ the device's day. TaskNotes reads its own date fields, so a Base
 that points the dates at a formula reads TaskNotes' scheduled and due
 instead; only without TaskNotes' field settings does a formula date keep
 the device's day. Without TaskNotes, or with no vault zone, they follow the
-device clock. The placeholder bar of a task with no dates still uses the
-device clock, so it can land on a different day than the today line when
-the two zones differ.
+device clock.
 
 Recurring **placement** follows that release's rules on every TaskNotes, so a 4.x
 calendar may show different days than the Gantt. The usual gaps:

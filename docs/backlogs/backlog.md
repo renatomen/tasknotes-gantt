@@ -892,15 +892,13 @@ TaskNotes 5.1 can give the vault its own time zone (from `mdbase.yaml` or its
 settings), and its calendar then places "today" and offset-carrying times on
 the vault-local day. The Gantt's today line (plan
 `docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md`,
-U1), recurring days (U2), offset-carrying bar dates (U3), tracked time and
-property-based events follow the vault zone. Timed events from external
-calendars still sit on the device's day: their source passes no vault zone
-(the fix to evaluate is giving it the same timezone dependency the time-entry
-source takes). The controller's `now`
-(the placeholder bar of a task with neither date, and the calendar
-derivation window) still uses the device zone, so the placeholder can show a
-different day from the today line when the zones differ. Passing the same vault clock to `GanttController`'s `now` option is
-the fix to evaluate for the placeholder (raised in layer-one review of U1).
+U1), recurring days (U2), offset-carrying bar dates (U3), tracked time,
+property-based events and the controller's `now` (the placeholder bar of a
+task with neither date, and the calendar derivation window; one vault clock
+now serves it and the today line) follow the vault zone. Timed events from
+external calendars still sit on the device's day: their source passes no
+vault zone (the fix to evaluate is giving it the same timezone dependency
+the time-entry source takes).
 A vault-zone change alone triggers no refresh: recurring days,
 offset-carrying bar dates, tracked time and property-based events move at
 the Gantt's next data refresh (a vault,
