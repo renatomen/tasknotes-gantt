@@ -12,10 +12,12 @@ export interface VaultSetup {
 }
 
 export interface TrackedTime {
-  /** When the session started: a time with an offset. */
+  /** When the session started, as TaskNotes wrote it. */
   from: string;
   /** How long it ran; one hour unless a spec needs otherwise. */
   minutes?: number;
+  /** When the session stopped, as TaskNotes wrote it; overrides `minutes`. */
+  to?: string;
 }
 
 export interface NotePropertyEvent {
@@ -57,7 +59,7 @@ export function ganttOnVault(setup: VaultSetup = {}): GanttOnVault {
   });
   const chart = gantt.openGantt(plugin);
   return {
-    trackTime: (session) => chart.trackTime(session.from, session.minutes ?? DEFAULT_SESSION_MINUTES),
+    trackTime: (session) => chart.trackTime(session.from, session.to, session.minutes ?? DEFAULT_SESSION_MINUTES),
     trackedTimeDay: () => chart.readTrackedTimeDay(),
     trackedTimeEndDay: () => chart.readTrackedTimeEndDay(),
     notePropertyEvent: (event) => chart.addEventNote(event.starts, event.ends),

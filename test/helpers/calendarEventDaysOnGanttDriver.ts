@@ -20,7 +20,8 @@ const EVENT_START_PROPERTY = 'eventStart';
 const EVENT_END_PROPERTY = 'eventEnd';
 
 export interface CalendarEventGantt {
-  trackTime(startIso: string, minutes: number): void;
+  /** A session as TaskNotes wrote it; without `endsAs` it ends `minutes` after an offset-stamped start. */
+  trackTime(startsAs: string, endsAs: string | undefined, minutes: number): void;
   readTrackedTimeDay(): Promise<string>;
   readTrackedTimeEndDay(): Promise<string>;
   addEventNote(startsAs: string, endsAs?: string): void;
@@ -65,12 +66,12 @@ export function openGantt(taskNotesPlugin: unknown): CalendarEventGantt {
   };
 
   return {
-    trackTime: (startIso, minutes) => {
-      const endIso = new Date(new Date(startIso).getTime() + minutes * MS_PER_MINUTE).toISOString();
+    trackTime: (startsAs, endsAs, minutes) => {
+      const endTime = endsAs ?? new Date(new Date(startsAs).getTime() + minutes * MS_PER_MINUTE).toISOString();
       tasks.push({
         path: `tasks/tracked-${tasks.length + 1}.md`,
         title: 'Tracked',
-        timeEntries: [{ startTime: startIso, endTime: endIso }],
+        timeEntries: [{ startTime: startsAs, endTime }],
       });
     },
     readTrackedTimeDay: async () => (await readOnlyEvent('time-entry')).startDay,

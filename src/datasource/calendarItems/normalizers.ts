@@ -77,7 +77,6 @@ const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const FLOATING_DATE_TIME_PATTERN =
   /^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
 const ISO_DATE_PREFIX_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:[T ].*)?$/;
-const FLOATING_MIDNIGHT_PATTERN = /^\d{4}-\d{2}-\d{2}T00:00(?::00(?:\.0+)?)?$/;
 // A whole-day (midnight) boundary for an all-day event: a bare date, OR a
 // datetime at exactly midnight in ANY zone (floating, `Z`, or ±HH:MM). Google/
 // Microsoft serialize all-day DTSTART/DTEND this way; every such boundary is the
@@ -180,10 +179,18 @@ export function shiftLocalDay(day: LocalDay, deltaDays: number): LocalDay {
   return formatLocalDay(new Date(year, month - 1, dayOfMonth + deltaDays));
 }
 
+// A floating value's midnight is read off its written clock: projecting it
+// through the device clock would shift it under a vault zone.
+function isWrittenMidnight(floating: RegExpExecArray): boolean {
+  const [, , hour, minute, second = '00'] = floating;
+  return hour === '00' && minute === '00' && second === '00' && !/\.\d*[1-9]/.test(floating[0]);
+}
+
 function isObserverLocalMidnight(value: unknown, zone: string | undefined): boolean {
   if (typeof value !== 'string') return false;
   const trimmed = value.trim();
-  if (FLOATING_MIDNIGHT_PATTERN.test(trimmed)) return true;
+  const floating = FLOATING_DATE_TIME_PATTERN.exec(trimmed);
+  if (floating !== null) return isWrittenMidnight(floating);
   const instant = new Date(trimmed);
   if (Number.isNaN(instant.getTime())) return false;
   const parsed = observedAt(instant, zone);

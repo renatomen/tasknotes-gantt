@@ -42,6 +42,14 @@ describe("Tracked time follows TaskNotes' vault time zone", () => {
     expect(await gantt.trackedTimeEndDay()).toBe('2026-03-09');
   });
 
+  it('should end tracked time written without offsets on the day it ran when it stops at midnight', async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Kiritimati' });
+
+    gantt.trackTime({ from: '2026-03-08 09:00', to: '2026-03-09 00:00' });
+
+    expect(await gantt.trackedTimeEndDay()).toBe('2026-03-08');
+  });
+
   it('should move tracked time to the new vault day after the vault time zone changes', async () => {
     const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
     gantt.trackTime({ from: '2026-03-08T04:30:00Z' });
