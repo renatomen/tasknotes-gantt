@@ -5,14 +5,16 @@
  * instants: they convert to the observer's local time before day attribution,
  * unlike naive/floating date fields whose date part is read verbatim. The
  * observer is TaskNotes' vault zone when a caller passes one and the device
- * otherwise; external calendar events do not pass it yet.
+ * otherwise; external calendar events pass no zone. Only a time written with
+ * its own offset moves to the vault's clock: any other spelling the host
+ * parser accepts is floating and keeps its written clock.
  *
  * @module datasource/calendarItems/normalizers
  */
 
 import type { CalendarDerivationWindow, LocalDay } from './types';
-import { carriesUtcOffset, UTC_OFFSET_SUFFIX } from '../dateValue';
-import { toVaultWallClock } from '../vaultTimeZone';
+import { UTC_OFFSET_SUFFIX } from '../dateValue';
+import { placeInstantOnVaultDay } from '../vaultTimeZone';
 
 /** An inclusive observer-local day span. */
 export interface LocalDaySpan {
@@ -64,13 +66,7 @@ export function localDayOfInstant(instant: unknown, zone?: string): LocalDay | n
   }
   const parsed = new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) return null;
-  return formatLocalDay(toObserverWallClock(parsed, trimmed, zone));
-}
-
-// Only a time written with its own offset is an instant to project; any other
-// spelling the host parser accepts is floating and keeps its written clock.
-function toObserverWallClock(instant: Date, written: string, zone: string | undefined): Date {
-  return zone !== undefined && carriesUtcOffset(written) ? toVaultWallClock(instant, zone) : instant;
+  return formatLocalDay(placeInstantOnVaultDay(parsed, trimmed, zone));
 }
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -193,7 +189,7 @@ function isObserverLocalMidnight(value: unknown, zone: string | undefined): bool
   if (floating !== null) return isWrittenMidnight(floating);
   const instant = new Date(trimmed);
   if (Number.isNaN(instant.getTime())) return false;
-  const parsed = toObserverWallClock(instant, trimmed, zone);
+  const parsed = placeInstantOnVaultDay(instant, trimmed, zone);
   return (
     parsed.getHours() === 0 &&
     parsed.getMinutes() === 0 &&
