@@ -27,9 +27,15 @@ export interface TimedRecurringTask {
   vaultTimeZone: string;
 }
 
+const MS_PER_DAY = 86_400_000;
+
 function vaultDayOf(instantIso: string, zone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" })
     .format(new Date(instantIso));
+}
+
+function dayShiftedBy(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
 export async function openGanttWithTimedRecurringTask(task: TimedRecurringTask): Promise<GanttWithTimedRecurringTask> {
@@ -41,8 +47,9 @@ export async function openGanttWithTimedRecurringTask(task: TimedRecurringTask):
   await driver.launchScratchVault();
   await setVaultTimeZone(zone);
   await driver.openGantt();
+  const vaultDay = vaultDayOf(task.scheduledAt, zone);
   return {
-    moveTheTaskByDays: (days) => driver.moveTaskByDays(days),
+    moveTheTaskByDays: (days) => driver.moveTaskByDays(days, dayShiftedBy(vaultDay, days)),
     occurrenceRecordedAsMoved: () => driver.readOccurrenceRecordedAsMoved(),
   };
 }

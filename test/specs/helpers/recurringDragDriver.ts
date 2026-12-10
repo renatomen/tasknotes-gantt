@@ -133,8 +133,12 @@ async function readRecordedTask(): Promise<RecordedTask> {
   }, RECURRING_TASK);
 }
 
-/** Drags the task's bar by whole days, and passes only once TaskNotes holds a new scheduled value. */
-export async function moveTaskByDays(days: number): Promise<void> {
+/**
+ * Drags the task's bar by whole days. Passes only once TaskNotes holds a new
+ * scheduled value, and only if that value is on `landsOn`: a bar drawn on any
+ * other day, or a gesture that moved it another distance, fails here.
+ */
+export async function moveTaskByDays(days: number, landsOn: string): Promise<void> {
   const before = await readRecordedTask();
   if (before.scheduled === null) throw new Error(`TaskNotes holds no scheduled value for ${RECURRING_TASK}`);
   await bringGanttToFront();
@@ -149,6 +153,10 @@ export async function moveTaskByDays(days: number): Promise<void> {
     () => `moving ${RECURRING_TASK} by ${days} days left TaskNotes' scheduled at ${JSON.stringify(after.scheduled)}`,
     { timeout: SETTLE_TIMEOUT_MS },
   );
+  const movedTo = after.scheduled?.slice(0, 10);
+  if (movedTo !== landsOn) {
+    throw new Error(`moving ${RECURRING_TASK} ${days} day(s) put it on ${movedTo}, not on ${landsOn}`);
+  }
 }
 
 /** The occurrence TaskNotes holds as moved, or null when it recorded no move. */
