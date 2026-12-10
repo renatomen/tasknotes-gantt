@@ -1081,6 +1081,21 @@ still other spellings (a trailing "GMT", for one) that the grid keeps as text,
 so a re-pick in a bar date cell holding one saves it date-only (rare
 spellings; TaskNotes writes the canonical form). The fix to evaluate is one
 date grammar both sides read.
+From layer-one review of the whole grid date cell unit (2026-12-11), test and
+structure gaps, none a wrong result in normal use: the acceptance driver
+builds the per-pass cell context itself (render-type closure, mappings
+snapshot, zone read), so a break in `register.ts`'s copy of that wiring
+passes every spec (the fix to evaluate is one tested factory both call,
+with the one-snapshot unit); the driver picks with a date editor it names
+instead of resolving the column's editor, so "a bar date column always gets
+the date editor" is pinned only by unit tests; the bar-date render rule and
+the editor's mapped-role rule are two statements of "this column is the
+bar's start or end" that agree because start and end head the editor's
+precedence; the Obsidian-Text start spec now duplicates the TaskNotes-Text
+one, since the bar-date rule answers before the widget lookup; every vault
+day spec uses a vault behind the device (Pago Pago), none ahead; the widened
+date classification has no unit-tier spelling table; and a context row
+fetched from outside the Base is not tested with a vault zone.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
