@@ -1034,11 +1034,7 @@ zone through its driver; same untested-glue class as the signature wiring
 above, and the fix to evaluate is one shared factory for the per-pass cell
 context, which the one-snapshot unit below builds anyway; peer round 2
 raised it again, and its other half, a driver whose save ignored the row
-and column, is fixed); the grid classifies a date only by its ISO shape, so an offset
-spelling the bar reads but that shape rejects (lower case, or a space before
-the offset) shows as text, and any pick in that cell saves the picked day
-without the time (rare spellings; TaskNotes writes the canonical form);
-when the Base computes a bar edge with a formula and also shows the note's
+and column, is fixed); when the Base computes a bar edge with a formula and also shows the note's
 own property in the grid, the bar keeps the device's day while the cell
 shows the vault day, so picking the bar's day in that cell saves it
 date-only (rare setup). From the peer review of the same change (round

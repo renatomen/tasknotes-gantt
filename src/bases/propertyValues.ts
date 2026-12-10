@@ -21,7 +21,7 @@
 
 import { stringifyDirectPrimitive } from '../stringifyPrimitive';
 import { stringifyObject } from './explicitString';
-import { parseDateValue } from '../datasource/dateValue';
+import { carriesUtcOffset, parseDateValue } from '../datasource/dateValue';
 
 /** The display kind a property value is classified into. */
 export type TypedValueKind =
@@ -137,12 +137,13 @@ function classifyArray(raw: readonly unknown[]): TypedValue {
 
 /**
  * Classify a string by its shape: a wikilink/note path → `link`, an
- * ISO/`YYYY-MM-DD` string that parses → `date`, otherwise plain `text`.
+ * ISO/`YYYY-MM-DD` string, or any time with an offset a bar reads, that
+ * parses → `date`, otherwise plain `text`.
  */
 function classifyString(raw: string): TypedValue {
   const link = linkDisplay(raw);
   if (link !== null) return { kind: 'link', value: link };
-  if (ISO_DATE_RE.test(raw)) {
+  if (ISO_DATE_RE.test(raw) || carriesUtcOffset(raw)) {
     const d = parseDateValue(raw);
     if (d) return { kind: 'date', value: d };
   }
