@@ -956,6 +956,29 @@ before, because any end reading 00:00 counts as exclusive (the fix to
 evaluate is attributing the last included instant, not the end, to its vault
 day). All are rare-trigger daylight-saving hours, acknowledged from the
 third peer round on tracked time.
+Timed events from external calendars now share every one of those classes,
+since their days go through the same vault wall clock: an event ending in
+the first minute after the vault's midnight (00:00:30) loses that day, and
+can then fall outside a window that starts on it; a device whose clock skips
+the hour before its midnight (America/Nuuk) or its midnight hour
+(America/Havana) moves a no-end event to the next day or adds a day to an
+event ending at midnight; and a vault that repeats its midnight hour drops
+the first of the two days (peer review of the controller clock, round 4,
+2026-12-11; acknowledged as rare-trigger). From the same round: a recurring
+external series with two occurrences on one vault day that the device clock
+splits across its midnight orders them by device time, so appending the
+later occurrence can change the row's id qualifier, title and colour
+(occurrences on one vault day are rare; the fix to evaluate is ordering by
+the instant); a vault zone changed and changed back while a refresh awaits
+an earlier source can cache the external batch under the wrong zone until
+the next config change (the same race as the recurring source's above); the
+external zone-change spec reads the source afresh, so like the tracked-time
+and property-event specs it does not pin that the cached batch is dropped;
+and the undated-task specs read the clock through the view's
+`createVaultClocks`, so they fail if that factory hands the controller the
+wall clock, but not if `register.ts` passes `todayLine` where it passes
+`controllerToday` (the fix to evaluate is driving the view itself, which a
+unit test cannot yet construct).
 Two narrower U1 residuals, acknowledged from its peer review: the vault
 wall clock is rebuilt as a device-local Date, so during a device
 daylight-saving change the line can sit an hour off for the skipped or
