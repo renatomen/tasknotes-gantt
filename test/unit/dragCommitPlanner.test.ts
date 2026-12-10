@@ -434,8 +434,11 @@ function assertWriteAsTodayShape(
   flow: Flow,
   patch: Plan['writes'][number]['patch'] | undefined,
 ): void {
-  expect(patch?.start).toBeDefined();
-  expect(patch?.end).toBeDefined();
+  // A resize of an authored task writes only the edge it moved.
+  expect({ start: patch?.start !== undefined, end: patch?.end !== undefined }).toEqual({
+    start: combo.gesture !== 'resize-end',
+    end: combo.gesture !== 'resize-start',
+  });
   // A move keeps the 4-day count, so the estimate write is suppressed.
   if (combo.gesture === 'move' || combo.gesture === 'none') expect(patch?.estimate).toBeUndefined();
   else expect(patch?.estimate).toBeDefined();
@@ -732,6 +735,25 @@ describe('named rows', () => {
     expect(plan.writes[0]?.patch.estimate).toBeUndefined();
     expect(plan.writes[0]?.patch.start).toEqual(day('2026-08-04'));
     expect(plan.writes[0]?.patch.end).toEqual(dayEnd('2026-08-04'));
+  });
+
+  it.each([
+    { kept: 'start', dragged: 'due', after: { start: day('2026-03-07'), end: dayEnd('2026-03-13') }, written: ['end'] },
+    { kept: 'due', dragged: 'start', after: { start: day('2026-03-05'), end: dayEnd('2026-03-12') }, written: ['start'] },
+  ])('should leave the $kept as authored when only the $dragged edge is dragged', ({ after, written }) => {
+    const instances = [inst(T, T, '2026-03-07', '2026-03-12')];
+    const gesture: CommitGesture = {
+      kind: 'bar',
+      instanceId: T,
+      before: { start: day('2026-03-07'), end: dayEnd('2026-03-12'), dateStatus: 'complete', estimateMinutes: null },
+      after,
+      estimateWritable: false,
+      inferredDragMode: 'ask',
+    };
+
+    const plan = planGestureCommit(gesture, instances, undefined, derivation());
+
+    expect(plan.writes.map((write) => Object.keys(write.patch))).toEqual([written]);
   });
 
   it('R10: a resize spanning only blocked days writes dates and leaves the estimate untouched', () => {

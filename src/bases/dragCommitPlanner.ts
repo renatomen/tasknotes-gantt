@@ -128,7 +128,7 @@ function planBarCommit(
     draggedEdge && estimate
       ? planInferredCommit({ gesture, instances, choice, derivation, sourcePath, estimate, draggedEdge })
       : null;
-  return inferred ?? planDefaultCommit(gesture, instances, derivation, sourcePath, estimate);
+  return inferred ?? planDefaultCommit(gesture, instances, derivation, sourcePath, estimate, draggedEdge);
 }
 
 /** The derived estimate for a span: day-count, minutes, and the day-count-gated write. */
@@ -243,8 +243,15 @@ function planDefaultCommit(
   derivation: PlannerDerivation,
   sourcePath: string,
   estimate: WriteEstimate | undefined,
+  draggedEdge: DraggedEdge | null,
 ): GesturePlan {
-  const patch: PlannedPatch = { start: gesture.after.start, end: gesture.after.end };
+  // An authored edge the user did not drag keeps its written value: its displayed
+  // day may differ from it (a vault-zone instant), so writing it back would move
+  // it. An inferred edge is still written, which materializes it.
+  const keepsAuthored = gesture.before.dateStatus === 'complete';
+  const patch: PlannedPatch = {};
+  if (!(keepsAuthored && draggedEdge === 'end')) patch.start = gesture.after.start;
+  if (!(keepsAuthored && draggedEdge === 'start')) patch.end = gesture.after.end;
   if (estimate?.write !== undefined) patch.estimate = estimate.write;
   return gesturePlan(
     {
