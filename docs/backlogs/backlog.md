@@ -1027,6 +1027,21 @@ because their source reads the day without the vault zone (the planned
 time-entries unit covers them); and every vault-day spec writes its offset
 as Z or +00:00, so no spec pins that a nonzero offset changes the vault day
 (test-strength gap; the fix is a spec with a nonzero offset).
+From layer-one review of the grid date cell on the vault day (2026-12-10):
+the register.ts wiring that hands the vault zone to the grid's cell data has
+no test that fails when it is removed (the acceptance spec supplies the
+zone through its driver; same untested-glue class as the signature wiring
+above, and the fix to evaluate is one shared factory for the per-pass cell
+context); the grid classifies a date only by its ISO shape, so an offset
+spelling the bar reads but that shape rejects (lower case, or a space before
+the offset) shows as text, and any pick in that cell saves the picked day
+without the time (rare spellings; TaskNotes writes the canonical form);
+when the Base computes a bar edge with a formula and also shows the note's
+own property in the grid, the bar keeps the device's day while the cell
+shows the vault day, so picking the bar's day in that cell saves it
+date-only (rare setup); and no spec reads the cell's displayed text or the
+due cell, so the specs pin the stored day the text and the end edge derive
+from, not the text itself.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
