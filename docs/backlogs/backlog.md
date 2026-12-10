@@ -986,12 +986,11 @@ fix to evaluate is choosing the input per edge). Round 7 also found the
 vault-day bar specs read the source task's end rather than the rendered bar,
 so dropping the exclusive-end conversion would not fail them (test-strength
 gap). From layer-one review of the
-round-4 fixes: a drag now writes only the edges the user moved, but the
-cascade writes that follow it (shrink-fit of a parent, extending an
-ancestor) still write both edges of each parent they touch, so a parent
-whose unchanged edge carries an offset time is rewritten as its displayed
-vault day (the fix to evaluate is writing only the edges whose day the
-cascade changed); and a task with swapped dates still writes both edges on
+round-4 fixes: a drag and an ancestor extend now write only the edges they
+move, but a shrink-fit of a parent still writes both of its edges, so a
+parent whose unchanged edge carries an offset time is rewritten as its
+displayed vault day (the fix to evaluate is writing only the edges whose day
+the fit changed); and a task with swapped dates still writes both edges on
 a one-edge resize, because its displayed edges are crossed relative to its
 written start and due. From round 5, two rare-trigger residuals the peer
 raised as P1 (the maintainer accepted deferring both on 2026-12-10): when
@@ -1019,7 +1018,12 @@ sorted by time can land after a sibling that starts minutes later (rare
 trigger: the hour that does not exist on the device clock); and the gesture
 probe's refresh step supplies the dates the gesture already drew, so it
 would pass if a refresh stopped updating bars (pre-existing test-strength
-gap, the same fix as the mutation-mock one above).
+gap, the same fix as the mutation-mock one above). From round 8 and the
+final gate: outside-the-Base children are projected before the relationship
+index caches them, and a Bases refresh reuses that index, so after a vault
+zone change a parent can move to the new zone's day while its child keeps the
+old one until the next TaskNotes event (the fix to evaluate is marking
+enrichment dirty when the zone changes).
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
