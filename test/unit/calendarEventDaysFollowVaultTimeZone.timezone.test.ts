@@ -36,6 +36,14 @@ describe("Property events follow TaskNotes' vault time zone", () => {
     expect(await gantt.propertyEventDay()).toBe('2026-03-07');
   });
 
+  it('should keep a property event written as a time without an offset on its written day', async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+
+    gantt.notePropertyEvent({ starts: '2026-03-08T00:30:00' });
+
+    expect(await gantt.propertyEventDay()).toBe('2026-03-08');
+  });
+
   it('should keep a property event written as a date on that date', async () => {
     const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Kiritimati' });
 

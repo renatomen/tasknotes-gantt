@@ -6,10 +6,10 @@
  * values read straight off each entry's frontmatter (the cheap fast path —
  * a non-frontmatter picker can never emit).
  *
- * Date values are two-natured: a date-only string is floating (its date part
- * is the calendar day, no zone conversion), while a value with a time
- * component attributes through the shared instant normalizer so offset-stamped
- * timestamps land on TaskNotes' vault day (the device's without a vault zone). An absent/placeholder value is
+ * Date values are two-natured: a date-only string or a time without an offset
+ * is floating (its date part is the calendar day, no zone conversion), while an
+ * offset-stamped timestamp lands on TaskNotes' vault day (the device's without
+ * a vault zone). An absent/placeholder value is
  * "no value" (no start → no event; no end → a one-day event); a present but
  * unparseable value drops the note silently — bad data never breaks the
  * family.
@@ -31,12 +31,7 @@ import type {
   LocalDay,
 } from './types';
 import { makeCalendarItemId } from './types';
-import {
-  intersectsWindow,
-  localDayOfInstant,
-  localDayOfWallClock,
-  type LocalDaySpan,
-} from './normalizers';
+import { intersectsWindow, localDayOfWallClock, type LocalDaySpan } from './normalizers';
 
 /** The property-event slice of the per-view calendar-item toggles. */
 export interface PropertyEventToggles {
@@ -101,8 +96,6 @@ type NormalizedDateValue =
   | { kind: 'invalid' }
   | { kind: 'day'; day: LocalDay };
 
-const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
 /** Strings some tools serialize into frontmatter to mean "no value". */
 const NO_VALUE_PLACEHOLDERS = new Set(['null', 'undefined']);
 
@@ -111,11 +104,7 @@ function normalizeDateValue(raw: unknown, zone: string | undefined): NormalizedD
   if (typeof raw !== 'string') return { kind: 'invalid' };
   const value = raw.trim();
   if (value === '' || NO_VALUE_PLACEHOLDERS.has(value.toLowerCase())) return { kind: 'absent' };
-  if (DATE_ONLY_PATTERN.test(value)) {
-    const day = localDayOfWallClock(value);
-    return day === null ? { kind: 'invalid' } : { kind: 'day', day };
-  }
-  const day = localDayOfInstant(value, zone);
+  const day = localDayOfWallClock(value, zone);
   return day === null ? { kind: 'invalid' } : { kind: 'day', day };
 }
 

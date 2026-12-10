@@ -19,7 +19,7 @@ export interface TrackedTime {
 }
 
 export interface NotePropertyEvent {
-  /** The note's event start as written: a date, or a time with an offset. */
+  /** The note's event start as written: a date, or a time with or without an offset. */
   starts: string;
 }
 
