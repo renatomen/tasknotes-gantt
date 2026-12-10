@@ -3,7 +3,8 @@ import { parseDateToLocal } from '@tasknotes/model/date';
 /** The zone suffix of a written ISO time ("Z", "+02:00" or "-0800"), as one non-capturing group a quantifier can follow. */
 export const UTC_OFFSET_SUFFIX = String.raw`(?:Z|[+-]\d{2}:?\d{2})`;
 
-const TIME_WITH_UTC_OFFSET = new RegExp(String.raw`^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?${UTC_OFFSET_SUFFIX}$`, 'i');
+// The host parser also reads a numeric offset set off by a space ("2026-03-08 10:30:00 +00:00").
+const TIME_WITH_UTC_OFFSET = new RegExp(String.raw`^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|\s?[+-]\d{2}:?\d{2})$`, 'i');
 
 /** A written time that names its own offset, in either letter case as parseDateValue reads it; dates and floating times do not. */
 export function carriesUtcOffset(value: unknown): boolean {

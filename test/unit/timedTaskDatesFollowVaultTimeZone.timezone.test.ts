@@ -34,6 +34,14 @@ describe("Task bars with a timed, offset-carrying date follow TaskNotes' vault t
     expect(await gantt.barStartDay()).toBe('2026-03-07');
   });
 
+  it('should start a bar on the vault day when a space separates its time from its offset', async () => {
+    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+
+    gantt.addTask({ scheduled: '2026-03-08 10:30:00 +00:00' });
+
+    expect(await gantt.barStartDay()).toBe('2026-03-07');
+  });
+
   it('should end a bar on the vault day of its due time', async () => {
     const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
 
