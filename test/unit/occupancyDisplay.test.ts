@@ -68,10 +68,14 @@ describe('occurrenceDayAt — which occurrence a right-click on a bar landed on'
     };
   }
 
-  /** A bar in a window of its own, whose window lists `underPointer` (top first) at every point. */
+  const CLICKED = { x: 120, y: 40 };
+
+  /** A bar in a window of its own, whose window lists `underPointer` (top first) at the clicked point only. */
   function barInItsWindow(ownElements: readonly PointedNode[], underPointer: readonly PointedNode[] = ownElements) {
     return {
-      ownerDocument: { elementsFromPoint: () => underPointer },
+      ownerDocument: {
+        elementsFromPoint: (x: number, y: number) => (x === CLICKED.x && y === CLICKED.y ? underPointer : []),
+      },
       contains: (node: PointedNode) => ownElements.includes(node),
     };
   }
@@ -79,13 +83,13 @@ describe('occurrenceDayAt — which occurrence a right-click on a bar landed on'
   it('should read the day of the occurrence right-clicked in its own window', () => {
     const bar = barInItsWindow([elementInside('2026-03-11')]);
 
-    expect(occurrenceDayAt(bar, 120, 40)).toBe('2026-03-11');
+    expect(occurrenceDayAt(bar, CLICKED.x, CLICKED.y)).toBe('2026-03-11');
   });
 
   it("should read the occurrence under the bar's label when the label covers it", () => {
     const bar = barInItsWindow([elementInside(), elementInside('2026-03-11')]);
 
-    expect(occurrenceDayAt(bar, 120, 40)).toBe('2026-03-11');
+    expect(occurrenceDayAt(bar, CLICKED.x, CLICKED.y)).toBe('2026-03-11');
   });
 
   it('should ignore an occurrence of another bar under the pointer', () => {
@@ -93,11 +97,11 @@ describe('occurrenceDayAt — which occurrence a right-click on a bar landed on'
 
     const bar = barInItsWindow([label], [label, elementInside('2026-03-11')]);
 
-    expect(occurrenceDayAt(bar, 120, 40)).toBeUndefined();
+    expect(occurrenceDayAt(bar, CLICKED.x, CLICKED.y)).toBeUndefined();
   });
 
   it('should name no occurrence for a click outside every occurrence', () => {
-    expect(occurrenceDayAt(barInItsWindow([elementInside()]), 120, 40)).toBeUndefined();
+    expect(occurrenceDayAt(barInItsWindow([elementInside()]), CLICKED.x, CLICKED.y)).toBeUndefined();
   });
 });
 
