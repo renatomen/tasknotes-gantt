@@ -358,6 +358,21 @@ describe('composeEntrySignature', () => {
     expect(done).not.toBe(open);
   });
 
+  it("should re-read the notes when TaskNotes' vault time zone changes", () => {
+    const base = {
+      entries: [entry('a.md')],
+      viewMappings: {},
+      resolvedMappings: {},
+      estimateReadKey: null,
+      noteCacheOf: cacheOf({ 'a.md': { scheduled: '2026-03-08T10:30:00Z' } }),
+    };
+
+    const beforeChange = composeEntrySignature({ ...base, vaultTimeZone: 'Pacific/Pago_Pago' });
+    const afterChange = composeEntrySignature({ ...base, vaultTimeZone: 'Pacific/Kiritimati' });
+
+    expect(afterChange).not.toBe(beforeChange);
+  });
+
   it('re-reads when the Progress mode is switched', () => {
     const entries = [entry('a.md')];
     const noteCacheOf = cacheOf({ 'a.md': {} });
