@@ -1041,8 +1041,16 @@ date-only (rare setup). From the peer review of the same change (round
 1), four rare-trigger residuals (the maintainer accepted deferring all four
 on 2026-12-10; the first two are the next unit's fix). Two shared one root, the bar and the cell
 reading different inputs in one pass. The first is fixed (2026-12-11): the
-grid now reads each matched note from Obsidian's metadata cache, as the bar
-does, instead of the Base's entry that can lag it. The second remains (the
+grid now reads each matched row from the snapshot its bar's dates come from
+(Obsidian's metadata cache, or the Base's entry when the Base computes a bar
+edge), so the two cannot show different days. Left from that fix: in a view
+that computes a bar edge both still read the Base's entry, so a cell keeps the
+old value until the Base catches up (as before); in a row the grid shows a
+fresh note cell beside a Base-computed formula cell for that moment; and with
+TaskNotes as the source the bar reads TaskNotes' task while the cell reads the
+metadata cache, so for the moment between TaskNotes' event and Obsidian's
+re-parse the two can differ the other way (self-correcting on the next
+refresh). The second remains (the
 fix to evaluate is one zone read per pass for both): a vault zone changed
 between the controller's task read and the cell assembly of the same pass
 (or since cached tasks were read) puts the bar and the cell on different
