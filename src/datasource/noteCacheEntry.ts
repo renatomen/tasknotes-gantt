@@ -54,7 +54,12 @@ export function readMatchedRow(entry: BasesEntry, snapshot: MatchedNoteSnapshot)
   );
   for (const property of [snapshot.mappings.startProperty, snapshot.mappings.endProperty]) {
     const key = noteFrontmatterKey(property);
-    if (key !== null) frontmatter[key] = barDates.frontmatter?.[key];
+    if (key !== null) frontmatter[key] = readOwnProperty(barDates.frontmatter, key);
   }
   return { file: entry.file, frontmatter, getValue: (property) => entry.getValue(asPropertyId(property)) };
+}
+
+/** An inherited name such as __proto__ is not a property the note holds. */
+function readOwnProperty(record: Record<string, unknown> | undefined, key: string): unknown {
+  return record !== undefined && Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
 }

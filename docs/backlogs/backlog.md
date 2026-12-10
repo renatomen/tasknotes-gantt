@@ -1133,7 +1133,14 @@ two register.ts steps are untested glue like the rest of that wiring: the
 call that takes the capture before the first task read, and the seed taken
 only after the mount's second token check (moving it back above the check
 leaves every test green; the fix to evaluate is a small tested "seed only
-while current" step).
+while current" step). From the peer review of that unit (2026-12-11), two
+rare timings stay open: a note edited between the capture and the first task
+read, then undone before the first refresh, matches the seed and keeps the
+edited task until the next change (the fix to evaluate is a signature of
+the values the read consumed); and the capture keeps Obsidian's cached
+frontmatter objects, so a plugin that changes one in place, instead of
+Obsidian re-parsing the note, makes the seed describe the edit (the fix to
+evaluate is copying the captured frontmatter).
 From peer round 5 (2026-12-11), two rare setups beyond the classes above
 (its other three findings repeat the accepted Bases-entry lag, same-instant
 respelling and fall-back-hour sort residuals): a bar start or end held as a
