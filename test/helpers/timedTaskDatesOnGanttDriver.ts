@@ -4,6 +4,7 @@ import { commitBridgeCellEdit, type BridgeCellEditIntent } from '../../src/bases
 import { buildCellData } from '../../src/bases/cellRender';
 import { resolveCellRenderType } from '../../src/bases/cellRenderType';
 import { BasesDataAdapter } from '../../src/bases/services/BasesDataAdapter';
+import type { EffectiveFieldMappings } from '../../src/bases/types/field-mapping';
 import { BasesSource } from '../../src/datasource/BasesSource';
 import { toYmd } from '../../src/datasource/dateFieldMapping';
 import { readAppVaultTimeZone } from '../../src/datasource/vaultTimeZone';
@@ -86,7 +87,7 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
     startProperty: mapping.startByFormula ? 'formula.start' : 'note.scheduled',
     endProperty: mapping.endByFormula ? 'formula.end' : 'note.due',
     progressProperty: '',
-  };
+  } as EffectiveFieldMappings;
   const readBars = async () => new BasesSource(app, entries, mappings).getTasks();
   const taskNotesTextFields = new Set<string>([TASKNOTES_TEXT_FIELD]);
   if (mapping.scheduledIsTaskNotesText) taskNotesTextFields.add('scheduled');

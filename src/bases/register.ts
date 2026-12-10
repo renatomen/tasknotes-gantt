@@ -1515,10 +1515,10 @@ class ObsidianGanttBasesView extends BasesView {
     // Resolve the visible property columns once; share between the per-task
     // value map (U1) and the column descriptors (U2).
     const visiblePropIds = this.getVisiblePropertyIds();
-    // Resolve each column's render type once: TaskNotes custom field -> Obsidian
-    // widget -> Bases value shape. Drives markdown-vs-conventional cell rendering.
-    // One mappings snapshot decides both a column's render type and its editor.
+    // Resolve each column's render type once: a bar date column as a date, else
+    // TaskNotes custom field -> Obsidian widget -> Bases value shape.
     const userFieldTypes = resolveUserFieldTypes(this.app);
+    // One mappings snapshot decides both a column's render type and its editor.
     const effectiveMappings = this.getEffectiveMappings();
     const resolveRenderType: ResolveRenderType = (propId, valueKind) =>
       resolveCellRenderType(propId, {

@@ -8,7 +8,7 @@
  * resolved from three sources in priority order:
  *
  *   1. TaskNotes custom-field config (authoritative — the user defines the
- *      field's shape there; also carries editing metadata for the future editor)
+ *      field's shape there)
  *   2. Obsidian `metadataTypeManager` widget (the only source expressing `tags`)
  *   3. Bases value shape (the classified `TypedValue.kind`)
  *
@@ -20,11 +20,11 @@
  * @module bases/cellRenderType
  */
 
-import type { FieldMappings } from '../datasource/fieldMappings';
-import { matchMappedFieldRole, type MappedFieldRole } from '../datasource/mappedFieldRole';
+import { BAR_DATE_ROLES, matchMappedFieldRole } from '../datasource/mappedFieldRole';
 import type { TypedValueKind } from './propertyValues';
+import type { EffectiveFieldMappings } from './types/field-mapping';
 
-/** Editing metadata a TaskNotes custom field carries (surfaced for a later editor). */
+/** Editing metadata a TaskNotes custom field carries. */
 export interface TaskNotesFieldMeta {
   type: string;
   autosuggestFilter?: unknown;
@@ -35,8 +35,6 @@ export interface CellRenderType {
   display: 'markdown' | 'conventional';
   /** True only when the resolved type is the Obsidian `tags` widget. */
   tags: boolean;
-  /** Present when a TaskNotes custom field owns this column (for the editor follow-up). */
-  fieldMeta?: TaskNotesFieldMeta;
 }
 
 /** Injected type-source lookups plus the classified value kind for the fallback. */
@@ -47,16 +45,13 @@ export interface RenderTypeDeps {
   obsidianWidget(propertyName: string): string | null;
   /** The Bases-classified value kind, used only when the first two sources miss. */
   valueKind: TypedValueKind;
-  /** The view's resolved field mappings, the same ones that decide each column's editor. */
-  mappings: FieldMappings;
+  /**
+   * The resolved field mappings, the snapshot that also decides each column's
+   * editor. A bar date column gets the date editor whatever its type, so it shows
+   * the day that editor compares a pick against: the day the bar draws.
+   */
+  mappings: EffectiveFieldMappings;
 }
-
-/**
- * The roles whose property a bar draws its dates from. Their column gets the
- * date editor whatever the property's type, so it shows the day that editor
- * compares a pick against: the day the bar draws.
- */
-const BAR_DATE_ROLES: readonly MappedFieldRole[] = ['start', 'end'];
 
 /** TaskNotes field types that render as markdown; the rest use conventional formatting. */
 const TASKNOTES_MARKDOWN_TYPES: ReadonlySet<string> = new Set(['text', 'list']);
@@ -68,8 +63,9 @@ const WIDGET_MARKDOWN_TYPES: ReadonlySet<string> = new Set(['text', 'multitext',
 const MARKDOWN_VALUE_KINDS: ReadonlySet<TypedValueKind> = new Set(['text', 'list', 'link']);
 
 /**
- * Resolve how the column identified by `propId` should render, applying the
- * TaskNotes → widget → value-shape precedence.
+ * Resolve how the column identified by `propId` should render: a column mapped
+ * to the bar's start or end as a date, any other by the TaskNotes → widget →
+ * value-shape precedence.
  *
  * TaskNotes custom fields and Obsidian widget types are frontmatter-property
  * concepts, so they are consulted only for `note.*` (or unprefixed) columns. A
@@ -102,7 +98,7 @@ function resolveFrontmatterRenderType(name: string, deps: RenderTypeDeps): CellR
   const taskNotes = deps.taskNotesFieldType(name);
   if (taskNotes) {
     const display = TASKNOTES_MARKDOWN_TYPES.has(taskNotes.type) ? 'markdown' : 'conventional';
-    return { display, tags: false, fieldMeta: taskNotes };
+    return { display, tags: false };
   }
 
   const widget = deps.obsidianWidget(name);

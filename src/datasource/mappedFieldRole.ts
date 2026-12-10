@@ -41,6 +41,14 @@ const ROLE_PROPERTY: Readonly<
   estimate: (mappings) => mappings.timeEstimateProperty,
 };
 
+/** The mapped roles a bar draws its dates from, the only ones a date editor carries. */
+export type BarDateRole = Extract<MappedFieldRole, 'start' | 'end'>;
+
+const IS_BAR_DATE_ROLE: Readonly<Record<BarDateRole, true>> = { start: true, end: true };
+
+/** Every {@link BarDateRole}, derived from a record the type keeps complete. */
+export const BAR_DATE_ROLES = Object.keys(IS_BAR_DATE_ROLE) as BarDateRole[];
+
 /**
  * Match a bare frontmatter key against the mapped canonical fields, trying the
  * given roles in order — the first whose mapped property has the same bare form
