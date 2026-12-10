@@ -957,7 +957,17 @@ differently from the Base's own sort. A task date the TaskNotes API hands
 over as a Date object (its type allows one; TaskNotes writes strings) keeps
 the device day. Offset spellings the host date parser reads but the
 offset check does not (a spaced "z", "UTC", "GMT+0100", a two-digit "+01")
-also keep the device day. The register.ts wiring that feeds the vault zone into the entry
+also keep the device day. From round 3: the grid's date cell still shows and
+compares the device day, so picking the bar's displayed vault day can be read
+as no change (the planned next unit, the grid date cell on the vault day); a
+vault zone that changes while a mount is still loading its tasks seeds the
+entry signature with the new zone, so unchanged entries keep the old zone's
+days until a data change; the sibling-order residual above also reverses two
+offset times inside a vault fall-back hour; date-policy day comparisons, like
+the existing day normalization, rebuild dates through the numeric Date
+constructor and so misread years 0 to 99; and the outside-the-Base subtask
+specs read TaskNotes' task list directly, so they pin the vault-day
+projection but not that the relationship index keeps the child. The register.ts wiring that feeds the vault zone into the entry
 signature has no test that fails when it is removed (untested glue, the
 same class as the rest of `register.ts`).
 
