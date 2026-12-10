@@ -908,10 +908,7 @@ Bases or TaskNotes data change; a zoom redraw reuses the rows and is not
 one; subtasks shown from outside the Base wait for a TaskNotes data
 change, since their relationship index is cached until then), because
 TaskNotes signals the zone change only with events the Gantt does not
-subscribe to (plan KTD2 deferral; raised in layer-one review of U2). Tracked time reads the vault wall clock without its seconds, so a
-session that stops within the first minute after the vault's midnight
-(00:00:30) still ends on the day before, as one stopping exactly at midnight
-does (layer-one review of tracked time, 2026-12-11). Two rare-trigger residuals
+subscribe to (plan KTD2 deferral; raised in layer-one review of U2). Two rare-trigger residuals
 acknowledged from U2's peer review: the recurring source reads the zone
 after awaiting the task list, so a zone changed and changed back while that
 read is pending can cache a batch under the wrong zone until the next
@@ -922,6 +919,15 @@ device in such a zone, span ends still step by device-local days, so a span
 across the skipped day can paint the day after its due day (round 2), and
 a timed occurrence the vault places on a day the device skipped draws no
 piece, because the renderer builds the bar in device-local time (round 3).
+Tracked time reads the vault wall clock without its seconds, so a
+session that stops within the first minute after the vault's midnight
+(00:00:30) still ends on the day before, as one stopping exactly at midnight
+does (layer-one review of tracked time, 2026-12-11). Its test-strength
+gap from the same review: the tracked-time and property-event zone-change
+specs read each source afresh, so they pin the live zone read but not that
+the chart's cached batches are dropped at the next refresh after the zone
+changes (the recurring spec pins that through the controller's epoch cache;
+the fix to evaluate is reading these two families through the same cache).
 Two narrower U1 residuals, acknowledged from its peer review: the vault
 wall clock is rebuilt as a device-local Date, so during a device
 daylight-saving change the line can sit an hour off for the skipped or
