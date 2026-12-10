@@ -957,11 +957,7 @@ differently from the Base's own sort. A task date the TaskNotes API hands
 over as a Date object (its type allows one; TaskNotes writes strings) keeps
 the device day. Offset spellings the host date parser reads but the
 offset check does not (a spaced "z", "UTC", "GMT+0100", a two-digit "+01")
-also keep the device day. From round 3: the grid's date cell still shows and
-compares the device day, so picking the bar's displayed vault day is read as
-a change and rewrites an offset time as that day without its time and offset,
-with no visible sign (peer round 7 rated this P0; the planned next unit, the
-grid date cell on the vault day, fixes it); a
+also keep the device day. From round 3: a
 vault zone that changes while a mount is still loading its tasks seeds the
 entry signature with the new zone, so unchanged entries keep the old zone's
 days until a data change; the sibling-order residual above also reverses two
@@ -1023,7 +1019,92 @@ final gate: outside-the-Base children are projected before the relationship
 index caches them, and a Bases refresh reuses that index, so after a vault
 zone change a parent can move to the new zone's day while its child keeps the
 old one until the next TaskNotes event (the fix to evaluate is marking
-enrichment dirty when the zone changes).
+enrichment dirty when the zone changes). From round 9: when start and end are both
+mapped to the same property, an ancestor extend also writes only the grown
+edge, the same shared-target residual as the resize above; property-based
+calendar events still place an offset-carrying time on the device's day,
+because their source reads the day without the vault zone (the planned
+time-entries unit covers them); and every vault-day spec writes its offset
+as Z or +00:00, so no spec pins that a nonzero offset changes the vault day
+(test-strength gap; the fix is a spec with a nonzero offset).
+From layer-one review of the grid date cell on the vault day (2026-12-10):
+the register.ts wiring that hands the vault zone to the grid's cell data has
+no test that fails when it is removed (the acceptance spec supplies the
+zone through its driver; same untested-glue class as the signature wiring
+above, and the fix to evaluate is one shared factory for the per-pass cell
+context, which the one-snapshot unit below builds anyway; peer round 2
+raised it again, and its other half, a driver whose save ignored the row
+and column, is fixed); when the Base computes a bar edge with a formula and also shows the note's
+own property in the grid, the bar keeps the device's day while the cell
+shows the vault day, so picking the bar's day in that cell saves it
+date-only (rare setup). From the peer review of the same change (round
+1), four rare-trigger residuals (the maintainer accepted deferring all four
+on 2026-12-10; the first two are the next unit's fix). Two share one root, the bar and the cell
+reading different inputs in one pass (the fix to evaluate is building both
+from one snapshot, the metadata cache and one zone read): a note whose offset
+time was just edited outside the grid can show its new vault day on the bar
+while the cell, read from the Bases entry that still lags the metadata cache,
+shows the old one, so picking the bar's day in that moment saves it date-only
+over the new time; and a vault zone changed between the controller's task
+read and the cell assembly of the same pass puts the bar and the cell on
+different zones' days, with the same effect. The other two: a TaskNotes text
+field holding an offset time compares by the instant it names (since peer
+round 3's fix, as before the vault-day change), so retyping the same
+instant in another spelling compares equal and is dropped (since the grid
+reads every offset spelling the bar reads, lower case and a space before the
+offset included, those spellings reach this too, and typing a date-only value
+on the stored instant's device day is dropped the same way); and a grid sort on a date column orders two offset times inside a
+vault fall-back hour by their rebuilt wall times, reversing them, as the
+sibling-order residual above does for bars.
+From layer-one review of peer round 2's fixes (2026-12-10): the driver's save check compares against the ids it handed the grid, so
+it catches a swap inside the commit, not production's note lookup; and no
+test guards that a formula bar date is evaluated once (a probe showed 2
+reads before the fix and 1 after; a call count is an implementation detail
+no acceptance spec should pin, so the fix to evaluate is a unit test on
+BasesSource if the double read ever returns). From peer round 3 (2026-12-10),
+one more of the DST-rebuild class the maintainer deferred: a grid sort
+rebuilds vault wall clocks on the device, so two times inside the device's
+spring-forward hour can sort reversed (the spring-forward twin of the
+fall-back residual above).
+From peer round 4 (2026-12-10), one pre-existing class made easier to reach:
+the row fingerprint holds a date cell's calendar day, not its time, so an
+edit made outside the grid that moves a non-bar offset time within the same
+vault day (on a UTC device with a Los Angeles vault, 2026-01-08T01:00Z to
+2026-01-07T18:00Z, both January 7) leaves the row unchanged to the diff, and
+a sort on that column keeps the old order until another change refreshes
+the row. Before the vault day the same edit crossed the device's day and
+refreshed. The fix to evaluate is a fingerprint that holds the cell's
+instant as well as the day it shows. From layer-one review of that round's
+fixes: the grid now reads as a date every ISO-shaped string in either letter
+case and every offset spelling the bar reads, but the bar's host parser reads
+still other spellings (a trailing "GMT", for one) that the grid keeps as text,
+so a re-pick in a bar date cell holding one saves it date-only (rare
+spellings; TaskNotes writes the canonical form). The fix to evaluate is one
+date grammar both sides read.
+From layer-one review of the whole grid date cell unit (2026-12-11), test and
+structure gaps, none a wrong result in normal use: the acceptance driver
+builds the per-pass cell context itself (render-type closure, mappings
+snapshot, zone read), so a break in `register.ts`'s copy of that wiring
+passes every spec (the fix to evaluate is one tested factory both call,
+with the one-snapshot unit); the driver picks with a date editor it names
+instead of resolving the column's editor, so "a bar date column always gets
+the date editor" is pinned only by unit tests; the bar-date render rule and
+the editor's mapped-role rule are two statements of "this column is the
+bar's start or end" that agree because start and end head the editor's
+precedence; the Obsidian-Text start spec now duplicates the TaskNotes-Text
+one, since the bar-date rule answers before the widget lookup; every vault
+day spec uses a vault behind the device (Pago Pago), none ahead; the widened
+date classification has no unit-tier spelling table; and a context row
+fetched from outside the Base is not tested with a vault zone.
+From peer round 5 (2026-12-11), two rare setups beyond the classes above
+(its other three findings repeat the accepted Bases-entry lag, same-instant
+respelling and fall-back-hour sort residuals): a bar start or end held as a
+number (an epoch in milliseconds, which the bar reads as an instant) shows
+the number in its cell with a blank date editor, and picking the bar's day
+writes it date-only (pre-existing: a mapped start already got the date
+editor); and a bar date column now renders every row conventionally, so a
+row whose start holds a wikilink the bar cannot read shows the link's text
+without the link.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 

@@ -21,7 +21,12 @@
 
 import { bareProperty } from '../datasource/dateFieldMapping';
 import type { TaskNotesFieldMeta } from './cellRenderType';
-import { matchMappedFieldRole, completeMappedRolePrecedence, type MappedFieldRole } from '../datasource/mappedFieldRole';
+import {
+  matchMappedFieldRole,
+  completeMappedRolePrecedence,
+  type BarDateRole,
+  type MappedFieldRole,
+} from '../datasource/mappedFieldRole';
 import type { FieldMappings } from './types/field-mapping';
 import { readFieldOwnership, refusesGenericWrite } from '../controller/fieldOwnership';
 import type { RoleWritability } from '../controller/fieldMappingResolution';
@@ -54,7 +59,7 @@ export interface CellEditorDescriptor {
    * columns have one — it keys the cross-field start≤end validation; a custom
    * TaskNotes date field is order-free and carries none.
    */
-  dateRole?: 'start' | 'end';
+  dateRole?: BarDateRole;
 }
 
 /** Injected lookups + writability the editor resolution decides against. */

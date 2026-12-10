@@ -21,6 +21,7 @@
 import type { Branded } from '../brandedValue';
 import type { PaletteGlyph } from '../datasource/types';
 import { paletteGlyphKey } from '../datasource/taskNotesIconState';
+import { placeNoteDateOnVaultDay } from '../datasource/vaultTimeZone';
 import { buildCellMarkdownSource } from './cellMarkdownSource';
 import type { CellRenderType } from './cellRenderType';
 import { formatPropertyValue } from './propertyFormat';
@@ -132,6 +133,8 @@ export interface CellDataContext {
   resolveRenderType: ResolveRenderType;
   /** The display locale snapshot for this data-assembly pass (dates in text cells). */
   dateLocale: string;
+  /** TaskNotes' vault time zone, or `undefined` without one: offset-carrying note dates drawn as dates show on its day. */
+  vaultTimeZone: string | undefined;
 }
 
 /**
@@ -145,7 +148,7 @@ export function buildCellData(
   visiblePropIds: readonly string[],
   context: CellDataContext,
 ): CellData {
-  const { extractor, resolveRenderType, dateLocale } = context;
+  const { extractor, resolveRenderType, dateLocale, vaultTimeZone } = context;
   const cellRenders = new Map<string, Record<string, CellRender>>();
   const propertyValues = new Map<string, Record<string, TypedValue>>();
   if (visiblePropIds.length === 0) return toCellData({ cellRenders, propertyValues, dateLocale });
@@ -158,17 +161,37 @@ export function buildCellData(
     const typed: Record<string, TypedValue> = {};
     for (const propId of visiblePropIds) {
       const raw = extractor.extractValue(entry, propId);
-      const tv = classifyTypedValue(raw);
+      const classified = classifyTypedValue(raw);
+      const renderType = resolveRenderType(propId, classified.kind);
+      const tv = placeDateCellOnShownDay(classified, { raw, propId, renderType, vaultTimeZone });
       typed[propId] = tv;
-      renders[propId] = withStoredText(
-        buildCellRender(raw, tv, resolveRenderType(propId, tv.kind), dateLocale),
-        raw,
-      );
+      renders[propId] = withStoredText(buildCellRender(raw, tv, renderType, dateLocale), raw);
     }
     cellRenders.set(path, renders);
     propertyValues.set(path, typed);
   }
   return toCellData({ cellRenders, propertyValues, dateLocale });
+}
+
+interface DateCellSource {
+  raw: unknown;
+  propId: string;
+  renderType: CellRenderType;
+  vaultTimeZone: string | undefined;
+}
+
+/**
+ * A cell drawn as a date holds the day it shows, the day a bar reading the same
+ * property would use, so a re-pick of that day is no change. A cell drawn as the
+ * note's text keeps the instant it names: it is edited as text, where a retyped
+ * offset is the change it reads as.
+ */
+function placeDateCellOnShownDay(typed: TypedValue, cell: DateCellSource): TypedValue {
+  if (typed.kind !== 'date' || cell.renderType.display !== 'conventional') return typed;
+  return {
+    kind: 'date',
+    value: placeNoteDateOnVaultDay(cell.propId, typed.value as Date, () => cell.raw, cell.vaultTimeZone),
+  };
 }
 
 /** Keep the extracted string on the descriptor. Display classification can drop it. */

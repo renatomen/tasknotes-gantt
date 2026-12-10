@@ -1515,19 +1515,27 @@ class ObsidianGanttBasesView extends BasesView {
     // Resolve the visible property columns once; share between the per-task
     // value map (U1) and the column descriptors (U2).
     const visiblePropIds = this.getVisiblePropertyIds();
-    // Resolve each column's render type once: TaskNotes custom field -> Obsidian
-    // widget -> Bases value shape. Drives markdown-vs-conventional cell rendering.
+    // Resolve each column's render type once: a bar date column as a date, else
+    // TaskNotes custom field -> Obsidian widget -> Bases value shape.
     const userFieldTypes = resolveUserFieldTypes(this.app);
+    // One mappings snapshot decides both a column's render type and its editor.
+    const effectiveMappings = this.getEffectiveMappings();
     const resolveRenderType: ResolveRenderType = (propId, valueKind) =>
       resolveCellRenderType(propId, {
         taskNotesFieldType: (key) => userFieldTypes.get(key.toLowerCase()) ?? null,
         obsidianWidget: (name) => getObsidianPropertyWidget(this.app, name),
         valueKind,
+        mappings: effectiveMappings,
       });
     // Snapshot the display locale ONCE per assembly pass and thread it down, so
     // every cell of this pass (matched + fetched) formats dates identically.
     const dateLocale = resolveDateLocale();
-    const cellDataContext = { extractor: this.gridAdapter, resolveRenderType, dateLocale };
+    const cellDataContext = {
+      extractor: this.gridAdapter,
+      resolveRenderType,
+      dateLocale,
+      vaultTimeZone: readVaultTimeZone(getTaskNotesPluginHandle(this.app)),
+    };
     const cellData = buildCellData(this.data?.data ?? [], visiblePropIds, cellDataContext);
     // Show-all *context* rows (companion-fetched subtasks) are NOT in the Bases
     // result, so the matched-only maps above leave their grid cells blank. Fill
@@ -1586,7 +1594,7 @@ class ObsidianGanttBasesView extends BasesView {
       cellData,
       calendarShading,
       rawMappings: viewMappings,
-      effectiveMappings: this.getEffectiveMappings(),
+      effectiveMappings,
       taskNotesFieldType: (key) => userFieldTypes.get(key.toLowerCase()) ?? null,
       roleWritability: controller.getRoleWritability(),
       taskNotesPresent,

@@ -13,12 +13,20 @@ import {
   type TaskNotesFieldMeta,
 } from '../../src/bases/cellRenderType';
 import type { TypedValueKind } from '../../src/bases/propertyValues';
+import type { EffectiveFieldMappings, FieldMappings, RawFieldMappings } from '../../src/bases/types/field-mapping';
+
+const NO_MAPPINGS: FieldMappings = { textProperty: '', startProperty: '', endProperty: '', progressProperty: '' };
+
+function resolvedMappings(mapped: Partial<FieldMappings> = {}): EffectiveFieldMappings {
+  return { ...NO_MAPPINGS, ...mapped } as EffectiveFieldMappings;
+}
 
 function deps(overrides: Partial<RenderTypeDeps> = {}): RenderTypeDeps {
   return {
     taskNotesFieldType: () => null,
     obsidianWidget: () => null,
     valueKind: 'text',
+    mappings: resolvedMappings(),
     ...overrides,
   };
 }
@@ -30,7 +38,7 @@ describe('resolveCellRenderType — TaskNotes precedence', () => {
       ...deps({ obsidianWidget: () => 'tags' }),
       taskNotesFieldType: (key) => (key === 'assignee' ? tn : null),
     });
-    expect(result).toEqual({ display: 'markdown', tags: false, fieldMeta: tn });
+    expect(result).toEqual({ display: 'markdown', tags: false });
   });
 
   it('maps TaskNotes list -> markdown and number/date/boolean -> conventional', () => {
@@ -40,12 +48,6 @@ describe('resolveCellRenderType — TaskNotes precedence', () => {
     expect(mk('number').display).toBe('conventional');
     expect(mk('date').display).toBe('conventional');
     expect(mk('boolean').display).toBe('conventional');
-  });
-
-  it('carries the TaskNotes fieldMeta (type + autosuggestFilter) through for the editor', () => {
-    const tn: TaskNotesFieldMeta = { type: 'text', autosuggestFilter: { includeFolders: ['People'] } };
-    const result = resolveCellRenderType('note.owner', deps({ taskNotesFieldType: () => tn }));
-    expect(result.fieldMeta).toBe(tn);
   });
 });
 
@@ -93,21 +95,19 @@ describe('resolveCellRenderType — value-shape fallback', () => {
 
 describe('resolveCellRenderType — non-frontmatter columns', () => {
   it('ignores TaskNotes/widget for a formula.* column that name-collides with a frontmatter field', () => {
-    const result = resolveCellRenderType('formula.assignee', {
-      taskNotesFieldType: () => ({ type: 'text' }),
-      obsidianWidget: () => 'tags',
-      valueKind: 'number',
-    });
+    const result = resolveCellRenderType(
+      'formula.assignee',
+      deps({ taskNotesFieldType: () => ({ type: 'text' }), obsidianWidget: () => 'tags', valueKind: 'number' }),
+    );
     // Value shape wins — a computed number must not inherit the frontmatter renderer.
     expect(result).toEqual({ display: 'conventional', tags: false });
   });
 
   it('ignores TaskNotes/widget for a file.* column, resolving by value shape', () => {
-    const result = resolveCellRenderType('file.name', {
-      taskNotesFieldType: () => ({ type: 'text' }),
-      obsidianWidget: () => 'tags',
-      valueKind: 'link',
-    });
+    const result = resolveCellRenderType(
+      'file.name',
+      deps({ taskNotesFieldType: () => ({ type: 'text' }), obsidianWidget: () => 'tags', valueKind: 'link' }),
+    );
     expect(result).toEqual({ display: 'markdown', tags: false });
   });
 });
@@ -125,3 +125,43 @@ describe('resolveCellRenderType — key handling', () => {
     expect(seen).toContain('assignee');
   });
 });
+
+describe("resolveCellRenderType — the bar's dates", () => {
+  const textEverywhere = { taskNotesFieldType: () => ({ type: 'text' }), obsidianWidget: () => 'text' };
+
+  it('renders a column mapped to the bar start as a date, even when TaskNotes and Obsidian type it as text', () => {
+    const result = resolveCellRenderType(
+      'note.scheduled',
+      deps({ ...textEverywhere, mappings: resolvedMappings({ startProperty: 'note.scheduled' }) }),
+    );
+    expect(result).toEqual({ display: 'conventional', tags: false });
+  });
+
+  it('leaves a computed column named like the bar start to its value shape', () => {
+    const result = resolveCellRenderType(
+      'formula.scheduled',
+      deps({ valueKind: 'text', mappings: resolvedMappings({ startProperty: 'note.scheduled' }) }),
+    );
+    expect(result.display).toBe('markdown');
+  });
+
+  it('leaves a column mapped to another role to its own type', () => {
+    const result = resolveCellRenderType(
+      'note.status',
+      deps({ ...textEverywhere, mappings: resolvedMappings({ statusProperty: 'note.status' }) }),
+    );
+    expect(result.display).toBe('markdown');
+  });
+});
+
+/**
+ * A miswire no runtime tier can observe, rejected at compile time: `npm run
+ * typecheck` fails when the directive stops matching. The raw view mappings leave
+ * a start or end the user did not set empty, so that column would lose the rule
+ * while its editor, fed the resolved set, still offers a date picker.
+ */
+const _rawMappings: RenderTypeDeps = {
+  ...deps(),
+  // @ts-expect-error the render type reads the resolved mappings, never the raw view set
+  mappings: NO_MAPPINGS as RawFieldMappings,
+};
