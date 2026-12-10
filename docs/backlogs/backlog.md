@@ -1169,9 +1169,11 @@ rare timings stay open: a note edited between the capture and the first task
 read, then undone before the first refresh, matches the seed and keeps the
 edited task until the next change (the fix to evaluate is a signature of
 the values the read consumed); and the capture keeps Obsidian's cached
-frontmatter objects, so a plugin that changes one in place, instead of
-Obsidian re-parsing the note, makes the seed describe the edit (the fix to
-evaluate is copying the captured frontmatter). Round 2 found two more
+frontmatter objects and checklist items, so a plugin that changes either in
+place, instead of Obsidian re-parsing the note, makes the seed describe the
+edit (in TaskNotes progress mode a checkbox ticked that way is the checklist
+instance; the fix to evaluate is copying the captured frontmatter and list
+items). Round 2 found two more
 instances of the same window: a vault zone changed during the mount and
 restored before the first refresh, and a progress mode switched during the
 mount (the seed reads the live mode; a config change normally restarts the
@@ -1193,6 +1195,14 @@ the mapping's property id, not its stripped key); and the specs whose offset is
 +09:00 read the grid's shown day back and pick it, instead of asserting the
 literal day, so a cell that showed a wrong day the editor agreed with would
 still pass (test-strength gap; the fix is to assert the literal vault day).
+From the peer review of the one-snapshot unit (round 3, 2026-12-11), one
+pre-existing rare naming: a bar start mapped to a note property literally
+named `__proto__`, beside an end mapped to a formula, reads
+`Object.prototype` instead of the note's value, because three plain-object
+reads inherit it: `BasesDataAdapter`'s `readFrontmatterProperty`, the
+note-cache entry's `getValue`, and the signature's `entryValueSignature`.
+The grid's matched row already reads own keys only (`readMatchedRow`); the
+fix to evaluate is the same own-key read in those three places.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
