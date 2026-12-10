@@ -23,8 +23,7 @@ import { checklistProgressPercent } from '../bases/checklistProgress';
 import { bareProperty, noteFrontmatterKey } from './dateFieldMapping';
 import { coerceEstimateMinutes } from './noteEstimate';
 import { asPropertyId, type BasesEntryLike } from '../bases/types/bases-entry';
-import { onVaultClock, readAppVaultTimeZone } from './vaultTimeZone';
-import { carriesUtcOffset } from './dateValue';
+import { placeTaskDateOnVaultDay, readAppVaultTimeZone } from './vaultTimeZone';
 import type {
   DataSource,
   DataSourceCapabilities,
@@ -83,8 +82,8 @@ export class BasesSource implements DataSource {
    */
   private extractBarDate(values: BasesEntryLike, property: string, vaultTimeZone: string | undefined): Date | null {
     const date = this.adapter.extractDate(values, property);
-    if (date === null || vaultTimeZone === undefined || noteFrontmatterKey(property) === null) return date;
-    return carriesUtcOffset(this.adapter.extractValue(values, property)) ? onVaultClock(date, vaultTimeZone) : date;
+    if (noteFrontmatterKey(property) === null) return date;
+    return placeTaskDateOnVaultDay(date, this.adapter.extractValue(values, property), vaultTimeZone);
   }
 
   /**
