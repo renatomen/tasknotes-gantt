@@ -141,7 +141,10 @@ async function readRecordedTask(): Promise<RecordedTask> {
       | { scheduled?: unknown; recurrence_original_date?: unknown }
       | null
       | undefined;
-    const text = (value: unknown): string | null => (typeof value === "string" && value !== "" ? value : null);
+    const text = (value: unknown): string | null => {
+      if (value === undefined || value === null || value === "") return null;
+      return typeof value === "string" ? value : `an unexpected ${JSON.stringify(value)}`;
+    };
     return { scheduled: text(task?.scheduled), recurrenceOriginalDate: text(task?.recurrence_original_date) };
   }, RECURRING_TASK);
 }
