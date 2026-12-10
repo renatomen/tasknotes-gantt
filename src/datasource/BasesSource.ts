@@ -23,6 +23,7 @@ import { checklistProgressPercent } from '../bases/checklistProgress';
 import { bareProperty, noteFrontmatterKey } from './dateFieldMapping';
 import { coerceEstimateMinutes } from './noteEstimate';
 import { asPropertyId, type BasesEntryLike } from '../bases/types/bases-entry';
+import { carriesUtcOffset, onVaultClock, readAppVaultTimeZone } from './vaultTimeZone';
 import type {
   DataSource,
   DataSourceCapabilities,
@@ -61,7 +62,8 @@ export class BasesSource implements DataSource {
    * access via {@link BasesDataAdapter}, no expensive bulk `getValue` calls.
    */
   public async getTasks(): Promise<SourceTask[]> {
-    return this.entries.map((entry) => this.toSourceTask(entry));
+    const vaultTimeZone = readAppVaultTimeZone(this.app);
+    return this.entries.map((entry) => this.toSourceTask(entry, vaultTimeZone));
   }
 
   /**
@@ -74,9 +76,20 @@ export class BasesSource implements DataSource {
   }
 
   /**
+   * A bar date as the note wrote it. A time that names its own offset is an
+   * instant, so it lands on TaskNotes' vault day, as TaskNotes' calendar puts
+   * it; dates, floating times and computed values keep their local day.
+   */
+  private extractBarDate(values: BasesEntryLike, property: string, vaultTimeZone: string | undefined): Date | null {
+    const date = this.adapter.extractDate(values, property);
+    if (date === null || vaultTimeZone === undefined || property.startsWith('formula.')) return date;
+    return carriesUtcOffset(this.adapter.extractValue(values, property)) ? onVaultClock(date, vaultTimeZone) : date;
+  }
+
+  /**
    * Convert a single Bases entry into a raw {@link SourceTask}.
    */
-  private toSourceTask(entry: BasesEntry): SourceTask {
+  private toSourceTask(entry: BasesEntry, vaultTimeZone: string | undefined): SourceTask {
     const path = entry.file.path;
     const cache = this.app.metadataCache.getFileCache(entry.file);
     // The refresh fingerprint reads this cache; retained query entries can lag a write.
@@ -95,8 +108,8 @@ export class BasesSource implements DataSource {
     return {
       path,
       text: this.adapter.extractText(values, this.mappings.textProperty),
-      start: this.adapter.extractDate(dateValues, this.mappings.startProperty),
-      end: this.adapter.extractDate(dateValues, this.mappings.endProperty),
+      start: this.extractBarDate(dateValues, this.mappings.startProperty, vaultTimeZone),
+      end: this.extractBarDate(dateValues, this.mappings.endProperty, vaultTimeZone),
       progress:
         this.mappings.progressMode === 'tasknotes'
           ? this.computeChecklistProgress(cache)
