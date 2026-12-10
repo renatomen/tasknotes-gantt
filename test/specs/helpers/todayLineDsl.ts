@@ -19,25 +19,32 @@ function calendarDayIn(zone: string | undefined, instant: Date): string {
 
 /**
  * Long enough to set the zone, reopen the chart and read the day on one set
- * of days at the usual pace; a slower run is caught when the day is read
- * (see {@link confirmDevicePassedNoVaultDay}).
+ * of days at the usual pace; a run that outlives it fails with a run-again
+ * message when the day is read (see {@link confirmDaysStillApart}).
  */
 const STEADY_DAYS_MS = 60 * 1000;
 
+interface DaysApart {
+  zone: string;
+  /** The vault zone's day. */
+  day: string;
+  deviceDay: string;
+}
+
 /** A zone on another day than the device, with no midnight in either within the steady window. */
-function zoneOnAnotherSteadyDay(from: Date): { zone: string; day: string } | undefined {
+function zoneOnAnotherSteadyDay(from: Date): DaysApart | undefined {
   const until = new Date(from.getTime() + STEADY_DAYS_MS);
   const deviceDay = calendarDayIn(undefined, from);
   if (calendarDayIn(undefined, until) !== deviceDay) return undefined;
   for (const zone of ZONES_FAR_APART) {
     const day = calendarDayIn(zone, from);
-    if (day !== deviceDay && calendarDayIn(zone, until) === day) return { zone, day };
+    if (day !== deviceDay && calendarDayIn(zone, until) === day) return { zone, day, deviceDay };
   }
   return undefined;
 }
 
-async function waitForZoneOnAnotherSteadyDay(): Promise<{ zone: string; day: string }> {
-  let found: { zone: string; day: string } | undefined;
+async function waitForZoneOnAnotherSteadyDay(): Promise<DaysApart> {
+  let found: DaysApart | undefined;
   await waitUntilOrExplain(
     () => {
       found = zoneOnAnotherSteadyDay(new Date());
@@ -51,18 +58,22 @@ async function waitForZoneOnAnotherSteadyDay(): Promise<{ zone: string; day: str
 }
 
 /**
- * A day read after the device has reached the vault's day cannot tell the
- * vault clock from the device clock, so the reading fails rather than passes.
+ * A day read after either clock left the day it was on when the zone was set
+ * cannot tell the vault clock from the device clock, so the reading fails
+ * rather than passes. Days only move forward, so checking after the read
+ * covers the whole scenario.
  */
-function confirmDevicePassedNoVaultDay(vaultDay: string | undefined): void {
-  if (vaultDay !== undefined && calendarDayIn(undefined, new Date()) === vaultDay) {
-    throw new Error(`the device reached the vault's day ${vaultDay} before the chart was read; run the scenario again`);
+function confirmDaysStillApart(apart: DaysApart | undefined): void {
+  if (apart === undefined) return;
+  const now = new Date();
+  if (calendarDayIn(undefined, now) !== apart.deviceDay || calendarDayIn(apart.zone, now) !== apart.day) {
+    throw new Error(`the device or the vault left its day (${apart.deviceDay}, ${apart.day}) before the chart was read; run the scenario again`);
   }
 }
 
-async function readOnAnotherDay(read: () => Promise<string>, vaultDay: string | undefined): Promise<string> {
+async function readWhileDaysApart(read: () => Promise<string>, apart: DaysApart | undefined): Promise<string> {
   const day = await read();
-  confirmDevicePassedNoVaultDay(vaultDay);
+  confirmDaysStillApart(apart);
   return day;
 }
 
@@ -78,16 +89,16 @@ export async function openGanttWithTaskNotes(): Promise<GanttWithTaskNotes> {
   driver.prepareScratchVault();
   await driver.launchScratchVault();
   await driver.openGantt();
-  let vaultDay: string | undefined;
+  let apart: DaysApart | undefined;
   return {
     async setVaultTimeZoneOnAnotherDay() {
-      const { zone, day } = await waitForZoneOnAnotherSteadyDay();
-      await driver.setVaultTimeZone(zone);
+      const found = await waitForZoneOnAnotherSteadyDay();
+      await driver.setVaultTimeZone(found.zone);
       await driver.openGantt();
-      vaultDay = day;
-      return day;
+      apart = found;
+      return found.day;
     },
-    todayLineDay: () => readOnAnotherDay(driver.readTodayLineDay, vaultDay),
-    undatedTaskDay: () => readOnAnotherDay(driver.readUndatedTaskDay, vaultDay),
+    todayLineDay: () => readWhileDaysApart(driver.readTodayLineDay, apart),
+    undatedTaskDay: () => readWhileDaysApart(driver.readUndatedTaskDay, apart),
   };
 }
