@@ -17,8 +17,12 @@ export interface VaultSetup {
   endComputedByFormula?: boolean;
   /** The task is a subtask the Base does not match, shown because TaskNotes lists it ("Show all subtasks"). */
   shownAsSubtaskOutsideTheBase?: boolean;
-  /** Obsidian types the note's `scheduled` property as Text, so the grid shows it as written. */
+  /** Obsidian types the note's `scheduled` property as Text. */
   scheduledIsTextProperty?: boolean;
+  /** TaskNotes holds the note's `scheduled` property as a custom field of type Text. */
+  scheduledIsTaskNotesTextField?: boolean;
+  /** TaskNotes holds the note's `due` property as a custom field of type Text. */
+  dueIsTaskNotesTextField?: boolean;
 }
 
 export interface TimedTask {
@@ -36,6 +40,8 @@ export interface TaskBarsOnVault {
   barEndDay(): Promise<string>;
   /** The day "YYYY-MM-DD" the task's grid start cell shows. */
   startDayShownInGrid(): Promise<string>;
+  /** The day "YYYY-MM-DD" the task's grid end cell shows. */
+  endDayShownInGrid(): Promise<string>;
   /** The user picks a start day "YYYY-MM-DD" in the task's grid date cell. */
   pickStartDayInGrid(day: string): Promise<void>;
   /** The note's `scheduled` value as it is now saved. */
@@ -62,8 +68,10 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
   if (setup.shownAsSubtaskOutsideTheBase && (setup.startComputedByFormula || setup.endComputedByFormula)) {
     throw new Error('A subtask shown from outside the Base has no Base formula to compute its dates');
   }
-  if (setup.shownAsSubtaskOutsideTheBase && setup.scheduledIsTextProperty) {
-    throw new Error("A subtask shown from outside the Base has no grid cell for its scheduled property's type");
+  const typesADateProperty =
+    setup.scheduledIsTextProperty || setup.scheduledIsTaskNotesTextField || setup.dueIsTaskNotesTextField;
+  if (setup.shownAsSubtaskOutsideTheBase && typesADateProperty) {
+    throw new Error("A subtask shown from outside the Base has no grid cell for its date properties' types");
   }
   const chart = setup.shownAsSubtaskOutsideTheBase
     ? gantt.openGanttOnTaskNotesTasks(plugin)
@@ -71,6 +79,8 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
         startByFormula: setup.startComputedByFormula ?? false,
         endByFormula: setup.endComputedByFormula ?? false,
         scheduledIsText: setup.scheduledIsTextProperty ?? false,
+        scheduledIsTaskNotesText: setup.scheduledIsTaskNotesTextField ?? false,
+        dueIsTaskNotesText: setup.dueIsTaskNotesTextField ?? false,
       });
   return {
     addTask: (task) =>
@@ -78,6 +88,7 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
     barStartDay: () => chart.readBarDay('start'),
     barEndDay: () => chart.readBarDay('end'),
     startDayShownInGrid: () => chart.readDayShownInGrid('start'),
+    endDayShownInGrid: () => chart.readDayShownInGrid('end'),
     pickStartDayInGrid: (day) => chart.pickDayInGrid('start', day),
     savedScheduled: () => chart.readSavedDate('scheduled'),
     typeFollowUpInGrid: (text) => chart.typeInGrid('followUp', text),

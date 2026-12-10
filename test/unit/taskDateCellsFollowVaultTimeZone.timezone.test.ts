@@ -20,6 +20,33 @@ describe("The grid's date cells follow TaskNotes' vault time zone", () => {
     expect(gantt.savedScheduled()).toBe('2026-03-08T01:30:00+09:00');
   });
 
+  it("should keep a task's offset time when the user picks the day its TaskNotes Text start field's grid cell shows", async () => {
+    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago', scheduledIsTaskNotesTextField: true });
+    gantt.addTask({ scheduled: '2026-03-08T01:30:00+09:00' });
+
+    await gantt.pickStartDayInGrid(await gantt.startDayShownInGrid());
+
+    expect(gantt.savedScheduled()).toBe('2026-03-08T01:30:00+09:00');
+  });
+
+  it("should show, in a TaskNotes Text start field's grid cell, the day the task's bar starts on", async () => {
+    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago', scheduledIsTaskNotesTextField: true });
+    gantt.addTask({ scheduled: '2026-03-07T10:30:00Z' });
+
+    const shownDay = await gantt.startDayShownInGrid();
+
+    expect(shownDay).toBe(await gantt.barStartDay());
+  });
+
+  it("should show, in a TaskNotes Text due field's grid cell, the day the task's bar ends on", async () => {
+    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago', dueIsTaskNotesTextField: true });
+    gantt.addTask({ scheduled: '2026-03-01', due: '2026-03-07T10:30:00Z' });
+
+    const shownDay = await gantt.endDayShownInGrid();
+
+    expect(shownDay).toBe(await gantt.barEndDay());
+  });
+
   it("should save a time the user retypes with a new offset in a TaskNotes Text field's grid cell", async () => {
     const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
     gantt.addTask({ scheduled: '2026-03-08', followUp: '2026-03-08T01:30:00+09:00' });

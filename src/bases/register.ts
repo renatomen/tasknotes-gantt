@@ -1517,12 +1517,15 @@ class ObsidianGanttBasesView extends BasesView {
     const visiblePropIds = this.getVisiblePropertyIds();
     // Resolve each column's render type once: TaskNotes custom field -> Obsidian
     // widget -> Bases value shape. Drives markdown-vs-conventional cell rendering.
+    // One mappings snapshot decides both a column's render type and its editor.
     const userFieldTypes = resolveUserFieldTypes(this.app);
+    const effectiveMappings = this.getEffectiveMappings();
     const resolveRenderType: ResolveRenderType = (propId, valueKind) =>
       resolveCellRenderType(propId, {
         taskNotesFieldType: (key) => userFieldTypes.get(key.toLowerCase()) ?? null,
         obsidianWidget: (name) => getObsidianPropertyWidget(this.app, name),
         valueKind,
+        mappings: effectiveMappings,
       });
     // Snapshot the display locale ONCE per assembly pass and thread it down, so
     // every cell of this pass (matched + fetched) formats dates identically.
@@ -1591,7 +1594,7 @@ class ObsidianGanttBasesView extends BasesView {
       cellData,
       calendarShading,
       rawMappings: viewMappings,
-      effectiveMappings: this.getEffectiveMappings(),
+      effectiveMappings,
       taskNotesFieldType: (key) => userFieldTypes.get(key.toLowerCase()) ?? null,
       roleWritability: controller.getRoleWritability(),
       taskNotesPresent,

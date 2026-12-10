@@ -26,7 +26,7 @@ export interface NoteDates {
 
 type NoteField = keyof NoteDates;
 
-/** The note's TaskNotes custom fields and their types. */
+/** The note's TaskNotes custom field of type Text that no Base mapping reads. */
 const TASKNOTES_TEXT_FIELD = 'followUp';
 
 export interface BaseMapping {
@@ -36,6 +36,10 @@ export interface BaseMapping {
   endByFormula: boolean;
   /** Obsidian types `scheduled` as Text; every other date property is typed Date & time. */
   scheduledIsText: boolean;
+  /** TaskNotes registers `scheduled` as a custom field of type Text, as it does `followUp`. */
+  scheduledIsTaskNotesText: boolean;
+  /** TaskNotes registers `due` as a custom field of type Text, as it does `followUp`. */
+  dueIsTaskNotesText: boolean;
 }
 
 export interface GanttOnNotes {
@@ -77,13 +81,16 @@ const LEADING_DAY = /^\d{4}-\d{2}-\d{2}/;
 export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping): GanttOnNotes {
   const entries: BasesEntry[] = [];
   const frontmatterByPath = new Map<string, NoteDates>();
-  const readBars = async () =>
-    new BasesSource(app, entries, {
-      textProperty: '',
-      startProperty: mapping.startByFormula ? 'formula.start' : 'note.scheduled',
-      endProperty: mapping.endByFormula ? 'formula.end' : 'note.due',
-      progressProperty: '',
-    }).getTasks();
+  const mappings = {
+    textProperty: '',
+    startProperty: mapping.startByFormula ? 'formula.start' : 'note.scheduled',
+    endProperty: mapping.endByFormula ? 'formula.end' : 'note.due',
+    progressProperty: '',
+  };
+  const readBars = async () => new BasesSource(app, entries, mappings).getTasks();
+  const taskNotesTextFields = new Set<string>([TASKNOTES_TEXT_FIELD]);
+  if (mapping.scheduledIsTaskNotesText) taskNotesTextFields.add('scheduled');
+  if (mapping.dueIsTaskNotesText) taskNotesTextFields.add('due');
   const app = {
     metadataCache: {
       getFileCache: (file: { path: string }) => {
@@ -98,9 +105,10 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
       extractor: new BasesDataAdapter(),
       resolveRenderType: (propId, valueKind) =>
         resolveCellRenderType(propId, {
-          taskNotesFieldType: (key) => (key === TASKNOTES_TEXT_FIELD ? { type: 'text' } : null),
+          taskNotesFieldType: (key) => (taskNotesTextFields.has(key) ? { type: 'text' } : null),
           obsidianWidget: (name) => (name === 'scheduled' && mapping.scheduledIsText ? 'text' : 'datetime'),
           valueKind,
+          mappings,
         }),
       dateLocale: GRID_DATE_LOCALE,
       vaultTimeZone: readAppVaultTimeZone(app),

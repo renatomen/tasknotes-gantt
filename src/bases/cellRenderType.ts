@@ -3,8 +3,9 @@
  *
  * Decides how a grid property column renders — as Obsidian markdown (clickable
  * wikilinks, tag pills, emphasis, lists) or via the conventional formatter
- * (dates/numbers/booleans) — by resolving the column's type from three sources
- * in priority order:
+ * (dates/numbers/booleans). A property the view maps to the bar's start or end
+ * always renders as the date the bar draws; any other column's type is
+ * resolved from three sources in priority order:
  *
  *   1. TaskNotes custom-field config (authoritative — the user defines the
  *      field's shape there; also carries editing metadata for the future editor)
@@ -19,6 +20,8 @@
  * @module bases/cellRenderType
  */
 
+import type { FieldMappings } from '../datasource/fieldMappings';
+import { matchMappedFieldRole, type MappedFieldRole } from '../datasource/mappedFieldRole';
 import type { TypedValueKind } from './propertyValues';
 
 /** Editing metadata a TaskNotes custom field carries (surfaced for a later editor). */
@@ -44,7 +47,16 @@ export interface RenderTypeDeps {
   obsidianWidget(propertyName: string): string | null;
   /** The Bases-classified value kind, used only when the first two sources miss. */
   valueKind: TypedValueKind;
+  /** The view's resolved field mappings, the same ones that decide each column's editor. */
+  mappings: FieldMappings;
 }
+
+/**
+ * The roles whose property a bar draws its dates from. Their column gets the
+ * date editor whatever the property's type, so it shows the day that editor
+ * compares a pick against: the day the bar draws.
+ */
+const BAR_DATE_ROLES: readonly MappedFieldRole[] = ['start', 'end'];
 
 /** TaskNotes field types that render as markdown; the rest use conventional formatting. */
 const TASKNOTES_MARKDOWN_TYPES: ReadonlySet<string> = new Set(['text', 'list']);
@@ -71,6 +83,7 @@ export function resolveCellRenderType(propId: string, deps: RenderTypeDeps): Cel
   const name = dot === -1 ? propId : propId.slice(dot + 1);
 
   if (prefix === '' || prefix === 'note') {
+    if (matchMappedFieldRole(name, deps.mappings, BAR_DATE_ROLES)) return { display: 'conventional', tags: false };
     const frontmatter = resolveFrontmatterRenderType(name, deps);
     if (frontmatter) return frontmatter;
   }

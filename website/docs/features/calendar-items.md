@@ -192,9 +192,9 @@ recurring days, and bar dates written as a time with an explicit offset
 follow it: with TaskNotes installed and a vault zone set, the line, each
 occurrence, and such a bar's start or end sit on the vault's day, as in
 TaskNotes' calendar. The grid's date cells show the same day as the bar,
-so picking that day again keeps the note's time. A date property that
-Obsidian types as Text shows the time as written instead, and picking the
-day written there keeps the time too. A date without a time, or a time without an offset,
+so picking that day again keeps the note's time. That holds even when
+Obsidian or TaskNotes types the bar's start or end property as Text: its
+grid cell still shows the bar's day as a date. A date without a time, or a time without an offset,
 keeps its written day. TaskNotes reads its own date fields, so a Base
 that points the dates at a formula reads TaskNotes' scheduled and due
 instead; only without TaskNotes' field settings does a formula date keep
