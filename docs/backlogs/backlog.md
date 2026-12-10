@@ -962,9 +962,21 @@ the first minute after the vault's midnight (00:00:30) loses that day, and
 can then fall outside a window that starts on it; a device whose clock skips
 the hour before its midnight (America/Nuuk) or its midnight hour
 (America/Havana) moves a no-end event to the next day or adds a day to an
-event ending at midnight; and a vault that repeats its midnight hour drops
-the first of the two days (peer review of the controller clock, round 4,
-2026-12-11; acknowledged as rare-trigger). From the same round: a recurring
+event ending at midnight; a vault that repeats its midnight hour drops the
+last occupied day (an America/Havana event from 2026-11-01T03:30Z to
+05:00Z keeps October 31 and loses November 1, because its end reads 00:00
+for the second time); and a vault that skips its midnight hour adds a day
+(an America/Havana event from 2026-03-08T04:30Z to 05:00Z ends at the
+transition, which reads 01:00 on March 8, so March 8 is drawn) (peer review
+of the controller clock, rounds 4 and 5, 2026-12-11; acknowledged as
+rare-trigger). From round 5: two id-less, same-title, no-end single events
+in one feed that a 25-hour vault day puts on the same vault day at the same
+device start time share an identity, so a later sync can move the existing
+row id to the other event (rare; the fix to evaluate is qualifying the
+identity with the instant); and the subscribed-calendar specs read only the
+start day, so a change that dropped a timed event's later days would pass
+them (test-strength; the fix is an end-day read, as the tracked-time specs
+have). From round 4: a recurring
 external series with two occurrences on one vault day that the device clock
 splits across its midnight orders them by device time, so appending the
 later occurrence can change the row's id qualifier, title and colour
