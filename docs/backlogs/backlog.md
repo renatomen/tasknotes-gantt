@@ -1006,14 +1006,9 @@ clock only when it redraws, so the line stays on the old day past midnight
 until the next redraw (the device clock behaved the same before U1).
 The docs state this under
 `#verified-tasknotes-version`. The Gantt now hands TaskNotes' task menu the
-clicked occurrence's day as `targetDate`, which the menu's occurrence-note
-action follows. TaskNotes 5.2.0's public `api.ui.taskMenu.show` does not
-forward `occurrenceDate`, so Complete and Skip in that menu still use
-TaskNotes' own date resolution, not the occurrence the user clicked, and the
-vault time zone can change the date that resolution picks. The fix is
-upstream: ask TaskNotes to accept `occurrenceDate` in its public menu API,
-then pass it; check TaskNotes' source for each action's date rule at that
-time rather than relying on a copy here. A Gantt drag can also go wrong under a vault zone: the Gantt
+clicked occurrence's day as `targetDate`; what the menu still does with its
+own day has its own entry, "TaskNotes' public task menu takes no
+`occurrenceDate`". A Gantt drag can also go wrong under a vault zone: the Gantt
 writes a date-only value, but TaskNotes reads the task's previous timed
 `scheduled` value as its vault-zone day when it decides whether the drag
 moved the occurrence. When that day equals the new date, TaskNotes records no
@@ -2912,3 +2907,26 @@ enforces `non_fast_forward` on `~ALL`, so dependabot's rebase/recreate force-pus
 the ruleset gains a `dependabot/**` bypass actor for non-fast-forward (a security-settings decision,
 not an agent's), or routine dependabot PRs should be expected to be recreated manually — which is what
 PR #543 did for the security set.
+
+### P2 — TaskNotes' public task menu takes no `occurrenceDate`, so Complete and Skip ignore the clicked occurrence (2026-12-11)
+
+The Gantt hands TaskNotes' task menu the clicked occurrence's day as
+`targetDate`, and the menu's occurrence-note item follows it. TaskNotes 5.2.0's
+public `api.ui.taskMenu.show` builds its menu from `taskPath`, `event`,
+`targetDate`, `promoteOccurrenceControls` and `onUpdate` only, while its
+Complete and Skip items read `occurrenceDate`. So those items use TaskNotes'
+own date resolution, not the occurrence the user clicked, and the vault time
+zone can change the date that resolution picks. The fix is upstream: ask
+TaskNotes to accept `occurrenceDate` in its public menu API, then pass it.
+Check TaskNotes' source for each action's date rule at that time rather than
+relying on a copy here.
+
+A related parity gap, from the layer-one review of the time-zone plan's U4
+(2026-12-11): TaskNotes' own calendar opens the menu with
+`promoteOccurrenceControls` set for recurring tasks, and the public API
+forwards that option, but the Gantt does not pass it. Without it, a task
+recurring from its completion (`recurrence_anchor: completion`) has its
+occurrence-note item use the task's `scheduled` day instead of the clicked
+occurrence. Passing it also changes the menu's layout, so evaluate it with
+the upstream change. Source:
+`docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md` (U4).
