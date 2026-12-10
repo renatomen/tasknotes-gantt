@@ -1041,7 +1041,21 @@ own property in the grid, the bar keeps the device's day while the cell
 shows the vault day, so picking the bar's day in that cell saves it
 date-only (rare setup); and no spec reads the cell's displayed text or the
 due cell, so the specs pin the stored day the text and the end edge derive
-from, not the text itself.
+from, not the text itself. From the peer review of the same change (round
+1), four rare-trigger residuals. Two share one root, the bar and the cell
+reading different inputs in one pass (the fix to evaluate is building both
+from one snapshot, the metadata cache and one zone read): a note whose offset
+time was just edited outside the grid can show its new vault day on the bar
+while the cell, read from the Bases entry that still lags the metadata cache,
+shows the old one, so picking the bar's day in that moment saves it date-only
+over the new time; and a vault zone changed between the controller's task
+read and the cell assembly of the same pass puts the bar and the cell on
+different zones' days, with the same effect. The other two: a TaskNotes text
+field holding an offset time is shown as a vault wall-clock date, so retyping
+it as the same instant written for the vault wall clock compares equal and
+is dropped; and a grid sort on a date column orders two offset times inside a
+vault fall-back hour by their rebuilt wall times, reversing them, as the
+sibling-order residual above does for bars.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
