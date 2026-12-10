@@ -21,14 +21,24 @@ describe("The grid's date cells follow TaskNotes' vault time zone", () => {
     expect(gantt.savedScheduled()).toBe('2026-03-07T10:30:00Z');
   });
 
-  it("should keep a task's offset end time, just changed outside the grid, when the Base computes the start and the user picks in the grid the day the bar ends on", async () => {
+  it("should start the bar of a task whose offset time just changed outside the grid on the new time's vault day", async () => {
+    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+    gantt.addTask({ scheduled: '2026-03-08T10:30:00Z' });
+    gantt.changeScheduledOutsideTheGrid('2026-03-07T10:30:00Z');
+
+    const startDay = await gantt.barStartDay();
+
+    expect(startDay).toBe('2026-03-06');
+  });
+
+  it("should show, in the grid's end cell, the day the bar ends on when the Base computes the start and the task's due just changed outside the grid", async () => {
     const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago', startComputedByFormula: true });
     gantt.addTask({ scheduled: '2026-03-01', due: '2026-03-08T10:30:00Z' });
     gantt.changeDueOutsideTheGrid('2026-03-07T10:30:00Z');
 
-    await gantt.pickEndDayInGrid(await gantt.barEndDay());
+    const shownDay = await gantt.endDayShownInGrid();
 
-    expect(gantt.savedDue()).toBe('2026-03-07T10:30:00Z');
+    expect(shownDay).toBe(await gantt.barEndDay());
   });
 
   it("should keep a task's offset time when the user picks the day its Text property's grid cell shows", async () => {

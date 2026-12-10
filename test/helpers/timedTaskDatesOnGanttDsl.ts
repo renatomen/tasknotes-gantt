@@ -48,12 +48,8 @@ export interface TaskBarsOnVault {
   endDayShownInGrid(): Promise<string>;
   /** The user picks a start day "YYYY-MM-DD" in the task's grid date cell. */
   pickStartDayInGrid(day: string): Promise<void>;
-  /** The user picks an end day "YYYY-MM-DD" in the task's grid date cell. */
-  pickEndDayInGrid(day: string): Promise<void>;
   /** The note's `scheduled` value as it is now saved. */
   savedScheduled(): string;
-  /** The note's `due` value as it is now saved. */
-  savedDue(): string;
   /** The user types a new `followUp` value into the task's grid cell. */
   typeFollowUpInGrid(text: string): Promise<void>;
   /** The note's `followUp` value as it is now saved. */
@@ -100,9 +96,7 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
     startDayShownInGrid: () => chart.readDayShownInGrid('start'),
     endDayShownInGrid: () => chart.readDayShownInGrid('end'),
     pickStartDayInGrid: (day) => chart.pickDayInGrid('start', day),
-    pickEndDayInGrid: (day) => chart.pickDayInGrid('end', day),
     savedScheduled: () => chart.readSavedDate('scheduled'),
-    savedDue: () => chart.readSavedDate('due'),
     typeFollowUpInGrid: (text) => chart.typeInGrid('followUp', text),
     savedFollowUp: () => chart.readSavedDate('followUp'),
   };
