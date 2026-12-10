@@ -957,11 +957,7 @@ differently from the Base's own sort. A task date the TaskNotes API hands
 over as a Date object (its type allows one; TaskNotes writes strings) keeps
 the device day. Offset spellings the host date parser reads but the
 offset check does not (a spaced "z", "UTC", "GMT+0100", a two-digit "+01")
-also keep the device day. From round 3: the grid's date cell still shows and
-compares the device day, so picking the bar's displayed vault day is read as
-a change and rewrites an offset time as that day without its time and offset,
-with no visible sign (peer round 7 rated this P0; the planned next unit, the
-grid date cell on the vault day, fixes it); a
+also keep the device day. From round 3: a
 vault zone that changes while a mount is still loading its tasks seeds the
 entry signature with the new zone, so unchanged entries keep the old zone's
 days until a data change; the sibling-order residual above also reverses two
@@ -1023,7 +1019,14 @@ final gate: outside-the-Base children are projected before the relationship
 index caches them, and a Bases refresh reuses that index, so after a vault
 zone change a parent can move to the new zone's day while its child keeps the
 old one until the next TaskNotes event (the fix to evaluate is marking
-enrichment dirty when the zone changes).
+enrichment dirty when the zone changes). From round 9: when start and end are both
+mapped to the same property, an ancestor extend also writes only the grown
+edge, the same shared-target residual as the resize above; property-based
+calendar events still place an offset-carrying time on the device's day,
+because their source reads the day without the vault zone (the planned
+time-entries unit covers them); and every vault-day spec writes its offset
+as Z or +00:00, so no spec pins that a nonzero offset changes the vault day
+(test-strength gap; the fix is a spec with a nonzero offset).
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
