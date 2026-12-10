@@ -1,0 +1,147 @@
+import { browser, $ } from "@wdio/globals";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
+import { waitUntilOrExplain } from "./waitReady";
+
+/**
+ * Protocol driver for opening TaskNotes' task menu from the Gantt in real
+ * Obsidian. TaskNotes is outside the system under test, so its menu is
+ * replaced by a recorder that keeps what the Gantt asked for. TaskNotes 5.2
+ * reads a menu's `targetDate` as a calendar day through its UTC fields
+ * (`formatDateForStorage`), so that is the day this driver reports. Code
+ * inside `executeObsidian` runs in the page, so it cannot call this module's
+ * functions.
+ */
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const FIXTURE_VAULT = path.resolve(__dirname, "../../vaults/gantt-task-menu");
+const SCRATCH_VAULT = path.join(os.tmpdir(), "og-task-menu-e2e");
+const GANTT_BASE = "TaskMenu.base";
+const RECURRING_TASK = "Recurring.md";
+const LOAD_TIMEOUT_MS = 90000;
+const SETTLE_TIMEOUT_MS = 15000;
+const MS_PER_DAY = 86_400_000;
+
+function occurrenceSelector(day: string): string {
+  return `.og-bases-gantt .wx-bar[data-id$="${RECURRING_TASK}"] .og-instance[data-og-instance="${day}"]`;
+}
+
+function compactDay(day: string): string {
+  return day.replaceAll("-", "");
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / MS_PER_DAY);
+}
+
+/** A one-day task note recurring every day from `from` through `to`. */
+export function taskRecurringDaily(from: string, to: string): string {
+  const count = daysBetween(from, to) + 1;
+  if (count < 1) throw new Error(`a task cannot recur from ${from} to the earlier ${to}`);
+  return [
+    "---",
+    "tags: [task]",
+    `scheduled: ${from}`,
+    `due: ${from}`,
+    `recurrence: DTSTART:${compactDay(from)};FREQ=DAILY;COUNT=${count}`,
+    "---",
+    "",
+  ].join("\n");
+}
+
+export function prepareScratchVault(recurringTask: string): void {
+  fs.rmSync(SCRATCH_VAULT, { recursive: true, force: true });
+  fs.cpSync(FIXTURE_VAULT, SCRATCH_VAULT, { recursive: true });
+  fs.writeFileSync(path.join(SCRATCH_VAULT, RECURRING_TASK), recurringTask, "utf8");
+}
+
+export async function launchScratchVault(): Promise<void> {
+  await browser.reloadObsidian({ vault: SCRATCH_VAULT, plugins: ["tasknotes-gantt", "tasknotes"] });
+  await browser.executeObsidian(async ({ app }) => {
+    const plugins = (app as unknown as {
+      internalPlugins?: {
+        getPluginById?: (id: string) => { enabled?: boolean } | undefined;
+        enablePluginAndSave?: (id: string) => Promise<void>;
+      };
+    }).internalPlugins;
+    const bases = plugins?.getPluginById?.("bases");
+    if (bases && !bases.enabled) await plugins?.enablePluginAndSave?.("bases");
+  });
+  await waitUntilOrExplain(
+    async () =>
+      browser.executeObsidian(async ({ app }) => {
+        const tasknotes = (app as unknown as {
+          plugins: { getPlugin(id: string): { api?: { lifecycle?: { ready?: () => Promise<void> } } } | null };
+        }).plugins.getPlugin("tasknotes");
+        if (!tasknotes?.api) return false;
+        await tasknotes.api.lifecycle?.ready?.();
+        return true;
+      }),
+    () => "TaskNotes' API did not become ready",
+    { timeout: LOAD_TIMEOUT_MS },
+  );
+}
+
+/** Opens the Gantt afresh and waits until the occurrence on `day` is drawn. */
+export async function openGantt(day: string): Promise<void> {
+  await browser.executeObsidian(async ({ app }, basePath) => {
+    app.workspace.detachLeavesOfType("bases");
+    const file = app.vault.getAbstractFileByPath(basePath);
+    if (file) await app.workspace.getLeaf(true).openFile(file as never);
+  }, GANTT_BASE);
+  await waitUntilOrExplain(
+    async () => $(occurrenceSelector(day)).isExisting(),
+    () => `the Gantt on ${GANTT_BASE} drew no occurrence of ${RECURRING_TASK} on ${day}`,
+    { timeout: LOAD_TIMEOUT_MS },
+  );
+}
+
+/** Replaces TaskNotes' task menu with a recorder of the day each request carries. */
+export async function recordTaskMenuRequests(): Promise<void> {
+  const replaced = await browser.executeObsidian(({ app }) => {
+    const taskMenu = (app as unknown as {
+      plugins: { getPlugin(id: string): { api?: { ui?: { taskMenu?: { show?: unknown } } } } | null };
+    }).plugins.getPlugin("tasknotes")?.api?.ui?.taskMenu;
+    if (!taskMenu) return false;
+    const requests: Array<{ targetDate: string | null }> = [];
+    (window as unknown as { ogTaskMenuRequests: typeof requests }).ogTaskMenuRequests = requests;
+    const recorder = async (options: { targetDate?: Date }): Promise<void> => {
+      requests.push({ targetDate: options.targetDate instanceof Date ? options.targetDate.toISOString() : null });
+    };
+    taskMenu.show = recorder;
+    return taskMenu.show === recorder;
+  });
+  if (!replaced) throw new Error("TaskNotes offers no task menu to record");
+}
+
+type TaskMenuRequest = { targetDate: string | null };
+
+function recordedTaskMenuRequests(): Promise<TaskMenuRequest[]> {
+  return browser.execute(
+    () => (window as unknown as { ogTaskMenuRequests?: TaskMenuRequest[] }).ogTaskMenuRequests ?? [],
+  );
+}
+
+/** Opens the task menu on the occurrence drawn on `day`, and passes only once TaskNotes was asked to show it. */
+export async function openTaskMenuOnOccurrence(day: string): Promise<void> {
+  const asked = (await recordedTaskMenuRequests()).length;
+  const occurrence = $(occurrenceSelector(day));
+  await occurrence.scrollIntoView({ block: "center", inline: "center" });
+  await occurrence.click({ button: "right" });
+  await waitUntilOrExplain(
+    async () => (await recordedTaskMenuRequests()).length > asked,
+    () => `opening the menu on the ${day} occurrence never asked TaskNotes to show its task menu`,
+    { timeout: SETTLE_TIMEOUT_MS },
+  );
+}
+
+/** The UTC day of the last menu request's `targetDate`, or null when it carried none. */
+export async function readTaskMenuDay(): Promise<string | null> {
+  const requests = await recordedTaskMenuRequests();
+  if (requests.length === 0) throw new Error("TaskNotes was never asked to show its task menu");
+  const targetDate = requests[requests.length - 1]?.targetDate ?? null;
+  return targetDate === null ? null : targetDate.slice(0, 10);
+}
