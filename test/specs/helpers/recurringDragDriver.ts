@@ -36,9 +36,14 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / MS_PER_DAY);
 }
 
+function dayAfter(day: string): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + MS_PER_DAY).toISOString().slice(0, 10);
+}
+
 /**
  * A task note recurring every day from `from` through `to`, scheduled at the
- * instant `scheduledAt` and due on the day that instant is written on.
+ * instant `scheduledAt` and due the day after the one that instant is written
+ * on, so its bar spans its scheduled day whichever zone places it.
  */
 export function taskRecurringDailyAt(from: string, to: string, scheduledAt: string): string {
   const count = daysBetween(from, to) + 1;
@@ -47,7 +52,7 @@ export function taskRecurringDailyAt(from: string, to: string, scheduledAt: stri
     "---",
     "tags: [task]",
     `scheduled: ${scheduledAt}`,
-    `due: ${scheduledAt.slice(0, 10)}`,
+    `due: ${dayAfter(scheduledAt.slice(0, 10))}`,
     `recurrence: DTSTART:${compactDay(from)};FREQ=DAILY;COUNT=${count}`,
     "---",
     "",
@@ -101,6 +106,19 @@ export async function openGantt(): Promise<void> {
   );
 }
 
+/** TaskNotes can open a starter note in a fresh vault after the Gantt mounts; this puts the Gantt back in front. */
+async function bringGanttToFront(): Promise<void> {
+  await browser.executeObsidian(({ app }) => {
+    const leaf = app.workspace.getLeavesOfType("bases")[0];
+    if (leaf) app.workspace.setActiveLeaf(leaf, { focus: true });
+  });
+  await waitUntilOrExplain(
+    async () => $(BAR_SELECTOR).isDisplayed(),
+    () => `the Gantt on ${GANTT_BASE} does not show the bar of ${RECURRING_TASK}`,
+    { timeout: SETTLE_TIMEOUT_MS },
+  );
+}
+
 async function readRecordedTask(): Promise<RecordedTask> {
   return await browser.executeObsidian(async ({ app }, taskPath) => {
     const tasks = (app as unknown as {
@@ -119,6 +137,7 @@ async function readRecordedTask(): Promise<RecordedTask> {
 export async function moveTaskByDays(days: number): Promise<void> {
   const before = await readRecordedTask();
   if (before.scheduled === null) throw new Error(`TaskNotes holds no scheduled value for ${RECURRING_TASK}`);
+  await bringGanttToFront();
   await $(BAR_SELECTOR).scrollIntoView({ block: "center", inline: "center" });
   await browser.execute(performGanttGesture, { notePath: RECURRING_TASK, edge: "move" as const, days });
   let after = before;

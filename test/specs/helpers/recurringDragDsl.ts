@@ -1,5 +1,5 @@
+import { readDeviceDay } from "../../helpers/deviceDay";
 import * as driver from "./recurringDragDriver";
-import { isWestOfDevice } from "./taskMenuDriver";
 import { setVaultTimeZone } from "./todayLineDriver";
 
 /**
@@ -19,18 +19,27 @@ export interface TimedRecurringTask {
   recursDaily: { from: string; to: string };
   /** An instant with an offset, such as "2026-03-11T06:00:00Z". */
   scheduledAt: string;
-  /** TaskNotes' vault time zone (an IANA name), west of this device; none by default. */
-  vaultTimeZoneWestOfDevice?: string;
+  /**
+   * TaskNotes' vault time zone (an IANA name). It must put `scheduledAt` on
+   * another day than this device does, or the spec could not tell the vault's
+   * day from the device's.
+   */
+  vaultTimeZone: string;
+}
+
+function vaultDayOf(instantIso: string, zone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(new Date(instantIso));
 }
 
 export async function openGanttWithTimedRecurringTask(task: TimedRecurringTask): Promise<GanttWithTimedRecurringTask> {
+  const zone = task.vaultTimeZone;
+  if (vaultDayOf(task.scheduledAt, zone) === readDeviceDay(task.scheduledAt)) {
+    throw new Error(`${zone} puts ${task.scheduledAt} on this device's day, so the spec cannot tell the two apart`);
+  }
   driver.prepareScratchVault(driver.taskRecurringDailyAt(task.recursDaily.from, task.recursDaily.to, task.scheduledAt));
   await driver.launchScratchVault();
-  const zone = task.vaultTimeZoneWestOfDevice;
-  if (zone) {
-    if (!isWestOfDevice(zone, task.recursDaily.from)) throw new Error(`${zone} is not west of this device's time zone`);
-    await setVaultTimeZone(zone);
-  }
+  await setVaultTimeZone(zone);
   await driver.openGantt();
   return {
     moveTheTaskByDays: (days) => driver.moveTaskByDays(days),

@@ -6,4 +6,4 @@ due: 2026-03-31
 
 # Span
 
-Holds the chart open across March, so every occurrence of a March task is in view.
+Keeps the timeline spanning March, so the recurring task's bar has room to move a day either way.
