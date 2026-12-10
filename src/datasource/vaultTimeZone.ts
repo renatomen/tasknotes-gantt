@@ -4,6 +4,7 @@
  */
 import { calendarInstantToDate } from '@tasknotes/model/calendar';
 import { asRecord } from './calendarItems/types';
+import { noteFrontmatterKey } from './dateFieldMapping';
 import { carriesUtcOffset } from './dateValue';
 
 const TASKNOTES_PLUGIN_ID = 'tasknotes';
@@ -39,6 +40,19 @@ export function toVaultWallClock(instant: Date, zone: string): Date {
  */
 export function placeTaskDateOnVaultDay(date: Date | null, written: unknown, zone: string | undefined): Date | null {
   return date !== null && zone !== undefined && carriesUtcOffset(written) ? toVaultWallClock(date, zone) : date;
+}
+
+/**
+ * A date read from `property` placed by {@link placeTaskDateOnVaultDay} when the
+ * property is the note's own frontmatter; a computed value keeps its local day.
+ */
+export function placeNoteDateOnVaultDay(
+  property: string,
+  date: Date | null,
+  written: unknown,
+  zone: string | undefined,
+): Date | null {
+  return noteFrontmatterKey(property) === null ? date : placeTaskDateOnVaultDay(date, written, zone);
 }
 
 /** The running TaskNotes plugin's vault zone, found through Obsidian's plugin registry. */

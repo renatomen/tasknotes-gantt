@@ -21,8 +21,7 @@
 import type { Branded } from '../brandedValue';
 import type { PaletteGlyph } from '../datasource/types';
 import { paletteGlyphKey } from '../datasource/taskNotesIconState';
-import { noteFrontmatterKey } from '../datasource/dateFieldMapping';
-import { placeTaskDateOnVaultDay } from '../datasource/vaultTimeZone';
+import { placeNoteDateOnVaultDay } from '../datasource/vaultTimeZone';
 import { buildCellMarkdownSource } from './cellMarkdownSource';
 import type { CellRenderType } from './cellRenderType';
 import { formatPropertyValue } from './propertyFormat';
@@ -162,7 +161,7 @@ export function buildCellData(
     const typed: Record<string, TypedValue> = {};
     for (const propId of visiblePropIds) {
       const raw = extractor.extractValue(entry, propId);
-      const tv = placeNoteDateOnVaultDay(classifyTypedValue(raw), raw, propId, vaultTimeZone);
+      const tv = placeDateCellOnVaultDay(classifyTypedValue(raw), raw, propId, vaultTimeZone);
       typed[propId] = tv;
       renders[propId] = withStoredText(
         buildCellRender(raw, tv, resolveRenderType(propId, tv.kind), dateLocale),
@@ -175,15 +174,15 @@ export function buildCellData(
   return toCellData({ cellRenders, propertyValues, dateLocale });
 }
 
-/** A note's date cell shows the day its bar uses; computed values keep their local day. */
-function placeNoteDateOnVaultDay(
+/** A date cell shows the day a bar reading the same property would use. */
+function placeDateCellOnVaultDay(
   typed: TypedValue,
   raw: unknown,
   propId: string,
   vaultTimeZone: string | undefined,
 ): TypedValue {
-  if (typed.kind !== 'date' || noteFrontmatterKey(propId) === null) return typed;
-  return { kind: 'date', value: placeTaskDateOnVaultDay(typed.value as Date, raw, vaultTimeZone) };
+  if (typed.kind !== 'date') return typed;
+  return { kind: 'date', value: placeNoteDateOnVaultDay(propId, typed.value as Date, raw, vaultTimeZone) };
 }
 
 /** Keep the extracted string on the descriptor. Display classification can drop it. */
