@@ -150,7 +150,10 @@ export function openGanttOnNotes(taskNotesPlugin: unknown, mapping: BaseMapping)
         },
         {
           // TaskNotes saves a picked date as its calendar day.
-          applyAndPersist: (_instanceId, _columnId, value) => {
+          applyAndPersist: (savedPath, savedColumnId, value) => {
+            if (savedPath !== entry.file.path || savedColumnId !== columnId) {
+              throw new Error(`The grid saved the picked ${field} day to ${savedColumnId} of ${savedPath}`);
+            }
             if (!(value instanceof Date)) throw new Error(`The grid saved ${String(value)} as the ${field} date`);
             const frontmatter = frontmatterByPath.get(entry.file.path);
             if (frontmatter) frontmatter[field] = toYmd(value);
