@@ -1058,9 +1058,13 @@ took an edit but before the Base replaced its entry records the new cache
 signature while reading the old entry, so when the Base catches up the
 signature is unchanged, the controller reuses the stale task, and the bar keeps
 the old day until another change forces a re-read (the fix to evaluate is a
-signature that reads the snapshot the bar reads). In a row the grid shows a
-fresh note cell beside a Base-computed formula cell for that moment; and with
-TaskNotes as the source the bar reads TaskNotes' task while the cell reads the
+signature that reads the snapshot the bar reads). The mount has a variant of
+the same reuse (peer round 2, raised as P0): the mount reads the bar's tasks
+and only then seeds the entry signature from the metadata cache, so an edit
+that lands between the two is recorded as already seen, and the next refresh
+reuses the task read before it, leaving the bar on the old day until another
+change forces a re-read (fix to evaluate: seed the signature before the first
+task read). With TaskNotes as the source the bar reads TaskNotes' task while the cell reads the
 metadata cache, so for the moment between TaskNotes' event and Obsidian's
 re-parse the two can differ the other way (self-correcting on the next
 refresh). The second remains (the
