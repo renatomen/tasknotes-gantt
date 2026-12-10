@@ -35,4 +35,34 @@ describe('A matched row read for the grid', () => {
 
     expect(adapter.extractValue(row, 'note.hours')).toBe(2);
   });
+
+  it("should read the bar's end as the note holds it now", () => {
+    const { entry, metadataCache } = noteChangedOutsideTheGrid(
+      { due: '2026-03-08T10:30:00Z' },
+      { due: '2026-03-07T10:30:00Z' },
+    );
+
+    const row = readMatchedRow(entry, { metadataCache, mappings: NOTE_BAR_DATES });
+
+    expect(adapter.extractValue(row, 'note.due')).toBe('2026-03-07T10:30:00Z');
+  });
+
+  it("should show no start for a bar whose start was just removed from the note, though the Base still holds it", () => {
+    const { entry, metadataCache } = noteChangedOutsideTheGrid({ scheduled: '2026-03-08T10:30:00Z' }, {});
+
+    const row = readMatchedRow(entry, { metadataCache, mappings: NOTE_BAR_DATES });
+
+    expect(adapter.extractValue(row, 'note.scheduled')).toBeNull();
+  });
+
+  it("should leave the Base's own copy of the note as the Base holds it", () => {
+    const { entry, metadataCache } = noteChangedOutsideTheGrid(
+      { scheduled: '2026-03-08T10:30:00Z' },
+      { scheduled: '2026-03-07T10:30:00Z' },
+    );
+
+    readMatchedRow(entry, { metadataCache, mappings: NOTE_BAR_DATES });
+
+    expect(adapter.extractValue(entry, 'note.scheduled')).toBe('2026-03-08T10:30:00Z');
+  });
 });
