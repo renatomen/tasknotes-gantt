@@ -973,7 +973,10 @@ way, so on that night the placeholder bar of a task with no dates also starts
 a day late: an America/Nuuk device with a UTC vault at 2027-03-27T23:30Z puts
 it on March 28, peer review of the controller clock, 2026-12-11; the fix to
 evaluate is handing the controller the vault's calendar day rather than a
-rebuilt instant); and an idle chart reads the
+rebuilt instant; independently of the vault zone, the placeholder's
+inclusive end is built at device-local 23:59:59.999, which that Nuuk night
+skips, so a one-day placeholder spans two days, pre-existing, peer review of
+the controller clock round 2); and an idle chart reads the
 clock only when it redraws, so the line stays on the old day past midnight
 until the next redraw (the device clock behaved the same before U1).
 The docs state this under
