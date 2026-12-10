@@ -36,6 +36,10 @@ export interface TimedTask {
 
 export interface TaskBarsOnVault {
   addTask(task: TimedTask): void;
+  /** The user changes the task's `scheduled` in the note itself; the Base has not caught up yet. */
+  changeScheduledOutsideTheGrid(scheduled: string): void;
+  /** The user changes the task's `due` in the note itself; the Base has not caught up yet. */
+  changeDueOutsideTheGrid(due: string): void;
   barStartDay(): Promise<string>;
   barEndDay(): Promise<string>;
   /** The day "YYYY-MM-DD" the task's grid start cell shows. */
@@ -48,6 +52,8 @@ export interface TaskBarsOnVault {
   savedScheduled(): string;
   /** The user types a new `followUp` value into the task's grid cell. */
   typeFollowUpInGrid(text: string): Promise<void>;
+  /** The user changes `followUp` in the task's grid cell, and the note saves it as typed. */
+  changeFollowUpInGrid(text: string): Promise<void>;
   /** The note's `followUp` value as it is now saved. */
   savedFollowUp(): string;
 }
@@ -85,6 +91,8 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
   return {
     addTask: (task) =>
       chart.addNote({ scheduled: task.scheduled, due: task.due ?? DEFAULT_DUE, followUp: task.followUp }),
+    changeScheduledOutsideTheGrid: (scheduled) => chart.changeNoteOutsideTheGrid('scheduled', scheduled),
+    changeDueOutsideTheGrid: (due) => chart.changeNoteOutsideTheGrid('due', due),
     barStartDay: () => chart.readBarDay('start'),
     barEndDay: () => chart.readBarDay('end'),
     startDayShownInGrid: () => chart.readDayShownInGrid('start'),
@@ -92,6 +100,7 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
     pickStartDayInGrid: (day) => chart.pickDayInGrid('start', day),
     savedScheduled: () => chart.readSavedDate('scheduled'),
     typeFollowUpInGrid: (text) => chart.typeInGrid('followUp', text),
+    changeFollowUpInGrid: (text) => chart.changeInGrid('followUp', text),
     savedFollowUp: () => chart.readSavedDate('followUp'),
   };
 }

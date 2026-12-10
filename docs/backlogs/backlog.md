@@ -1029,8 +1029,11 @@ as Z or +00:00, so no spec pins that a nonzero offset changes the vault day
 (test-strength gap; the fix is a spec with a nonzero offset).
 From layer-one review of the grid date cell on the vault day (2026-12-10):
 the register.ts wiring that hands the vault zone to the grid's cell data has
-no test that fails when it is removed (the acceptance spec supplies the
-zone through its driver; same untested-glue class as the signature wiring
+no test that fails when it is removed, nor has the wiring added 2026-12-11
+that hands it the bar's snapshot, the metadata cache and the view's mappings
+to buildMatchedCellData (peer round 3 of that change raised it as P1: revert
+the call to buildCellData and every spec stays green). Both are supplied by
+the acceptance spec's driver, not by register.ts (same untested-glue class as the signature wiring
 above, and the fix to evaluate is one shared factory for the per-pass cell
 context, which the one-snapshot unit below builds anyway; peer round 2
 raised it again, and its other half, a driver whose save ignored the row
@@ -1039,15 +1042,49 @@ own property in the grid, the bar keeps the device's day while the cell
 shows the vault day, so picking the bar's day in that cell saves it
 date-only (rare setup). From the peer review of the same change (round
 1), four rare-trigger residuals (the maintainer accepted deferring all four
-on 2026-12-10; the first two are the next unit's fix). Two share one root, the bar and the cell
-reading different inputs in one pass (the fix to evaluate is building both
-from one snapshot, the metadata cache and one zone read): a note whose offset
-time was just edited outside the grid can show its new vault day on the bar
-while the cell, read from the Bases entry that still lags the metadata cache,
-shows the old one, so picking the bar's day in that moment saves it date-only
-over the new time; and a vault zone changed between the controller's task
-read and the cell assembly of the same pass puts the bar and the cell on
-different zones' days, with the same effect. The other two: a TaskNotes text
+on 2026-12-10). Two shared one root, the bar and the cell
+reading different inputs in one pass. The first is fixed (2026-12-11): the
+grid now reads each matched row from the snapshot its bar's dates come from
+(Obsidian's metadata cache, or the Base's entry when the Base computes a bar
+edge), so the two read the note the same way. Left from that fix: the bar's
+dates are read when the controller reads its tasks, which a refresh can reuse,
+while the cells are read again in every pass, so an edit made outside the grid
+between the two reads (within a refresh, or while cached tasks are reused)
+still shows a bar and its cell on different days until the next re-read, and a
+pick of the bar's day in that moment saves it date-only (peer round 1 of this
+fix, raised as P0; transient, since the edit itself triggers the re-read; the
+fix to evaluate is the next unit's: build the cells from the values the bar was
+read from, with the vault zone of that read). In a view that computes a bar
+edge both still read the Base's entry, as before, and that view has a
+pre-existing persistent case: a refresh that runs after the metadata cache
+took an edit but before the Base replaced its entry records the new cache
+signature while reading the old entry, so when the Base catches up the
+signature is unchanged, the controller reuses the stale task, and the bar keeps
+the old day until another change forces a re-read (the fix to evaluate is a
+signature that reads the snapshot the bar reads). The mount has a variant of
+the same reuse (peer round 2, raised as P0): the mount reads the bar's tasks
+and only then seeds the entry signature from the metadata cache, so an edit
+that lands between the two is recorded as already seen, and the next refresh
+reuses the task read before it, leaving the bar on the old day until another
+change forces a re-read (fix to evaluate: seed the signature before the first
+task read). Within a row, only the bar's start and end cells read the
+metadata cache: every other column, formulas included, stays on the Base's
+entry, so while the Base lags an outside edit a formula computed over the
+bar's date (a duration, an overdue flag) still shows the old date's result
+beside a date cell showing the new one (accepted so that a date cell shows
+its bar's day; self-correcting when the Base re-emits). The same lag
+reaches a second grid edit: a non-date cell's stored value is the Base's
+copy, so a user who changes a Text field in the grid and types the first
+value back before the Base re-reads the note has the second edit read as no
+change and dropped (the acceptance driver assumes the Base re-reads first;
+unmeasured in the running app). With TaskNotes as the source the bar reads TaskNotes' task while the cell reads the
+metadata cache, so for the moment between TaskNotes' event and Obsidian's
+re-parse the two can differ the other way (self-correcting on the next
+refresh). The second remains (the
+fix to evaluate is one zone read per pass for both): a vault zone changed
+between the controller's task read and the cell assembly of the same pass
+(or since cached tasks were read) puts the bar and the cell on different
+zones' days, so picking the bar's day in the cell saves it date-only. The other two: a TaskNotes text
 field holding an offset time compares by the instant it names (since peer
 round 3's fix, as before the vault-day change), so retyping the same
 instant in another spelling compares equal and is dropped (since the grid
@@ -1105,6 +1142,13 @@ writes it date-only (pre-existing: a mapped start already got the date
 editor); and a bar date column now renders every row conventionally, so a
 row whose start holds a wikilink the bar cannot read shows the link's text
 without the link.
+From peer round 6 (2026-12-11), two more: a frontmatter key literally named
+like a formula mapping (a note property called `formula.deadline` when the
+bar's end maps to the formula `deadline`) matches the bar-date render rule
+and renders as the bar's date (rare naming); and the specs whose offset is
++09:00 read the grid's shown day back and pick it, instead of asserting the
+literal day, so a cell that showed a wrong day the editor agreed with would
+still pass (test-strength gap; the fix is to assert the literal vault day).
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
