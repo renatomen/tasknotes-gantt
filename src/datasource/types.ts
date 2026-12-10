@@ -25,9 +25,13 @@ export interface SourceTask {
   path: string;
   /** Display text (task name). */
   text: string;
-  /** Start date, or `null` when unscheduled. */
+  /**
+   * Start date, or `null` when unscheduled. With a TaskNotes vault time zone, an
+   * offset-carrying date is a vault wall-clock Date on the device-local day grid
+   * (see `toVaultWallClock`), not the real instant.
+   */
   start: Date | null;
-  /** End/due date, or `null` when unscheduled. */
+  /** End/due date, or `null` when unscheduled; placed like {@link start}. */
   end: Date | null;
   /** Progress percentage 0–100, or `null` when unknown. */
   progress: number | null;

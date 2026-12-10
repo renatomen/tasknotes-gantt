@@ -176,7 +176,7 @@ The union contract with the TaskNotes calendar: with equivalent toggles set, the
 A display-time affordance that shows or hides an active item source immediately — keyboard operable, per view, without a settings round-trip. The clutter control that lets flat event rows replace a grouping hierarchy.
 
 ### Floating time
-A stored datetime with no timezone (all TaskNotes-native date fields), interpreted per RFC 5545 as "this wall-clock time wherever the observer currently is". The gantt attributes floating values to the observer's local day, matching calendar behavior; a zone-carrying DATE-TIME (ICS UTC, offset-stamped time entries and task dates) is an absolute instant, placed on TaskNotes' vault day when TaskNotes sets a vault time zone (task dates and recurring days today) and converted to local time otherwise.
+A stored datetime with no timezone (how TaskNotes writes its date fields unless a value names an offset), interpreted per RFC 5545 as "this wall-clock time wherever the observer currently is". The gantt attributes floating values to the observer's local day, matching calendar behavior. A value written with an explicit offset (ICS UTC, offset-stamped time entries and task dates) is an absolute instant: it lands on TaskNotes' vault day where the Gantt follows TaskNotes' vault time zone (the website's TaskNotes-version section lists where), and on the local day otherwise.
 
 An all-day boundary is the exception: it denotes a zone-independent calendar date (RFC 5545 DATE semantics), so it is read verbatim by its date prefix even when a feed serializes it as a UTC- or offset-stamped midnight — the zone on an all-day midnight is a serialization artifact, and the date never shifts across a timezone boundary.
 

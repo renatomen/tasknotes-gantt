@@ -902,8 +902,10 @@ the fix to evaluate for the placeholder (raised in layer-one review of U1).
 A vault-zone change alone triggers no refresh: recurring days and
 offset-carrying bar dates move at the Gantt's next data refresh (a vault,
 Bases or TaskNotes data change; a zoom redraw reuses the rows and is not
-one), because TaskNotes signals the zone change only with events the Gantt
-does not subscribe to (plan KTD2 deferral; raised in layer-one review of U2). Two rare-trigger residuals
+one; subtasks shown from outside the Base wait for a TaskNotes data
+change, since their relationship index is cached until then), because
+TaskNotes signals the zone change only with events the Gantt does not
+subscribe to (plan KTD2 deferral; raised in layer-one review of U2). Two rare-trigger residuals
 acknowledged from U2's peer review: the recurring source reads the zone
 after awaiting the task list, so a zone changed and changed back while that
 read is pending can cache a batch under the wrong zone until the next
