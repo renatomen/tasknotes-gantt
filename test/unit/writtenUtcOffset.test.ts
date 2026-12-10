@@ -7,6 +7,8 @@ describe('Which written dates name their own UTC offset', () => {
     '2026-03-08T00:00:00Z',
     '2026-03-08T10:30+02:00',
     '2026-03-08T10:30:00.250-0800',
+    '2026-03-08 10:30:00Z',
+    '2026-03-08 23:30+13:00',
   ])('should read %s as a time with its own offset', (written) => {
     expect(carriesUtcOffset(written)).toBe(true);
   });

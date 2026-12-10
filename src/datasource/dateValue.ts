@@ -3,7 +3,7 @@ import { parseDateToLocal } from '@tasknotes/model/date';
 /** The zone suffix of a written ISO time: "Z", "+02:00" or "-0800". */
 export const UTC_OFFSET_SUFFIX = String.raw`(?:Z|[+-]\d{2}:?\d{2})`;
 
-const TIME_WITH_UTC_OFFSET = new RegExp(String.raw`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*${UTC_OFFSET_SUFFIX}$`, 'i');
+const TIME_WITH_UTC_OFFSET = new RegExp(String.raw`^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*${UTC_OFFSET_SUFFIX}$`, 'i');
 
 /** A written time that names its own offset; dates and floating times do not. */
 export function carriesUtcOffset(value: unknown): boolean {
