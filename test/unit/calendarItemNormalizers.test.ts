@@ -258,4 +258,10 @@ describe("Day attribution on TaskNotes' vault time zone", () => {
 
     expect(span).toEqual({ startDay: '2026-03-08', endDay: '2026-03-09' });
   });
+
+  it('should end a span the day before when a time without an offset in another spelling stops at midnight', () => {
+    const span = localDaySpanOfInstants('2026/03/08 09:00', '2026/03/09 00:00', 'Pacific/Kiritimati');
+
+    expect(span).toEqual({ startDay: '2026-03-08', endDay: '2026-03-08' });
+  });
 });
