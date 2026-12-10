@@ -1327,11 +1327,6 @@ class ObsidianGanttBasesView extends BasesView {
       const interactions = new TaskNotesInteractions(this.app);
 
       const data = await this.buildGanttData(controller);
-      // Seed the entry signature from the notes as the tasks read them so the
-      // FIRST config-only onDataUpdated already reuses the cached tasks (no
-      // re-read, no storm), while a note edited during the mount still re-reads.
-      this.lastEntrySignature = this.computeEntrySignature(notesAsRead);
-
       // Re-check after the second await window.
       if (!this.mountTokens.isCurrent(token)) {
         this.captureMountLifecycle(token, 'mount-discarded', {
@@ -1341,6 +1336,11 @@ class ObsidianGanttBasesView extends BasesView {
         disposeMountResources();
         return;
       }
+      // Seed from the notes as the tasks read them so the FIRST config-only
+      // onDataUpdated reuses the cached tasks (no re-read, no storm), while a
+      // note edited during the mount still re-reads. After the token check, so
+      // a discarded mount cannot overwrite the live mount's seed.
+      this.lastEntrySignature = this.computeEntrySignature(notesAsRead);
 
       dlog('[Gantt] Mounting (refresh-in-place):', {
         instanceCount: data.instances.length,
