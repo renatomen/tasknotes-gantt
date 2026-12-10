@@ -120,3 +120,47 @@ describe("Property events follow TaskNotes' vault time zone", () => {
     expect(await gantt.propertyEventDay()).toBe('2026-03-08');
   });
 });
+
+describe("Events from subscribed calendars follow TaskNotes' vault time zone", () => {
+  it('should put a timed calendar event on the vault day when the vault clock has already reached the next day', async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Kiritimati' });
+
+    gantt.subscribedCalendarEvent({ starts: '2026-03-07T11:30:00Z' });
+
+    expect(await gantt.subscribedCalendarEventDay()).toBe('2026-03-08');
+  });
+
+  it('should put a timed calendar event on the vault day when the vault clock is still on the day before', async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+
+    gantt.subscribedCalendarEvent({ starts: '2026-03-08T04:30:00Z' });
+
+    expect(await gantt.subscribedCalendarEventDay()).toBe('2026-03-07');
+  });
+
+  it("should keep a timed calendar event on the device's day when TaskNotes' time zone setting names no zone", async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'local' });
+
+    gantt.subscribedCalendarEvent({ starts: '2026-03-08T04:30:00Z' });
+
+    expect(await gantt.subscribedCalendarEventDay()).toBe(deviceDayOf('2026-03-08T04:30:00Z'));
+  });
+
+  it('should keep an all-day calendar event on its own day', async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+
+    gantt.subscribedCalendarEvent({ starts: '2026-03-08', allDay: true });
+
+    expect(await gantt.subscribedCalendarEventDay()).toBe('2026-03-08');
+  });
+
+  it('should move a timed calendar event to the new vault day after the vault time zone changes', async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+    gantt.subscribedCalendarEvent({ starts: '2026-03-08T04:30:00Z' });
+    await gantt.show();
+
+    gantt.changeVaultTimeZone('Pacific/Kiritimati');
+
+    expect(await gantt.subscribedCalendarEventDay()).toBe('2026-03-08');
+  });
+});

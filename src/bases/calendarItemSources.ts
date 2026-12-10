@@ -342,6 +342,7 @@ export function createCalendarItemSourcesProvider(
       getTaskNotesPlugin: () => taskNotesPlugin,
       visibleFeeds: visibleExternalFeeds,
       scheduler,
+      timezone: readCurrentVaultTimeZone,
       ...(deps.onExternalEpochBump ? { onEpochBump: deps.onExternalEpochBump } : {}),
     });
     let disposed = false;

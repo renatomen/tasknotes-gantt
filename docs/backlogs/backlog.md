@@ -893,19 +893,12 @@ settings), and its calendar then places "today" and offset-carrying times on
 the vault-local day. The Gantt's today line (plan
 `docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md`,
 U1), recurring days (U2), offset-carrying bar dates (U3), tracked time,
-property-based events and the controller's `now` (the placeholder bar of a
-task with neither date, and the calendar derivation window; one vault clock
-now serves it and the today line) follow the vault zone. Timed events from
-external calendars still sit on the device's day: their source passes no
-vault zone (the fix to evaluate is giving it the same timezone dependency
-the time-entry source takes). Now that the calendar derivation window is
-anchored on the vault's today, that filter can drop an event when the window
-starts on that day (no task window or source anchor starts earlier, so every
-task starts 62 or more days ahead): a timed external event on that first
-vault day whose device-local span is the day before (a UTC device at 13:00Z,
-a Pacific/Kiritimati vault, a 14:00Z-15:00Z event) falls outside the window
-and is not drawn, where the device-day window kept it (peer review of the
-controller clock, 2026-12-11; that fix closes it). The zoom buttons and a zoom with no focused
+property-based events, timed events from external calendars and the
+controller's `now` (the placeholder bar of a task with neither date, and the
+calendar derivation window, read as the vault's calendar day) follow the
+vault zone. An external event's start time is still read on the device's
+clock (`localStartTime`), so its hour can differ from TaskNotes' calendar
+while its day matches. The zoom buttons and a zoom with no focused
 date still centre the timeline on the device's now (`GanttContainer.svelte`
 `stepZoom` and the plan's `centerDate` fallback), so when the zones are on
 different days the view can centre a day away from the today line (visual
