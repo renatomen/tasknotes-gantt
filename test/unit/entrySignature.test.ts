@@ -497,10 +497,15 @@ describe('captureNotesAsRead (the signature a mount seeds)', () => {
   const signatureOf = (notes: NotesAsRead) => composeEntrySignature({ ...config, ...notes });
   const liveVault = (scheduled: string) => {
     const notes: Record<string, Record<string, unknown>> = { 'a.md': { scheduled } };
+    const file = { path: 'a.md' };
     return {
       edit: (value: string) => { notes['a.md'] = { scheduled: value }; },
+      rename: (path: string) => {
+        notes[path] = notes[file.path]!;
+        file.path = path;
+      },
       notes: () => ({
-        entries: [{ file: { path: 'a.md' } }],
+        entries: [{ file }],
         noteCacheOf: (entry: SignatureEntry) => ({ frontmatter: notes[entry.file?.path ?? ''] ?? null }),
         vaultTimeZone: 'UTC',
       }),
@@ -512,6 +517,15 @@ describe('captureNotesAsRead (the signature a mount seeds)', () => {
     const asRead = captureNotesAsRead(vault.notes());
 
     vault.edit('2026-03-02');
+
+    expect(signatureOf(asRead)).not.toBe(signatureOf(vault.notes()));
+  });
+
+  it('should re-read at the next update a note renamed after the chart read it', () => {
+    const vault = liveVault('2026-03-01');
+    const asRead = captureNotesAsRead(vault.notes());
+
+    vault.rename('b.md');
 
     expect(signatureOf(asRead)).not.toBe(signatureOf(vault.notes()));
   });

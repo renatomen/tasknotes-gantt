@@ -245,8 +245,11 @@ export type NotesAsRead = Pick<EntrySignatureInputs, 'entries' | 'noteCacheOf' |
  * them as if unchanged.
  */
 export function captureNotesAsRead(live: NotesAsRead): NotesAsRead {
-  const entries = [...live.entries];
-  const caches = new Map(entries.map((entry) => [entry, live.noteCacheOf(entry)]));
+  // Obsidian renames a file by changing its TFile's path in place, so the path is copied too.
+  const caches = new Map<SignatureEntry, EntryNoteCache | null>(
+    live.entries.map((entry) => [{ file: { path: entry.file?.path } }, live.noteCacheOf(entry)]),
+  );
+  const entries = [...caches.keys()];
   return {
     entries,
     noteCacheOf: (entry) => caches.get(entry) ?? null,
