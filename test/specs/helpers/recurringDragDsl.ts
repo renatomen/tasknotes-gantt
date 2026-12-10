@@ -12,7 +12,10 @@ import { setVaultTimeZone } from "./todayLineDriver";
 export interface GanttWithTimedRecurringTask {
   /** Fails unless TaskNotes then holds the task on its vault day shifted by `days`. */
   moveTheTaskByDays(days: number): Promise<void>;
-  /** The occurrence TaskNotes holds as moved, or null when it recorded no move. */
+  /**
+   * The occurrence TaskNotes held as moved when the last move landed (read
+   * now when no move was made), or null when it recorded no move.
+   */
   occurrenceRecordedAsMoved(): Promise<string | null>;
 }
 
@@ -49,9 +52,15 @@ export async function openGanttWithTimedRecurringTask(task: TimedRecurringTask):
   await setVaultTimeZone(zone);
   await driver.openGantt();
   const vaultDay = vaultDayOf(task.scheduledAt, zone);
+  let movedFromWhenLanded: string | null | undefined;
   return {
-    moveTheTaskByDays: (days) =>
-      driver.moveTaskByDays(days, { from: task.scheduledAt, landsOn: dayShiftedBy(vaultDay, days) }),
-    occurrenceRecordedAsMoved: () => driver.readOccurrenceRecordedAsMoved(),
+    moveTheTaskByDays: async (days) => {
+      movedFromWhenLanded = await driver.moveTaskByDays(days, {
+        from: task.scheduledAt,
+        landsOn: dayShiftedBy(vaultDay, days),
+      });
+    },
+    occurrenceRecordedAsMoved: async () =>
+      movedFromWhenLanded === undefined ? driver.readOccurrenceRecordedAsMoved() : movedFromWhenLanded,
   };
 }

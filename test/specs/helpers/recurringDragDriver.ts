@@ -152,9 +152,10 @@ async function readRecordedTask(): Promise<RecordedTask> {
  * the drag fails here. Passes only once TaskNotes holds a new scheduled
  * value, and only if that value is the day `landsOn` (the Gantt writes a
  * date-only value): a bar drawn on any other day, or a gesture that moved it
- * another distance, fails here.
+ * another distance, fails here. Returns the occurrence TaskNotes held as moved
+ * in the same read that confirmed the landing, or null when it held none.
  */
-export async function moveTaskByDays(days: number, move: { from: string; landsOn: string }): Promise<void> {
+export async function moveTaskByDays(days: number, move: { from: string; landsOn: string }): Promise<string | null> {
   const { from, landsOn } = move;
   let before: RecordedTask = { scheduled: null, recurrenceOriginalDate: null };
   await waitUntilOrExplain(
@@ -180,6 +181,7 @@ export async function moveTaskByDays(days: number, move: { from: string; landsOn
   if (after.scheduled !== landsOn) {
     throw new Error(`moving ${RECURRING_TASK} ${days} day(s) put it on ${after.scheduled}, not on ${landsOn}`);
   }
+  return after.recurrenceOriginalDate;
 }
 
 /** The occurrence TaskNotes holds as moved, or null when it recorded no move. */
