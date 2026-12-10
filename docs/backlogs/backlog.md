@@ -978,7 +978,15 @@ to evaluate is keying the reuse check on the zone that produced the cached
 tasks); and when one bar edge is a Base formula, both edges read the retained
 query entry, so a note-backed due date edited while that entry still lags the
 metadata cache keeps its previous vault day until the next refresh (the fix
-to evaluate is choosing the input per edge).
+to evaluate is choosing the input per edge). From layer-one review of the
+round-4 fixes: a drag now writes only the edges the user moved, but the
+cascade writes that follow it (shrink-fit of a parent, extending an
+ancestor) still write both edges of each parent they touch, so a parent
+whose unchanged edge carries an offset time is rewritten as its displayed
+vault day (the fix to evaluate is writing only the edges whose day the
+cascade changed); and a task with swapped dates still writes both edges on
+a one-edge resize, because its displayed edges are crossed relative to its
+written start and due.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
