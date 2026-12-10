@@ -929,10 +929,19 @@ the chart's cached batches are dropped at the next refresh after the zone
 changes (the recurring spec pins that through the controller's epoch cache;
 the fix to evaluate is reading these two families through the same cache).
 A date-only tracked-session end (TaskNotes writes times, so only a hand
-edit makes one) is still judged midnight on the observer's clock, so
-whether it counts as exclusive depends on the zone (pre-existing; the fix to
-evaluate is treating a bare date as a written midnight). No scenario yet
-pins a fractional end that is not midnight (00:00:00.5) as inclusive.
+edit makes one) is still judged midnight on the device's clock, where the
+engine reads it as UTC midnight, so whether it counts as exclusive depends
+on the device zone (pre-existing; the fix to evaluate is treating a bare
+date as a written midnight). No scenario yet pins a fractional end that is
+not midnight (00:00:00.5) as inclusive. Only a time the offset check
+recognises (an ISO time ending in `Z` or a numeric offset) moves to the
+vault day; one the engine parses in another offset spelling (`Sun, 08 Mar
+2026 10:30:00 GMT+0000`) keeps the device's day, a rare hand-written form
+(the fix to evaluate is widening the offset check). Tracked time shares
+U1's device daylight-saving residual below: on a device whose clock skips
+its midnight hour (America/Havana, America/Santiago), a session ending at
+the vault's midnight is rebuilt at 01:00 and counts one more day (peer
+review of tracked time, 2026-12-11).
 Two narrower U1 residuals, acknowledged from its peer review: the vault
 wall clock is rebuilt as a device-local Date, so during a device
 daylight-saving change the line can sit an hour off for the skipped or
