@@ -336,8 +336,8 @@ export interface GanttControllerOptions {
   /** Optional injected source factories (tests). */
   deps?: GanttControllerDeps;
   /**
-   * Injected clock for the date policy's placeholder anchor, so tests are
-   * deterministic. Defaults to `() => new Date()`.
+   * The clock that anchors a dateless task's placeholder and the calendar
+   * window: the view passes TaskNotes' vault clock. Defaults to `() => new Date()`.
    */
   now?: () => Date;
   /**

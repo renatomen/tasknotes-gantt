@@ -19,24 +19,17 @@ export function readVaultTimeZone(taskNotesPlugin: unknown): string | undefined 
 }
 
 /**
- * The vault's "now" as a Date whose LOCAL fields hold the vault wall clock, so
- * it lands on the vault day of the Gantt's device-local day grid. It is not the
- * real instant: never read it back through getTime() or toISOString().
+ * The vault's "now", with TaskNotes found through Obsidian's plugin registry,
+ * as a Date whose LOCAL fields hold the vault wall clock, so it lands on the
+ * vault day of the Gantt's device-local day grid. It is not the real instant:
+ * never read it back through getTime() or toISOString().
  */
-export function readVaultNow(taskNotesPlugin: unknown, instant: Date): Date {
-  return onVaultClock(instant, readVaultTimeZone(taskNotesPlugin));
-}
-
-/** {@link readVaultNow} for the TaskNotes plugin found through Obsidian's plugin registry. */
 export function readAppVaultNow(app: unknown, instant: Date): Date {
-  return onVaultClock(instant, readAppVaultTimeZone(app));
-}
-
-function onVaultClock(instant: Date, zone: string | undefined): Date {
+  const zone = readAppVaultTimeZone(app);
   return zone === undefined ? new Date(instant.getTime()) : toVaultWallClock(instant, zone);
 }
 
-/** The instant as a Date whose LOCAL fields hold `zone`'s wall clock (see {@link readVaultNow}). */
+/** The instant as a Date whose LOCAL fields hold `zone`'s wall clock (see {@link readAppVaultNow}). */
 export function toVaultWallClock(instant: Date, zone: string): Date {
   return new Date(calendarInstantToDate(instant.getTime(), zone));
 }
