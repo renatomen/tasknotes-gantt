@@ -26,7 +26,7 @@ describe("Task bars with a timed, offset-carrying date follow TaskNotes' vault t
     expect(await gantt.barStartDay()).toBe('2026-03-07');
   });
 
-  it('should start a bar on the same vault day whatever the letter case of its offset time', async () => {
+  it('should start a bar on the vault day when its offset time is written in lower case', async () => {
     const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
 
     gantt.addTask({ scheduled: '2026-03-08t10:30:00z' });
