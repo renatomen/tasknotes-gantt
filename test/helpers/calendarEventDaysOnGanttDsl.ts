@@ -10,6 +10,8 @@ import * as taskNotes from './taskNotesVaultZoneDriver';
 export interface VaultSetup {
   /** TaskNotes' own "Vault time zone" setting. */
   taskNotesVaultTimeZone?: string;
+  /** The first day "YYYY-MM-DD" the chart gathers calendar events for; early March 2026 unless a spec needs otherwise. */
+  chartStartsOn?: string;
 }
 
 export interface TrackedTime {
@@ -31,8 +33,8 @@ export interface NotePropertyEvent {
 export interface SubscribedCalendarEvent {
   /** The event's start as the calendar gives it: a time with an offset, or a date. */
   starts: string;
-  /** The event's end; a timed event runs one hour unless a spec needs otherwise. */
-  ends?: string;
+  /** The calendar gives the event no end; otherwise a timed event runs one hour. */
+  noEnd?: boolean;
   /** Whether the calendar marks it as an all-day event. */
   allDay?: boolean;
 }
@@ -71,7 +73,7 @@ export function ganttOnVault(setup: VaultSetup = {}): GanttOnVault {
     settingTimeZone: setup.taskNotesVaultTimeZone ?? '',
     mdbaseTimeZone: undefined,
   });
-  const chart = gantt.openGantt(plugin);
+  const chart = gantt.openGantt(plugin, setup.chartStartsOn);
   return {
     trackTime: (session) => chart.trackTime(session.from, session.to, session.minutes ?? DEFAULT_SESSION_MINUTES),
     trackedTimeDay: () => chart.readTrackedTimeDay(),
@@ -80,7 +82,7 @@ export function ganttOnVault(setup: VaultSetup = {}): GanttOnVault {
     propertyEventDay: () => chart.readPropertyEventDay(),
     propertyEventEndDay: () => chart.readPropertyEventEndDay(),
     subscribedCalendarEvent: (event) =>
-      chart.addSubscribedCalendarEvent(event.starts, event.ends, event.allDay ?? false),
+      chart.addSubscribedCalendarEvent(event.starts, { allDay: event.allDay ?? false, noEnd: event.noEnd ?? false }),
     subscribedCalendarEventDay: () => chart.readSubscribedCalendarEventDay(),
     show: () => chart.show(),
     changeVaultTimeZone: (zone) => taskNotes.changeSettingTimeZone(plugin, zone),

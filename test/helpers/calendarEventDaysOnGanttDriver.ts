@@ -16,7 +16,7 @@ import type { BasesEntry } from 'obsidian';
  * TaskNotes' calendar subscriptions into event days. Every read collects afresh from the sources the Gantt
  * provides.
  */
-const DERIVATION_WINDOW = { startDate: '2026-03-01', endDateExclusive: '2026-03-15' } as const;
+const DEFAULT_WINDOW = { startDate: '2026-03-01', endDateExclusive: '2026-03-15' } as const;
 const MS_PER_MINUTE = 60_000;
 const EVENT_START_PROPERTY = 'eventStart';
 const EVENT_END_PROPERTY = 'eventEnd';
@@ -60,14 +60,15 @@ export interface CalendarEventGantt {
   addEventNote(startsAs: string, endsAs?: string): void;
   readPropertyEventDay(): Promise<string>;
   readPropertyEventEndDay(): Promise<string>;
-  addSubscribedCalendarEvent(startsAs: string, endsAs: string | undefined, allDay: boolean): void;
+  addSubscribedCalendarEvent(startsAs: string, shape: { allDay: boolean; noEnd: boolean }): void;
   readSubscribedCalendarEventDay(): Promise<string>;
   show(): Promise<void>;
 }
 
 export { readDeviceDay } from './deviceDay';
 
-export function openGantt(taskNotesPlugin: unknown): CalendarEventGantt {
+/** `windowStart` stands in for the first day the controller derives calendar items for. */
+export function openGantt(taskNotesPlugin: unknown, windowStart?: string): CalendarEventGantt {
   const tasks: TaskNotesTaskInfo[] = [];
   const notes: BasesEntry[] = [];
   const subscribedEvents: SubscribedEvent[] = [];
@@ -86,7 +87,7 @@ export function openGantt(taskNotesPlugin: unknown): CalendarEventGantt {
     scheduler: IDLE_SCHEDULER,
   });
   const context: CalendarItemQueryContext = {
-    window: DERIVATION_WINDOW,
+    window: windowStart === undefined ? DEFAULT_WINDOW : { ...DEFAULT_WINDOW, startDate: windowStart },
     tasks: () => [],
     basesEntries: () => notes,
   };
@@ -123,8 +124,8 @@ export function openGantt(taskNotesPlugin: unknown): CalendarEventGantt {
     },
     readPropertyEventDay: async () => (await readOnlyEvent('property-event')).startDay,
     readPropertyEventEndDay: async () => (await readOnlyEvent('property-event')).endDay,
-    addSubscribedCalendarEvent: (startsAs, endsAs, allDay) => {
-      const end = endsAs ?? (allDay ? undefined : new Date(new Date(startsAs).getTime() + TIMED_EVENT_MS).toISOString());
+    addSubscribedCalendarEvent: (startsAs, { allDay, noEnd }) => {
+      const end = allDay || noEnd ? undefined : new Date(new Date(startsAs).getTime() + TIMED_EVENT_MS).toISOString();
       subscribedEvents.push({
         id: `event-${subscribedEvents.length + 1}`,
         subscriptionId: SUBSCRIPTION_ID,

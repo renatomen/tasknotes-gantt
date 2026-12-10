@@ -154,6 +154,30 @@ describe("Events from subscribed calendars follow TaskNotes' vault time zone", (
     expect(await gantt.subscribedCalendarEventDay()).toBe('2026-03-08');
   });
 
+  it('should keep an all-day calendar event given as a UTC midnight on its own day', async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+
+    gantt.subscribedCalendarEvent({ starts: '2026-03-08T00:00:00Z', allDay: true });
+
+    expect(await gantt.subscribedCalendarEventDay()).toBe('2026-03-08');
+  });
+
+  it('should put a timed calendar event with no end on the vault day', async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Kiritimati' });
+
+    gantt.subscribedCalendarEvent({ starts: '2026-03-07T11:30:00Z', noEnd: true });
+
+    expect(await gantt.subscribedCalendarEventDay()).toBe('2026-03-08');
+  });
+
+  it("should still show a timed calendar event on the chart's first day when the device's day for it is the day before", async () => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Kiritimati', chartStartsOn: '2026-03-08' });
+
+    gantt.subscribedCalendarEvent({ starts: '2026-03-07T10:30:00Z' });
+
+    expect(await gantt.subscribedCalendarEventDay()).toBe('2026-03-08');
+  });
+
   it('should move a timed calendar event to the new vault day after the vault time zone changes', async () => {
     const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
     gantt.subscribedCalendarEvent({ starts: '2026-03-08T04:30:00Z' });
