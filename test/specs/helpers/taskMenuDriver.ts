@@ -39,16 +39,22 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / MS_PER_DAY);
 }
 
-/** A one-day task note recurring every day from `from` through `to`. */
-export function taskRecurringDaily(from: string, to: string): string {
+/**
+ * A one-day task note recurring every day from `from` through `to`. A moved
+ * occurrence is TaskNotes' pending one: `scheduled` holds the day it is drawn
+ * on and `recurrence_original_date` the day it recurs on.
+ */
+export function taskRecurringDaily(from: string, to: string, moved?: { from: string; to: string }): string {
   const count = daysBetween(from, to) + 1;
   if (count < 1) throw new Error(`a task cannot recur from ${from} to the earlier ${to}`);
+  const pendingDay = moved?.to ?? from;
   return [
     "---",
     "tags: [task]",
-    `scheduled: ${from}`,
-    `due: ${from}`,
+    `scheduled: ${pendingDay}`,
+    `due: ${pendingDay}`,
     `recurrence: DTSTART:${compactDay(from)};FREQ=DAILY;COUNT=${count}`,
+    ...(moved ? [`recurrence_original_date: ${moved.from}`] : []),
     "---",
     "",
   ].join("\n");

@@ -4,11 +4,13 @@ import * as driver from "./taskMenuDriver";
  * DSL for specs about TaskNotes' task menu opened from the Gantt in real
  * Obsidian. Specs speak of calendar days ("YYYY-MM-DD"): the days a task
  * recurs on, the occurrence the menu is opened on, and the day the Gantt
- * hands the menu. The chart also holds a task that does not recur.
+ * hands the menu. The chart also holds a task that does not recur. A task can
+ * have one occurrence moved: drawn on another day, it keeps its own day.
  */
 
 export interface GanttWithRecurringTask {
   openOccurrenceNoteFromTheTaskMenuOn(day: string): Promise<void>;
+  openTaskMenuOnOccurrenceDrawnOn(day: string): Promise<void>;
   /** The occurrence day of the note TaskNotes opened. */
   occurrenceOfTheOpenNote(): Promise<string>;
   openTaskMenuOnTaskThatDoesNotRecur(): Promise<void>;
@@ -16,16 +18,24 @@ export interface GanttWithRecurringTask {
   dayHandedToTheTaskMenu(): Promise<string | null>;
 }
 
-export async function openGanttWithTaskRecurringDaily(days: { from: string; to: string }): Promise<GanttWithRecurringTask> {
-  driver.prepareScratchVault(driver.taskRecurringDaily(days.from, days.to));
+export interface RecurringDaily {
+  from: string;
+  to: string;
+  /** Moves the occurrence of `from` to be drawn on `to`. */
+  movingOccurrence?: { from: string; to: string };
+}
+
+export async function openGanttWithTaskRecurringDaily(days: RecurringDaily): Promise<GanttWithRecurringTask> {
+  driver.prepareScratchVault(driver.taskRecurringDaily(days.from, days.to, days.movingOccurrence));
   await driver.launchScratchVault();
-  await driver.openGantt(days.from);
+  await driver.openGantt(days.movingOccurrence?.to ?? days.from);
   await driver.recordTaskMenuRequests();
   return {
     openOccurrenceNoteFromTheTaskMenuOn: async (day) => {
       await driver.openTaskMenuOnOccurrence(day);
       await driver.chooseOccurrenceNoteInTaskMenu();
     },
+    openTaskMenuOnOccurrenceDrawnOn: (day) => driver.openTaskMenuOnOccurrence(day),
     occurrenceOfTheOpenNote: () => driver.readOccurrenceOfOpenNote(),
     openTaskMenuOnTaskThatDoesNotRecur: () => driver.openTaskMenuOnTaskThatDoesNotRecur(),
     dayHandedToTheTaskMenu: () => driver.readTaskMenuDay(),
