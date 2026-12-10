@@ -14,7 +14,7 @@ describe("TaskNotes' task menu opened from the Gantt", () => {
     const gantt = await openGanttWithTaskRecurringDaily({
       from: "2026-03-10",
       to: "2026-03-12",
-      vaultTimeZoneWestOfDevice: "Pacific/Pago_Pago",
+      vaultTimeZoneWestOfDevice: "Etc/GMT+12",
     });
 
     await gantt.openOccurrenceNoteFromTheTaskMenuOn("2026-03-11");
