@@ -12,6 +12,8 @@ export interface VaultSetup {
   taskNotesVaultTimeZone?: string;
   /** The Base computes each bar's start with a formula instead of reading the note's property. */
   startComputedByFormula?: boolean;
+  /** The Base computes each bar's end with a formula instead of reading the note's property. */
+  endComputedByFormula?: boolean;
 }
 
 export interface TimedTask {
@@ -40,7 +42,10 @@ export function taskBarsOnVault(setup: VaultSetup = {}): TaskBarsOnVault {
     settingTimeZone: setup.taskNotesVaultTimeZone ?? '',
     mdbaseTimeZone: undefined,
   });
-  const chart = gantt.openGanttOnNotes(plugin, { startByFormula: setup.startComputedByFormula ?? false });
+  const chart = gantt.openGanttOnNotes(plugin, {
+    startByFormula: setup.startComputedByFormula ?? false,
+    endByFormula: setup.endComputedByFormula ?? false,
+  });
   return {
     addTask: (task) =>
       chart.addNote({ scheduled: task.scheduled, due: task.due ?? DEFAULT_DUE }),
