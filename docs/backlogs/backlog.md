@@ -1096,6 +1096,15 @@ one, since the bar-date rule answers before the widget lookup; every vault
 day spec uses a vault behind the device (Pago Pago), none ahead; the widened
 date classification has no unit-tier spelling table; and a context row
 fetched from outside the Base is not tested with a vault zone.
+From peer round 5 (2026-12-11), two rare setups beyond the classes above
+(its other three findings repeat the accepted Bases-entry lag, same-instant
+respelling and fall-back-hour sort residuals): a bar start or end held as a
+number (an epoch in milliseconds, which the bar reads as an instant) shows
+the number in its cell with a blank date editor, and picking the bar's day
+writes it date-only (pre-existing: a mapped start already got the date
+editor); and a bar date column now renders every row conventionally, so a
+row whose start holds a wikilink the bar cannot read shows the link's text
+without the link.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
