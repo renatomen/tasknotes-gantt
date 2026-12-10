@@ -1042,7 +1042,8 @@ shows the vault day, so picking the bar's day in that cell saves it
 date-only (rare setup); and no spec reads the cell's displayed text or the
 due cell, so the specs pin the stored day the text and the end edge derive
 from, not the text itself. From the peer review of the same change (round
-1), four rare-trigger residuals. Two share one root, the bar and the cell
+1), four rare-trigger residuals (the maintainer accepted deferring all four
+on 2026-12-10; the first two are the next unit's fix). Two share one root, the bar and the cell
 reading different inputs in one pass (the fix to evaluate is building both
 from one snapshot, the metadata cache and one zone read): a note whose offset
 time was just edited outside the grid can show its new vault day on the bar
