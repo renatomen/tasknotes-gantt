@@ -1260,7 +1260,15 @@ same moment can delete each other's fixture (the same shape as the other
 fixed scratch vaults; the fix to evaluate is a per-run directory); and an
 occurrence day in years 0000 to 0099 reaches TaskNotes as 1900 to 1999,
 because `isoDayUtcMs` builds it through `Date.UTC`, which maps years 0 to 99
-that way (the same class as the date-policy residual above).
+that way (the same class as the date-policy residual above). From round 4,
+two more rare-trigger residuals: when a moved occurrence lands on a day that
+already has a materialized occurrence note (left by an earlier recurrence
+rule), the Gantt draws that note and hands the parent the drawn day, which
+TaskNotes 5.2.0 remaps to the moved occurrence's original day, so "open or
+create occurrence note" can open or create the original day's note instead
+(the fix to evaluate is opening the materialized note's own menu); and the
+west-of-device e2e scenario refuses to run on a device already at UTC-12
+(Etc/GMT+12), loudly rather than passing.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
