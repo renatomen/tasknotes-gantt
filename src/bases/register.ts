@@ -270,6 +270,11 @@ function getTaskNotesPluginHandle(app: Plugin['app']): unknown {
   }
 }
 
+/** Now on TaskNotes' vault clock: the one "today" for the chart's line and its tasks. */
+function readVaultClockNow(app: Plugin['app']): Date {
+  return readVaultNow(getTaskNotesPluginHandle(app), new Date());
+}
+
 /**
  * The external batch-flags observer exactly as the mount wires it: the loading
  * flag feeds the view's indicator state, and every collect's degrade flag
@@ -1193,6 +1198,7 @@ class ObsidianGanttBasesView extends BasesView {
         // field mappings), TaskNotes enriches it (dependencies, and writes in
         // U8). See GanttController SourceStrategy.
         sourceStrategy: 'bases-scoped',
+        now: () => readVaultClockNow(this.app),
         basesInput: () => ({
           entries: this.data?.data ?? [],
           mappings: this.buildFieldMappings(),
@@ -1651,7 +1657,7 @@ class ObsidianGanttBasesView extends BasesView {
         externalEventsLoading: this.externalEventsLoading,
         defaultDurationDays: readDatePolicyConfig((key) => this.config.get(key)).defaultDuration,
         gridWidth: this.getTableWidth(),
-        todayClock: () => readVaultNow(getTaskNotesPluginHandle(this.app), new Date()),
+        todayClock: () => readVaultClockNow(this.app),
       },
     });
   }

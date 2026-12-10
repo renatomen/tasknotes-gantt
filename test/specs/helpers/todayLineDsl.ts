@@ -2,9 +2,9 @@ import * as driver from "./todayLineDriver";
 import { waitUntilOrExplain } from "./waitReady";
 
 /**
- * DSL for specs about where the Gantt draws its today line in real Obsidian.
- * Specs speak of calendar days ("YYYY-MM-DD"): the day the vault's time zone
- * is on, and the day the today line stands on.
+ * DSL for specs about where the Gantt puts "today" in real Obsidian. Specs
+ * speak of calendar days ("YYYY-MM-DD"): the day the vault's time zone is on,
+ * the day the today line stands on, and the day a task with no dates sits on.
  */
 
 /**
@@ -50,6 +50,8 @@ export interface GanttWithTaskNotes {
   /** Gives the vault a time zone on another day than the device's; returns that day. */
   setVaultTimeZoneOnAnotherDay(): Promise<string>;
   todayLineDay(): Promise<string>;
+  /** The day the vault's one task with no dates is drawn on. */
+  undatedTaskDay(): Promise<string>;
 }
 
 export async function openGanttWithTaskNotes(): Promise<GanttWithTaskNotes> {
@@ -64,5 +66,6 @@ export async function openGanttWithTaskNotes(): Promise<GanttWithTaskNotes> {
       return day;
     },
     todayLineDay: () => driver.readTodayLineDay(),
+    undatedTaskDay: () => driver.readUndatedTaskDay(),
   };
 }
