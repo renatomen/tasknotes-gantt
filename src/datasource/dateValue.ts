@@ -4,18 +4,18 @@ import { parseDateToLocal } from '@tasknotes/model/date';
 export const UTC_OFFSET_SUFFIX = String.raw`(?:Z|[+-]\d{2}:?\d{2})`;
 
 // The host parser also reads a numeric offset set off by a space ("2026-03-08 10:30:00 +00:00").
-const TIME_WITH_UTC_OFFSET = new RegExp(String.raw`^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|\s?[+-]\d{2}:?\d{2})$`, 'i');
+// The capture is the written wall clock, the time without its offset.
+const TIME_WITH_UTC_OFFSET = new RegExp(String.raw`^(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?:Z|\s?[+-]\d{2}:?\d{2})$`, 'i');
 
 /** A written time that names its own offset, in either letter case as parseDateValue reads it; dates and floating times do not. */
 export function carriesUtcOffset(value: unknown): boolean {
   return typeof value === 'string' && TIME_WITH_UTC_OFFSET.test(value.trim());
 }
 
-const TRAILING_UTC_OFFSET = /\s?(?:Z|[+-]\d{2}:?\d{2})$/i;
-
 /** A time written with its own offset, read as the wall clock it was written in; `null` for any other value. */
 export function readWrittenWallClock(value: unknown): Date | null {
-  return carriesUtcOffset(value) ? parseDateValue(String(value).trim().replace(TRAILING_UTC_OFFSET, '')) : null;
+  const wallClock = typeof value === 'string' ? TIME_WITH_UTC_OFFSET.exec(value.trim())?.[1] : undefined;
+  return wallClock === undefined ? null : parseDateValue(wallClock);
 }
 
 /** Calendar dates use local midnight; datetimes, timestamps and Dates keep their instant. */

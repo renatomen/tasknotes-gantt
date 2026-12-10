@@ -134,7 +134,7 @@ export interface CellDataContext {
   resolveRenderType: ResolveRenderType;
   /** The display locale snapshot for this data-assembly pass (dates in text cells). */
   dateLocale: string;
-  /** TaskNotes' vault time zone, or `undefined` without one: offset-carrying note dates show on its day. */
+  /** TaskNotes' vault time zone, or `undefined` without one: offset-carrying note dates drawn as dates show on its day. */
   vaultTimeZone: string | undefined;
 }
 
