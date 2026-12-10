@@ -1039,15 +1039,14 @@ own property in the grid, the bar keeps the device's day while the cell
 shows the vault day, so picking the bar's day in that cell saves it
 date-only (rare setup). From the peer review of the same change (round
 1), four rare-trigger residuals (the maintainer accepted deferring all four
-on 2026-12-10; the first two are the next unit's fix). Two share one root, the bar and the cell
-reading different inputs in one pass (the fix to evaluate is building both
-from one snapshot, the metadata cache and one zone read): a note whose offset
-time was just edited outside the grid can show its new vault day on the bar
-while the cell, read from the Bases entry that still lags the metadata cache,
-shows the old one, so picking the bar's day in that moment saves it date-only
-over the new time; and a vault zone changed between the controller's task
-read and the cell assembly of the same pass puts the bar and the cell on
-different zones' days, with the same effect. The other two: a TaskNotes text
+on 2026-12-10; the first two are the next unit's fix). Two shared one root, the bar and the cell
+reading different inputs in one pass. The first is fixed (2026-12-11): the
+grid now reads each matched note from Obsidian's metadata cache, as the bar
+does, instead of the Base's entry that can lag it. The second remains (the
+fix to evaluate is one zone read per pass for both): a vault zone changed
+between the controller's task read and the cell assembly of the same pass
+(or since cached tasks were read) puts the bar and the cell on different
+zones' days, so picking the bar's day in the cell saves it date-only. The other two: a TaskNotes text
 field holding an offset time compares by the instant it names (since peer
 round 3's fix, as before the vault-day change), so retyping the same
 instant in another spelling compares equal and is dropped (since the grid
@@ -1105,6 +1104,13 @@ writes it date-only (pre-existing: a mapped start already got the date
 editor); and a bar date column now renders every row conventionally, so a
 row whose start holds a wikilink the bar cannot read shows the link's text
 without the link.
+From peer round 6 (2026-12-11), two more: a frontmatter key literally named
+like a formula mapping (a note property called `formula.deadline` when the
+bar's end maps to the formula `deadline`) matches the bar-date render rule
+and renders as the bar's date (rare naming); and the specs whose offset is
++09:00 read the grid's shown day back and pick it, instead of asserting the
+literal day, so a cell that showed a wrong day the editor agreed with would
+still pass (test-strength gap; the fix is to assert the literal vault day).
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
