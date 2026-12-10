@@ -1128,8 +1128,12 @@ one, since the bar-date rule answers before the widget lookup; every vault
 day spec uses a vault behind the device (Pago Pago), none ahead; the widened
 date classification has no unit-tier spelling table; and a context row
 fetched from outside the Base is not tested with a vault zone.
-The mount's signature seed (2026-12-11) has a unit test on the capture, but the register.ts call that takes the capture
-before the first task read is untested glue like the rest of that wiring.
+The mount's signature seed (2026-12-11) has a unit test on the capture, but
+two register.ts steps are untested glue like the rest of that wiring: the
+call that takes the capture before the first task read, and the seed taken
+only after the mount's second token check (moving it back above the check
+leaves every test green; the fix to evaluate is a small tested "seed only
+while current" step).
 From peer round 5 (2026-12-11), two rare setups beyond the classes above
 (its other three findings repeat the accepted Bases-entry lag, same-instant
 respelling and fall-back-hour sort residuals): a bar start or end held as a
@@ -1142,7 +1146,8 @@ without the link.
 From peer round 6 (2026-12-11), two more: a frontmatter key literally named
 like a formula mapping (a note property called `formula.deadline` when the
 bar's end maps to the formula `deadline`) matches the bar-date render rule
-and renders as the bar's date (rare naming); and the specs whose offset is
+and renders as the bar's date (rare naming; the fix to evaluate is matching
+the mapping's property id, not its stripped key); and the specs whose offset is
 +09:00 read the grid's shown day back and pick it, instead of asserting the
 literal day, so a cell that showed a wrong day the editor agreed with would
 still pass (test-strength gap; the fix is to assert the literal vault day).
