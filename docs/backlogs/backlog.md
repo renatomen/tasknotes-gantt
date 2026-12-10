@@ -958,8 +958,10 @@ over as a Date object (its type allows one; TaskNotes writes strings) keeps
 the device day. Offset spellings the host date parser reads but the
 offset check does not (a spaced "z", "UTC", "GMT+0100", a two-digit "+01")
 also keep the device day. From round 3: the grid's date cell still shows and
-compares the device day, so picking the bar's displayed vault day can be read
-as no change (the planned next unit, the grid date cell on the vault day); a
+compares the device day, so picking the bar's displayed vault day is read as
+a change and rewrites an offset time as that day without its time and offset,
+with no visible sign (peer round 7 rated this P0; the planned next unit, the
+grid date cell on the vault day, fixes it); a
 vault zone that changes while a mount is still loading its tasks seeds the
 entry signature with the new zone, so unchanged entries keep the old zone's
 days until a data change; the sibling-order residual above also reverses two
@@ -977,8 +979,13 @@ Bases notification reuses the other zone's days until a data change (the fix
 to evaluate is keying the reuse check on the zone that produced the cached
 tasks); and when one bar edge is a Base formula, both edges read the retained
 query entry, so a note-backed due date edited while that entry still lags the
-metadata cache keeps its previous vault day until the next refresh (the fix
-to evaluate is choosing the input per edge). From layer-one review of the
+metadata cache keeps its previous vault day, and round 7 found it can stay
+stale even after Bases delivers the corrected entry, because the signature
+already recorded the new value, so it lasts until the next data change (the
+fix to evaluate is choosing the input per edge). Round 7 also found the
+vault-day bar specs read the source task's end rather than the rendered bar,
+so dropping the exclusive-end conversion would not fail them (test-strength
+gap). From layer-one review of the
 round-4 fixes: a drag now writes only the edges the user moved, but the
 cascade writes that follow it (shrink-fit of a parent, extending an
 ancestor) still write both edges of each parent they touch, so a parent
