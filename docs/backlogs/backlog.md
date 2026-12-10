@@ -1005,13 +1005,15 @@ the controller clock round 2); and an idle chart reads the
 clock only when it redraws, so the line stays on the old day past midnight
 until the next redraw (the device clock behaved the same before U1).
 The docs state this under
-`#verified-tasknotes-version`. The Gantt also opens TaskNotes' task menu
-without `targetDate`, so occurrence actions in that menu use TaskNotes' own
-date resolution, not the occurrence the user clicked, and the vault time
-zone can change the date that resolution picks. Passing the clicked
-occurrence day as `targetDate` is the fix to evaluate; check TaskNotes'
-source for each action's date rule at that time rather than relying on a
-copy here. A Gantt drag can also go wrong under a vault zone: the Gantt
+`#verified-tasknotes-version`. The Gantt now hands TaskNotes' task menu the
+clicked occurrence's day as `targetDate`, which the menu's occurrence-note
+action follows. TaskNotes 5.2.0's public `api.ui.taskMenu.show` does not
+forward `occurrenceDate`, so Complete and Skip in that menu still use
+TaskNotes' own date resolution, not the occurrence the user clicked, and the
+vault time zone can change the date that resolution picks. The fix is
+upstream: ask TaskNotes to accept `occurrenceDate` in its public menu API,
+then pass it; check TaskNotes' source for each action's date rule at that
+time rather than relying on a copy here. A Gantt drag can also go wrong under a vault zone: the Gantt
 writes a date-only value, but TaskNotes reads the task's previous timed
 `scheduled` value as its vault-zone day when it decides whether the drag
 moved the occurrence. When that day equals the new date, TaskNotes records no
