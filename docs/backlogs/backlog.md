@@ -1001,7 +1001,18 @@ them in device-local fields. Also from round 5, a test-strength gap: the
 SVAR gesture probe's mutation mock ignores which note it writes, so a patch
 routed to the parent would still pass (pre-existing; the fix to evaluate is
 applying each captured write to the addressed fixture note before the
-refresh).
+refresh). From round 6: "Undo resize" on a parent that would shrink past its
+children writes the pre-drag span back as dates, so a dragged edge that had a
+time and offset comes back as its displayed vault day without them (every
+date write is day-only, so main lost the time too; the fix to evaluate is
+restoring the dragged edge's written value instead of its displayed day); on
+a device in a zone with daylight saving, an offset time that falls in the
+device's spring-forward hour is rebuilt an hour later, so a fetched child
+sorted by time can land after a sibling that starts minutes later (rare
+trigger: the hour that does not exist on the device clock); and the gesture
+probe's refresh step supplies the dates the gesture already drew, so it
+would pass if a refresh stopped updating bars (pre-existing test-strength
+gap, the same fix as the mutation-mock one above).
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
