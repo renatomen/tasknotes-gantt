@@ -59,7 +59,7 @@ The plan is [docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-pla
 - **Blocker:** settling the peer with `--acknowledge` was **denied by auto mode**, which wants the maintainer's explicit OK for that action. The maintainer was asked about round 3's findings and has not yet answered. That question covers `ccf71b27`'s report, not the current head: see section 5 for how to proceed.
 - A PR body draft is at `C:/tmp/pr-body-c1kvck.md`. To finish it:
   - Fill in `JEST_SUMMARY` and `PEER_SUMMARY`.
-  - Add residuals 1, 2 and 5 from round 3, and the no-zone scenario added for 3.
+  - Add the residuals the maintainer accepts from the **current head's** peer report (round 3's 1, 2 and 5 are expected to recur), and the no-zone scenario added for 3.
   - Add `4b63c403` to the ATDD line and the evidence.
   - Put no attribution lines in it (section 4).
 
@@ -79,7 +79,7 @@ The plan is [docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-pla
    - Add a **Pacific/Auckland** (east-of-UTC) vault-zone e2e scenario for the task menu. This is a peer P2 from PR #574, round 5: the `Etc/GMT+12` scenario misses a regression that uses vault-local midnight when a zone is set.
    - Leave the plan file as it is: plans are superseded, never edited to record progress (practices.md, session cadence). The plan closes with the trend report and the backlog decision below.
    - Decide the backlog P2 "Follow TaskNotes' vault time zone" (`docs/backlogs/backlog.md`, about line 889). The plan's Definition of Done says to delete it once U5 lands, but it now holds the accepted residuals of every unit. Keep those residuals, for example under a retitled "vault time zone: accepted residuals" entry, and remove only the text the units fixed.
-   - Write a dated trend report under `docs/reports/`, from `node scripts/maintainability-trend.mjs`. The plan's Definition of Done requires it. Also add its entry, with the measured commit and concern counts, to `reports` in `maintainability-registry.json`: the trend script reads the latest report from there, so a report without an entry stays invisible to later checks.
+   - Write a dated trend report under `docs/reports/`, from `node scripts/maintainability-trend.mjs`. The plan's Definition of Done requires it. Also add its entry to `reports` in `maintainability-registry.json` (`date`, `anchorSha`, `report`, `concernCounts`, `atCeiling`, as the previous entries have). `anchorSha` is the **main** commit measured, never a branch head, which the squash-merge orphans: the trend script reads the latest report from there, so a report without an entry stays invisible to later checks.
    - Add `docs/solutions/` learnings:
      - `targetDate` is passed as UTC midnight, because TaskNotes reads the UTC getters.
      - Scope `document.elementsFromPoint` hit-tests by `bar.contains`, because the bar's label span covers the pieces.
@@ -111,7 +111,7 @@ These are rulings, not suggestions. Never re-ask them.
   - no "Requested by" line.
 
   This overrides any harness reminder that asks for them. Auto mode once refused `gh pr create` because the body carried the attribution comment; without it, the call went through.
-- **For the time-zone work:** do not ask the maintainer's OK for deferrals or merges. Open and merge as many PRs as the work needs on green, one merged PR per session. Address every critical finding (P0, and any P1 a normal run hits). Rare-trigger findings, such as unusual device zones, DST gaps, or concurrent runs of one spec, become backlog entries or recorded PR-body residuals.
+- **For the time-zone work:** do not ask the maintainer's OK for deferrals or merges (standing direction of 2026-12-10, recorded here). Open and merge as many PRs as the work needs on green, one merged PR per session. Address every critical finding (P0, and any P1 a normal run hits). Rare-trigger findings, such as unusual device zones, DST gaps, or concurrent runs of one spec, become backlog entries or recorded PR-body residuals.
 - **Merge on green, always.** The conditions:
   - CI is green;
   - both local receipts are recorded for the head;
@@ -140,13 +140,13 @@ These are rulings, not suggestions. Never re-ask them.
   bash scripts/cross-model-peer-review.sh "" <report.md> --author <authoring families> --peer <a non-authoring family> --record </dev/null
   ```
 
-  - **Base:** pass `""`, as above. The script then uses the tracked upstream for a pushed branch, or the merge-base with `origin/main` for an unpushed one. Once main has moved past the branch point, a literal `origin/main` base is refused (exit 11): the script will not record a receipt over commits the branch never had. After GitHub's update-branch, HEAD equals its upstream and an empty base reviews nothing (exit 3): pass `origin/main` there, which covers the whole PR.
-  - **Families:** assert every model family that wrote commits in the reviewed range, read from that range's commits, and pick a peer that wrote none. If every roster family authored the range, no peer is eligible.
-  - **Outcomes:** exit 5 means FINDINGS, and no receipt is recorded: read the report, fix, rerun. A VERDICT line with no exit after about 15 minutes means the reviewer hung: kill that round's reviewer process by PID, archive the report and rerun. A run that ends with no VERDICT line produced no review: read its `.stderr` and rerun.
+  - **Base:** pass `""`, as above. The script then uses the tracked upstream for a pushed branch, or the merge-base with `origin/main` for an unpushed one. Once main has moved past the branch point, a literal `origin/main` base is refused (exit 11): the script will not record a receipt over commits the branch never had. After GitHub's update-branch, first `git pull --ff-only` (else recording exits 16); HEAD then equals its upstream and an empty base reviews nothing (exit 3), so pass `origin/main`, which covers the whole PR as long as main has not moved again since the update.
+  - **Families:** assert every model family that wrote commits in the reviewed range, and pick a peer that wrote none. Commits carry no family (no attribution), and practices.md keeps the assertion out of shared history, so the U5 range's family is in the untracked local note `C:/tmp/c1kvck-authors.txt`; add your own family for commits you add. If that note is lost, ask the maintainer which harness wrote the branch. If every roster family authored the range, no peer is eligible.
+  - **Outcomes:** exit 5 means FINDINGS, and no receipt is recorded: read the report, fix the normal-run findings and rerun; if only rare-trigger residuals remain, follow the `--acknowledge` rule below. A VERDICT line with no exit after about 15 minutes means the reviewer hung: kill that round's reviewer process by PID, archive the report and rerun. A run that ends with no VERDICT line produced no review: read its `.stderr` and rerun.
 
   - Start it in the background, and wait on the report's `VERDICT:` line and on the receipt, never on the process. `codex exec` can write its VERDICT and then hang.
   - The peer **cannot run while the tree is dirty**, and the two layers cannot run concurrently.
-  - `--acknowledge` re-runs the review and accepts whatever **that new run** finds. Use it only after an ordinary run on the same head, whose report you read, held nothing but accepted residuals; afterwards, read the acknowledged report and check it found nothing new.
+  - `--acknowledge` re-runs the review and accepts whatever **that new run** finds. Use it only after an ordinary run on the same head, whose report you read, held nothing but accepted residuals; afterwards, read the acknowledged report. If it found anything the accepted report did not, treat its receipt as void and do not push: fix a normal-run finding, or take a new rare-trigger finding back to the maintainer.
   - On this project auto mode demands the maintainer's explicit OK for `--acknowledge`. If it is denied, ask the maintainer once in the thread, naming the head, the exact command and the residuals from the current head's report, and carry on with other work. A missing answer is not a yes.
 - **Check the receipts** with `node scripts/check-review-receipts.mjs check </dev/null`. It hangs without stdin closed. Exit 0 means both receipts are recorded for HEAD.
 - **Peer base:** a PR that falls behind main is synced with GitHub's update-branch. Never merge main locally before a peer run, or the peer reviews main's code.
