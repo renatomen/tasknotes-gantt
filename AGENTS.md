@@ -31,7 +31,7 @@ The maintainer's ruling of 2026-12-05, and the most important rule in this repos
 - [docs/engineering/practices.md](docs/engineering/practices.md) — the engineering charter (E1–E12) and this repo's binding: review layers, named divergences, operational stopping rules, landing cadence
 - `docs/plans/` — execution specifications; `docs/brainstorms/` — requirements
 - `docs/solutions/` — durable learnings: **check before solving, write after solving** (category folders, YAML frontmatter for searching)
-- `docs/handoffs/` — session hand-overs: **an agent starting without memory reads the hand-over it was given, or else the newest one, first** (it names the goal, the in-flight branch and the next step), then checks it against git, which wins over it
+- `docs/handoffs/` — session hand-overs: **an agent starting without memory reads the hand-over it was given, or else the newest one on `origin/main`, first** (it names the goal, the in-flight branch and the next step), then checks it against git, which wins over it
 - [docs/backlogs/backlog.md](docs/backlogs/backlog.md) — parked work (not GitHub Issues, by choice while solo); promote to an issue when picked up, then delete the entry
 
 ## How we work
