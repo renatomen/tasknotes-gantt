@@ -53,13 +53,13 @@ The plan is [docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-pla
 - Review receipts: the layer-one (`ce-code-review`) receipt is recorded for `4b63c403`. Receipts live in each worktree's own git dir (`.git/worktrees/<name>/review-receipts.json`), so this one exists **only in the `unruffled-curie-49a810` worktree**. The **cross-model peer receipt is missing**. Peer round 3 (report `C:/tmp/peer-c1kvck-r3.md`, reviewed at `ccf71b27`) returned FINDINGS:
   1. P1: a device in `Pacific/Chatham` (UTC+13:45) refuses the east scenario before the drag. This is a rare device. It is in the backlog on the branch.
   2. P1: two worktrees running the spec at the same moment share a fixed temp folder. This is a rare trigger, in the backlog ("One scratch-vault boot for the e2e drivers").
-  3. P2: no test covers a timed drag with no vault zone. Record it in the PR body as a test-strength residual.
+  3. P2: no test covers a timed drag with no vault zone. The plan's U5 test scenarios require "no zone keeps current behaviour", so **add that scenario before shipping** (ATDD build and review, test first), rather than recording it as a residual.
   4. P2: fixed in `4b63c403`.
   5. P2: a New York vault on a Nuuk device skips a wall-clock hour, and the docs omit that exception. It belongs to the DST class already in the backlog.
-- **Blocker:** settling the peer with `--acknowledge` was **denied by auto mode**, which wants the maintainer's explicit OK for that action. The maintainer was asked in the project thread and has not yet answered. See section 5 for how to proceed.
+- **Blocker:** settling the peer with `--acknowledge` was **denied by auto mode**, which wants the maintainer's explicit OK for that action. The maintainer was asked about round 3's findings and has not yet answered. That question covers `ccf71b27`'s report, not the current head: see section 5 for how to proceed.
 - A PR body draft is at `C:/tmp/pr-body-c1kvck.md`. To finish it:
   - Fill in `JEST_SUMMARY` and `PEER_SUMMARY`.
-  - Add residuals 1, 2, 3 and 5 from round 3.
+  - Add residuals 1, 2 and 5 from round 3, and the no-zone scenario added for 3.
   - Add `4b63c403` to the ATDD line and the evidence.
   - Put no attribution lines in it (section 4).
 
@@ -67,18 +67,19 @@ The plan is [docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-pla
 
 1. **Ship U5:**
    0. Work in the U5 worktree `unruffled-curie-49a810`: the agent that built it has stopped, so the next agent adopts it, and the recorded receipt is there. If a hook refuses edits there, create a branch at `4b63c403` in your own worktree instead, and re-earn **both** receipts there before the first push.
-   1. Settle the peer gate (section 5), then read the new report. Fix any normal-run finding test-first. A fix moves the head, so re-earn both receipts.
-   2. Push with `git push -u origin <branch>`.
-   3. Open the PR from the finished body. Assign `renatomen`.
-   4. Wait for CI and the hosted final gate (Codex) to answer for the **exact head**.
-   5. Read every review thread, review body and top-level comment.
-   6. Merge: `gh pr merge <n> --squash --delete-branch --match-head-commit <head>`. Read the PR's state afterwards: from a worktree, the local branch deletion can fail after the merge has landed.
-   7. **Stop.** A session ends at its first merged PR (AGENTS.md, session cadence). Write the next hand-over into `docs/handoffs/` and stop. Each item below is a fresh session's work.
+   1. Add the no-zone scenario (finding 3 above), then re-earn layer one on the new head.
+   2. Run the peer **without** `--acknowledge` on the current head and read its report. Fix any normal-run finding test-first; a fix moves the head, so re-earn both receipts. Only when the report holds nothing but rare-trigger residuals, ask the maintainer to accept exactly that report's findings (section 5).
+   3. Push with `git push -u origin <branch>`.
+   4. Open the PR from the finished body. Assign `renatomen`.
+   5. Wait for CI and the hosted final gate (Codex) to answer for the **exact head**.
+   6. Read every review thread, review body and top-level comment.
+   7. Merge, under the conditions in section 4: `gh pr merge <n> --squash --delete-branch --match-head-commit <head>`. Read the PR's state afterwards: from a worktree, the local branch deletion can fail after the merge has landed.
+   8. **Stop.** A session ends at its first merged PR (AGENTS.md, session cadence). Write the next hand-over into `docs/handoffs/` and stop. Each item below is a fresh session's work.
 2. **Close-out.** Small PRs, one concern each, one per session:
    - Add a **Pacific/Auckland** (east-of-UTC) vault-zone e2e scenario for the task menu. This is a peer P2 from PR #574, round 5: the `Etc/GMT+12` scenario misses a regression that uses vault-local midnight when a zone is set.
    - Leave the plan file as it is: plans are superseded, never edited to record progress (practices.md, session cadence). The plan closes with the trend report and the backlog decision below.
    - Decide the backlog P2 "Follow TaskNotes' vault time zone" (`docs/backlogs/backlog.md`, about line 889). The plan's Definition of Done says to delete it once U5 lands, but it now holds the accepted residuals of every unit. Keep those residuals, for example under a retitled "vault time zone: accepted residuals" entry, and remove only the text the units fixed.
-   - Write a dated trend report under `docs/reports/`, from `node scripts/maintainability-trend.mjs`. The plan's Definition of Done requires it.
+   - Write a dated trend report under `docs/reports/`, from `node scripts/maintainability-trend.mjs`. The plan's Definition of Done requires it. Also add its entry, with the measured commit and concern counts, to `reports` in `maintainability-registry.json`: the trend script reads the latest report from there, so a report without an entry stays invisible to later checks.
    - Add `docs/solutions/` learnings:
      - `targetDate` is passed as UTC midnight, because TaskNotes reads the UTC getters.
      - Scope `document.elementsFromPoint` hit-tests by `bar.contains`, because the bar's label span covers the pieces.
@@ -115,12 +116,13 @@ These are rulings, not suggestions. Never re-ask them.
   - CI is green;
   - both local receipts are recorded for the head;
   - the hosted final gate (Codex) answered for the exact head SHA;
-  - zero unresolved review threads, after reading their content.
+  - zero unresolved review threads, after reading their content;
+  - no review body or top-level comment on that head carrying a finding that is neither fixed nor deferred. A deferral needs a recorded acceptance: for the time-zone work, the standing direction above accepts rare-trigger residuals once they are written into the backlog or the PR body.
 
-  A task prompt that says "stop at a green PR" does not stop the merge. Only product-level exceptions do: scope changes, user-visible behaviour forks, product-risk trades.
+  The maintainer ruled that a generic task prompt saying "stop at a green PR" does not stop the merge. A direct instruction from the maintainer in the current conversation still wins, and so do product-level exceptions: scope changes, user-visible behaviour forks, product-risk trades.
 - **The maintainer is a product manager.** He intervenes by exception. Never offer him a menu of engineering options: decide on the engineering merit, and bring a recommendation whenever a choice really is his.
 - **Worktrees:** keep them. One worktree per agent, so agents can work in parallel. Never edit a worktree another live agent is using: a hook forbids editing another session's worktree. To move work, create a branch at its commit in your own worktree, and re-earn both receipts there (they do not travel between worktrees).
-- **Context compaction:** hand over to **exactly one** fresh session, and the compacted session must not resume delivery. Write the hand-over (git state, receipts, next step) into `docs/handoffs/`, then stop. The one exception: in an interactive session, the maintainer's explicit "continue" means continue.
+- **Context compaction:** hand over to **exactly one** fresh session, and the compacted session must not resume delivery. Write the hand-over (git state, receipts, next step) into `docs/handoffs/`, then stop.
 - **Releases** are prereleases. Before cutting one, verify compatibility against the TaskNotes version the docs state (currently 5.2.0). Follow [docs/releases/RELEASING.md](../releases/RELEASING.md); publishing is the maintainer's call.
 
 ## 5. Review gates and how to run them
@@ -138,13 +140,14 @@ These are rulings, not suggestions. Never re-ask them.
   bash scripts/cross-model-peer-review.sh "" <report.md> --author <authoring families> --peer <a non-authoring family> --record </dev/null
   ```
 
-  - **Base:** pass `""`, as above. The script then uses the tracked upstream for a pushed branch, or the merge-base with `origin/main` for an unpushed one. Once main has moved past the branch point, a literal `origin/main` base is refused (exit 11): the script will not record a receipt over commits the branch never had.
-  - **Families:** assert every model family that wrote commits in the reviewed range, and pick a peer that wrote none. The U5 branch so far is claude-authored, so `--author claude --peer codex`. If every roster family authored the range, no peer is eligible.
+  - **Base:** pass `""`, as above. The script then uses the tracked upstream for a pushed branch, or the merge-base with `origin/main` for an unpushed one. Once main has moved past the branch point, a literal `origin/main` base is refused (exit 11): the script will not record a receipt over commits the branch never had. After GitHub's update-branch, HEAD equals its upstream and an empty base reviews nothing (exit 3): pass `origin/main` there, which covers the whole PR.
+  - **Families:** assert every model family that wrote commits in the reviewed range, read from that range's commits, and pick a peer that wrote none. If every roster family authored the range, no peer is eligible.
+  - **Outcomes:** exit 5 means FINDINGS, and no receipt is recorded: read the report, fix, rerun. A VERDICT line with no exit after about 15 minutes means the reviewer hung: kill that round's reviewer process by PID, archive the report and rerun. A run that ends with no VERDICT line produced no review: read its `.stderr` and rerun.
 
   - Start it in the background, and wait on the report's `VERDICT:` line and on the receipt, never on the process. `codex exec` can write its VERDICT and then hang.
   - The peer **cannot run while the tree is dirty**, and the two layers cannot run concurrently.
-  - Use `--acknowledge` only after reading the report. It accepts whatever that new run finds.
-  - On this project auto mode demands the maintainer's explicit OK for `--acknowledge`. If it is denied, ask the maintainer once in the thread, with the exact command and the residuals to accept, and carry on with other work. A missing answer is not a yes.
+  - `--acknowledge` re-runs the review and accepts whatever **that new run** finds. Use it only after an ordinary run on the same head, whose report you read, held nothing but accepted residuals; afterwards, read the acknowledged report and check it found nothing new.
+  - On this project auto mode demands the maintainer's explicit OK for `--acknowledge`. If it is denied, ask the maintainer once in the thread, naming the head, the exact command and the residuals from the current head's report, and carry on with other work. A missing answer is not a yes.
 - **Check the receipts** with `node scripts/check-review-receipts.mjs check </dev/null`. It hangs without stdin closed. Exit 0 means both receipts are recorded for HEAD.
 - **Peer base:** a PR that falls behind main is synced with GitHub's update-branch. Never merge main locally before a peer run, or the peer reviews main's code.
 - **Ranked-defect files** (`register.ts`, `GanttContainer.svelte`, `gantt-view-data.ts`, `BasesDataAdapter.ts` and others: see AGENTS.md § Review guidelines). A PR that grows one states the reason in its body against `node scripts/maintainability-trend.mjs`.
@@ -160,7 +163,7 @@ These are rulings, not suggestions. Never re-ask them.
   node scripts/e2e-local.mjs --spec test/specs/<spec>.e2e.ts
   ```
 
-  An agent worktree has no `.env`. Alternatively, set `DOTENV_CONFIG_PATH=<main checkout>/.env` to use the configured vault unchanged. **Never edit the `OBSIDIAN_TEST_VAULT` entry in `.env`**, and never install into any vault other than the ones it lists or the gitignored throwaway `<worktree>\.wdio-vault`: the maintainer's personal vault must stay untouched.
+  An agent worktree has no `.env`. Do not load the main checkout's `.env` instead: its build installs the plugin into every vault that entry lists, which can include a working vault. **Never edit the `OBSIDIAN_TEST_VAULT` entry in `.env`**, and never install into any vault other than the ones it lists or the gitignored throwaway `<worktree>\.wdio-vault`: the maintainer's personal vault must stay untouched.
 - **Never kill Obsidian by image name.** The maintainer's own vault is usually open. Kill a stuck test instance only by matching `--remote-debugging-port` in its command line.
 - **Obsidian CLI:** before each CLI session, check `app.vault.getName()`. With the sandbox closed, `vault=` silently falls back to the maintainer's personal vault.
 - **npm:** never delete `package-lock.json`. If the rollup, esbuild or swc native binaries go missing, force-install them with `--no-save`.
