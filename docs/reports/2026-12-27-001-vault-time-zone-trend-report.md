@@ -16,14 +16,16 @@ Closes plan [`2026-12-09-001`](../plans/2026-12-09-001-feat-follow-tasknotes-vau
 
 Churn share since the 2026-08-15 baseline, as the trend script reports it at `642b8e0f` (119 commits): `GanttContainer.svelte` 12.6%, `register.ts` 11.8%, `GanttController.ts` 5.0%, `entrySignature.ts` 1.7%, `BasesDataAdapter.ts` 0.8%, `gantt-view-data.ts` 0.8%. In this plan's window `register.ts` was the busiest: seven of the ten commits passed through it.
 
-The cognitive-complexity sweep (`sonarjs/cognitive-complexity` at warn threshold 10, over `src`, `scripts` and `test`, counted at exactly 15) reads **17 functions at the ceiling and 0 above**, the same count as the 2026-11-28 report.
+The cognitive-complexity sweep (`sonarjs/cognitive-complexity` at warn threshold 10, over `src`, `scripts` and `test`, counted at exactly 15) reads **17 functions at the ceiling and 0 above**, the same count as the [TaskNotes 5.0.5 campaign report](2026-11-28-001-tasknotes-505-trend-report.md).
 
 Reproduce from the repository root in Git Bash:
 
 ```bash
 git diff --numstat c4da8544..bcc83836 -- src/bases src/controller
 git log --numstat --format='%h %s' c4da8544..bcc83836 -- src/bases/register.ts
-node scripts/maintainability-trend.mjs --at-ceiling
+# the sweep reads the checked-out tree
+git switch --detach bcc83836
+node scripts/maintainability-trend.mjs --base c4da8544 --head bcc83836 --at-ceiling
 ```
 
 ## Where each line came from
@@ -42,9 +44,9 @@ The new behaviour sits in three modules outside the ranked list: `src/datasource
 
 **`src/bases/GanttContainer.svelte`: 28**, as in the 2026-09-20 report. The today line and the bar context menu were already there; each takes one more input.
 
-**`src/bases/register.ts`: 14**, as in the 2026-11-28 report. The clocks land in mount orchestration and render-data assembly, the note snapshot in refresh-storm governance, the cell context in grid cells, and the occurrence day in TaskNotes interaction delegation. The snapshot's note read left the file, but the concern it served stays, so no concern is counted as removed.
+**`src/bases/register.ts`: 14**, as in the [TaskNotes 5.0.5 campaign report](2026-11-28-001-tasknotes-505-trend-report.md). The clocks land in mount orchestration and render-data assembly, the note snapshot in refresh-storm governance, the cell context in grid cells, and the occurrence day in TaskNotes interaction delegation. The snapshot's note read left the file, but the concern it served stays, so no concern is counted as removed.
 
-**`src/controller/GanttController.ts`: 14**, as in the 2026-11-28 report. No behaviour changed.
+**`src/controller/GanttController.ts`: 14**, as in the same report. No behaviour changed. (The U8 report of the same date counts 13, because it takes the field-mapping concern as gone where the campaign report keeps its remaining wiring.)
 
 **`src/bases/entrySignature.ts`: 5, up from the 4 of the 2026-08-15 baseline.** The four remain: per-entry value signatures; the watched-mapping slice; entry composition and the note-cache contract, where the vault-zone tag landed; and the set-level signature. The fifth is new: `captureNotesAsRead` freezes the entries, note caches and zone that a mount read. It changes for a different reason from the rest, which is when Obsidian mutates its live objects around a mount, not what counts as a changed task.
 
