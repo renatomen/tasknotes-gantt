@@ -60,7 +60,8 @@ const toNote = (entry: DatedEntry): Record<string, unknown> =>
 
 function fromNote(written: Record<string, unknown>): DatedEntry {
   const { date, start, end, name, marker, ...unknown } = written;
-  expect(unknown, 'a note should have only what a calendar can read').toEqual({});
+  expect(unknown, 'a note should have only what a calendar can read').toStrictEqual({});
+  expect(Object.values(written), 'a note should have a value for each field').not.toContain(undefined);
   const entry = { date, from: start, to: end, name, marker };
   return Object.fromEntries(
     Object.entries(entry).filter(([, value]) => value !== undefined)
@@ -290,12 +291,15 @@ export async function save(): Promise<void> {
 export const readNote = (list: DatedList): DatedEntry[] =>
   (note[LISTS[list].key] as Record<string, unknown>[]).map(fromNote);
 
+const isSeen = (part: Element): boolean =>
+  part.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+
 /** Each entry the user sees, in order: the date and name of a day, or what stands in for a period. */
 export const readEntries = (list: DatedList): string[] =>
   Array.from(listNamed(list).element().querySelectorAll('legend ~ div'))
-    .filter((row) => row.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+    .filter(isSeen)
     .map((row) => {
-      const [date, name] = Array.from(row.querySelectorAll('input'));
+      const [date, name] = Array.from(row.querySelectorAll('input')).filter(isSeen);
       return date && name ? `${date.value} ${name.value}` : (row.textContent?.trim() ?? '');
     });
 
