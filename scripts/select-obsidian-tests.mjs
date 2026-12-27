@@ -11,8 +11,8 @@ import { appendFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { everyChangedPath } from './changedPaths.mjs';
 
-/** The build puts these in the plugin, which shows them to users. */
-const RELEASE_NOTES = /^docs\/releases\//;
+/** The build puts these in the plugin, which shows them to users. CI builds on Windows, which ignores case. */
+const RELEASE_NOTES = /^docs\/releases\//i;
 
 const DOCUMENTATION = /^(docs\/|website\/|[^/]+\.md$)/;
 

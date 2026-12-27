@@ -35,6 +35,10 @@ describe('Obsidian test selection', () => {
     expect(obsidianTestsFor(pullRequestChanging('docs/releases/1.2.0.md'))).toBe('run');
   });
 
+  it('should run the Obsidian tests when release notes change in a folder Windows reads as the same one', () => {
+    expect(obsidianTestsFor(pullRequestChanging('docs/Releases/1.2.0.md'))).toBe('run');
+  });
+
   it.each(['package-lock.json', '.github/workflows/e2e.yml', 'test/vaults/tasks/A task.md', 'somewhere-new/notes.md'])(
     'should run the Obsidian tests when %s changes, which is not known to be documentation',
     (path) => {
