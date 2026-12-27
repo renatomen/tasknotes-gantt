@@ -129,5 +129,4 @@ jobs:
     # The gate itself lives in e2e.yml (workflow_call) so the repeat-run
     # measurement workflow executes the step-identical job. Required check
     # name: `e2e / e2e`.
-    needs: build
     uses: ./.github/workflows/e2e.yml
