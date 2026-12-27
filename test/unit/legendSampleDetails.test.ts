@@ -6,8 +6,8 @@ const DETAILS = {
   'day cells': (sample: LegendSampleDescriptor) => sample.dayCells,
   'a corner dot': (sample: LegendSampleDescriptor) => sample.cornerDot,
   'shading behind the bar': (sample: LegendSampleDescriptor) => sample.shadedBehind,
-  'torn edges': (sample: LegendSampleDescriptor) => sample.tornEdges,
-  'the fill for dates in the wrong order': (sample: LegendSampleDescriptor) => sample.wrongOrderFill,
+  'torn edges': (sample: LegendSampleDescriptor) => sample.kind === 'bar' && sample.tornEdges,
+  'the fill for dates in the wrong order': (sample: LegendSampleDescriptor) => sample.kind === 'bar' && sample.wrongOrderFill,
 };
 
 /** The entries in the legend of a Gantt that draws every cue. */
@@ -44,6 +44,7 @@ function entriesWith(detail: keyof typeof DETAILS, settings: Partial<GanttLegend
 function piecesOf(name: string, settings: Partial<GanttLegendContext>): string[] {
   const entry = legendEntries(settings).find((candidate) => candidate.name === name);
   if (!entry) throw new Error(`The legend has no entry "${name}"`);
+  if (entry.sample.kind !== 'pieces') throw new Error(`The sample of "${name}" is not drawn in pieces`);
   const pieces = entry.sample.pieces ?? [];
   const fillTheBar =
     pieces[0]?.start === 0 &&
