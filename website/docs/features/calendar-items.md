@@ -225,8 +225,8 @@ calendar may show different days than the Gantt. The usual gaps:
 - **TaskNotes 4.15 through 4.x** already record moved occurrences, but they ship
   an earlier model release, so small placement differences remain possible.
 
-[Editing a recurring task's dates](editing.md#rescheduling-a-recurring-task)
-records a moved occurrence on TaskNotes 4.15 and later. Status and priority
+[Rescheduling a recurring task](editing.md#rescheduling-a-recurring-task)
+can record a moved occurrence on TaskNotes 4.15 and later. Status and priority
 [icons](appearance.md#task-icons) follow TaskNotes 5's task list when TaskNotes
 5 is installed, and keep the older ring, disc, and dot on TaskNotes 4.
 
