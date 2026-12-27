@@ -160,12 +160,11 @@
                   <div
                     class="og-legend-sample"
                     class:og-legend-icon-sample={entry.sample.kind === 'icon-set'}
-                    class:og-legend-non-working-shaded={entry.sample.kind === 'bar'
-                      && entry.sample.cssVariables?.['--og-legend-shading-background'] !== undefined}
+                    class:og-legend-non-working-shaded={entry.sample.shadedBehind}
                     style={descriptorStyle(entry.sample)}
                     aria-hidden="true"
                   >
-                    {@render sample(entry.sample, entry.semanticId)}
+                    {@render sample(entry.sample)}
                   </div>
                   <div class="og-legend-copy">
                     <h3>{entry.name}</h3>
@@ -187,11 +186,11 @@
   </span>
 {/snippet}
 
-{#snippet sample(descriptor: LegendSampleDescriptor, semanticId: string)}
+{#snippet sample(descriptor: LegendSampleDescriptor)}
   {#if descriptor.kind === 'bar' || descriptor.kind === 'decoration'}
     <div class={`og-legend-bar ${className(descriptor.classTokens)}`} style={descriptorStyle(descriptor)}>
       {#if descriptor.icons?.[0]}{@render icon(descriptor.icons[0])}{/if}
-      {#if semanticId === 'estimate-override'}<span class={classes.overrideDot}></span>{/if}
+      {#if descriptor.cornerDot}<span class={classes.overrideDot}></span>{/if}
     </div>
   {:else if descriptor.kind === 'icon-set'}
     <div class="og-legend-icons">
@@ -209,9 +208,8 @@
     </div>
   {:else if descriptor.kind === 'shading'}
     <div
-      class={`og-legend-shading og-legend-${semanticId} ${className(descriptor.classTokens)}`}
-      class:og-legend-shading-cells={semanticId === 'weekend-shading' ||
-        semanticId === 'calendar-shading'}
+      class={`og-legend-shading ${className(descriptor.classTokens)}`}
+      class:og-legend-shading-cells={descriptor.dayCells}
       style={descriptorStyle(descriptor)}
     ></div>
   {:else if descriptor.kind === 'marker'}
