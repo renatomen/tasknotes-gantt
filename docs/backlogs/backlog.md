@@ -730,7 +730,7 @@ _No instances recorded in the current window yet._
 
 ### Column-sort on-recurrence procedure (standing; rank 3 open, probe armed)
 On any red `gantt-column-sort.e2e.ts` CI run: (1) download the `og-lifecycle` envelope
-from that run's `e2e-artifacts` upload BEFORE any rerun; (2) one same-commit
+from that run's `e2e-artifacts-part-<N>` upload, for the part that ran the spec, BEFORE any rerun; (2) one same-commit
 `gh run rerun --failed` as the pre-registered control supply — verify the rerun checked
 out the identical merge SHA, else it does not qualify; (3) match the control digest
 mechanically and certify the operator facts from the ring slice; (4) classify per the

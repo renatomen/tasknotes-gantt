@@ -1,8 +1,9 @@
 name: e2e
 
 # The single definition of the e2e gate, callable by the PR pipeline (ci.yml)
-# and the repeat-run measurement workflow. The inner job id is `e2e` so the
-# composite check name callers report is the predictable `e2e / e2e`.
+# and the repeat-run measurement workflow. The suite runs in parallel parts, and
+# the closing job, whose id is `e2e`, reports them as the one required check,
+# `e2e / e2e`.
 
 on:
   workflow_call:
@@ -13,19 +14,27 @@ on:
         type: string
         default: ''
       artifact-name:
-        description: Name for the uploaded e2e artifact
+        description: Name for the uploaded e2e artifacts; each part adds `-part-<N>`
         required: false
         type: string
         default: e2e-artifacts
 
-# Least privilege: the job only reads the repo.
+# Least privilege: the jobs only read the repo.
 permissions:
   contents: read
 
+env:
+  PARTS: 2
+
 jobs:
-  e2e:
+  # Two jobs, not a matrix: GitHub can report a matrix as successful when one of
+  # its jobs was cancelled before it got a runner.
+  part-1:
+    name: part 1
     runs-on: windows-latest
-    steps:
+    env:
+      PART: 1
+    steps: &part-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
@@ -55,12 +64,13 @@ jobs:
         # the dependency spec fails. Authenticated lifts the limit to 5000/hr.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run e2e
+        run: npm run e2e -- --shard ${{ env.PART }}/${{ env.PARTS }}
       - name: Upload E2E artifacts
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ${{ inputs.artifact-name }}
+          # Distinct name per part: upload-artifact v4+ hard-fails duplicate names.
+          name: ${{ inputs.artifact-name }}-part-${{ env.PART }}
           # Dot-prefixed paths (.wdio-results, .wdio-vault) are excluded by
           # default since upload-artifact v4; without this the per-spec results
           # never reach the artifact. `warn` (not `ignore`): an empty upload is
@@ -71,3 +81,25 @@ jobs:
             .wdio-*
             test-results
             **/wdio-*.log
+
+  part-2:
+    name: part 2
+    runs-on: windows-latest
+    env:
+      PART: 2
+    steps: *part-steps
+
+  e2e:
+    needs: [part-1, part-2]
+    # always(): GitHub counts a skipped required check as passed, so this job
+    # must run, and fail, when a part failed or was cancelled.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every part to have passed
+        # Compares with PARTS, so a part missing from `needs` fails the gate.
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "parts: $RESULTS"
+          [ "$RESULTS " = "$(printf 'success %.0s' $(seq "$PARTS"))" ]
