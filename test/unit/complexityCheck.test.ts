@@ -89,6 +89,31 @@ describe('Complexity check', () => {
     });
   });
 
+  it.each([
+    ['a function', aFunction, 'src/shapes.ts'],
+    ['a Svelte template', aTemplate, 'src/Key.svelte'],
+  ])('should accept %s over the limit that moves to another file as it is', (_kind, code, newFile) => {
+    const tangled = code({ complexity: LIMIT + 5 });
+
+    expect(verdictOn(pullRequestTaking([tangled], [{ ...tangled, file: newFile }]))).toBe('accepted');
+  });
+
+  it('should refuse code over the limit that gets worse as it moves', () => {
+    const before = aFunction({ file: 'src/bars.ts', complexity: LIMIT + 5 });
+    const after = aFunction({ file: 'src/shapes.ts', complexity: LIMIT + 6 });
+
+    expect(verdictOn(pullRequestTaking([before], [after]))).toBe('refused');
+  });
+
+  it('should not let code made simpler in one file make up for its namesake in another', () => {
+    const barsAndLabelsAt = (bars: number, labels: number) => [
+      aFunction({ file: 'src/bars.ts', name: 'draw', complexity: bars }),
+      aFunction({ file: 'src/labels.ts', name: 'draw', complexity: labels }),
+    ];
+
+    expect(verdictOn(pullRequestTaking(barsAndLabelsAt(LIMIT + 5, 1), barsAndLabelsAt(1, LIMIT + 5)))).toBe('refused');
+  });
+
   it('should refuse a reason left blank', () => {
     const tangled = aFunction({ complexity: LIMIT + 1 });
 
