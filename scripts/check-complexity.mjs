@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { changedContents } from './changedPaths.mjs';
 import { hasReason, reasonLineOf } from './complexityReason.mjs';
 import { LIMIT, risesOverLimit } from './complexityRises.mjs';
-import { scoredCodeOf } from './complexityScores.mjs';
+import { isScored, scoredCodeOf } from './complexityScores.mjs';
 
 function refuse(reason, details = []) {
   console.log([`::error::${reason}`, ...details].join('\n'));
@@ -20,7 +20,7 @@ function refuse(reason, details = []) {
 
 const { values: range } = parseArgs({ options: { base: { type: 'string' }, head: { type: 'string' } } });
 const description = process.env.PR_DESCRIPTION ?? '';
-const { before, after } = changedContents(range);
+const { before, after } = changedContents(range, isScored);
 const unexplained = risesOverLimit(before.flatMap(scoredCodeOf), after.flatMap(scoredCodeOf)).filter(
   (code) => !hasReason(code, description),
 );

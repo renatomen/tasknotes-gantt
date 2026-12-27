@@ -31,17 +31,18 @@ export function pathsAddedOrChanged(range) {
 const contentsAt = (commit, paths) => paths.map((path) => ({ path, content: git('show', `${commit}:${path}`) }));
 
 /**
- * The files the range changes, as they were where it branched off and as they
- * are at its head. An added file is only in `after`, a removed one only in `before`.
- * Throws when the changes cannot be read.
+ * The changed files that pass `rule`, as they were where the range branched off
+ * and as they are at its head. An added file is only in `after`, a removed one
+ * only in `before`. Throws when the changes cannot be read.
  * @param {{base:string, head:string}} range
+ * @param {(path:string) => boolean} rule
  * @returns {{before:{path:string, content:string}[], after:{path:string, content:string}[]}}
  */
-export function changedContents(range) {
+export function changedContents(range, rule) {
   const branchPoint = git('merge-base', range.base, range.head).trim();
   return {
-    before: contentsAt(branchPoint, changedPaths(range, '--diff-filter=a')),
-    after: contentsAt(range.head, pathsAddedOrChanged(range)),
+    before: contentsAt(branchPoint, changedPaths(range, '--diff-filter=a').filter(rule)),
+    after: contentsAt(range.head, pathsAddedOrChanged(range).filter(rule)),
   };
 }
 

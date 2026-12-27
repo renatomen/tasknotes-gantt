@@ -23,6 +23,12 @@ function parse(path, content) {
     : tsParser.parseForESLint(content, options);
 }
 
+/** Tests are left out: their ATDD review judges how easy they are to follow. */
+const isTest = (path) => path.startsWith('test/') || path.endsWith('.test.ts');
+
+/** Any code that ships or builds the plugin, wherever it is, so a new folder is covered. */
+export const isScored = (path) => /\.([cm]?[jt]sx?|svelte)$/.test(path) && !isTest(path);
+
 /**
  * Throws when the file cannot be parsed.
  * @param {{path:string, content:string}} source

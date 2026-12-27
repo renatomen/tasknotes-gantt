@@ -114,6 +114,21 @@ describe('Complexity check', () => {
       reasonFor(unexplained, ''),
     ]);
   });
+
+  it.each(['src/bars.mts', 'src/bars.tsx', 'src/bars.cjs', 'version-bump.mjs', 'a-new-folder/bars.js'])(
+    'should refuse code over the limit in %s, wherever it is',
+    (file) => {
+      expect(verdictOn(pullRequestAdding(aFunction({ file, complexity: LIMIT + 1 })))).toBe('refused');
+    },
+  );
+
+  it.each(['test/specs/helpers/barsDsl.ts', 'src/render/bars.test.ts'])('should leave out %s, which is a test', (file) => {
+    expect(verdictOn(pullRequestAdding(aFunction({ file, complexity: LIMIT + 1 })))).toBe('accepted');
+  });
+
+  it.each(['docs/conventions/testing.md', 'styles.css', 'scripts/helper.sh'])('should leave out %s, which it cannot score', (file) => {
+    expect(verdictOn(pullRequestRepository.changing(file))).toBe('accepted');
+  });
 });
 
 // ---- Protocol driver ----
