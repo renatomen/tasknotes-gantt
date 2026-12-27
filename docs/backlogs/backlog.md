@@ -107,16 +107,6 @@ Inputs for the reassessment:
   maintainer. `compound` and `route` restate repository practice, and the
   calibration probe tunes a threshold that a fixed number already serves.
 
-### P1 — No workflow runs the complexity check yet (2026-12-28)
-
-`scripts/check-complexity.mjs` refuses a pull request that takes a function, a
-Svelte template or top-level code over the complexity limit without a written
-reason, but nothing runs it on a real pull request. Its workflow has to use
-`main`'s copy of the check, so that a pull request cannot loosen its own, and
-that copy exists only once the check is on `main`. Next: add the workflow,
-modelled on `.github/workflows/atdd-record.yml`, write the limit for templates
-and top-level code into `docs/engineering/practices.md`, and delete this entry.
-
 ### P1 — The tests already on main have no ATDD review (2026-12-07)
 Under `AGENTS.md` § The first rule, a test on main without a clean `atdd-review`
 counts as failed, and no per-file review record exists yet: every Jest, WebdriverIO,

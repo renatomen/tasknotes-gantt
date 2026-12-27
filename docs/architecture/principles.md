@@ -66,7 +66,7 @@ Cognitive complexity and test coverage are signals in the same way. The goal is 
 - **Split code only when the new part has its own reason to change, and can be named and tested on its own.** Never split only to lower a score. If a split would make a reader jump between files to follow one idea, keep the code together and write the reason.
 - **A Svelte template follows the same rule.** A decision about the product's rules moves to tested TypeScript, and deep nesting is fixed. Many separate show-or-hide blocks are the size of the screen, not a tangle, and may stay together with a reason.
 
-The charter says [what owes a reason and where it is written](../engineering/practices.md#charter-owned-practice-items). No reason lifts the ceiling itself.
+The charter says [what owes a reason and where it is written](../engineering/practices.md#charter-owned-practice-items). No reason lifts lint's ceiling on a single function.
 
 **Test:** a closeout claim with no churn/concern measurement behind it; a split performed only to move a line count or lower a complexity score; a rise in complexity with no written reason, or with one that names no behaviour; a file whose concern list keeps growing while its "cohesive" label stands.
 

@@ -1,0 +1,51 @@
+name: Complexity
+
+# Fails a pull request that takes a function, a Svelte template or a file's
+# top-level code over the complexity limit, or makes one already over it worse,
+# unless the description gives a reason. A workflow of its own, because `edited`
+# checks again when the description changes, and in ci.yml that would rerun
+# every job.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# As in ci.yml, a manual re-run may be of an older commit, so it gets a group of
+# its own and never cancels the latest commit's run.
+concurrency:
+  group: complexity-${{ github.run_attempt == 1 && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  complexity:
+    name: Complexity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Main's copy of the check and of its parsers, so a pull request cannot
+          # loosen its own check.
+          ref: main
+          # Full history: the comparison needs the commit the PR branched from.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Fetch the pull request's commits
+        run: git fetch --no-tags origin ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+      - name: Check the complexity of the changed code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The current description: the event keeps the one it started with, which
+        # a rerun would check again after an edit.
+        run: |
+          PR_DESCRIPTION=$(gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }} --jq '.body // ""')
+          export PR_DESCRIPTION
+          node scripts/check-complexity.mjs --base ${{ github.event.pull_request.base.sha }} --head ${{ github.event.pull_request.head.sha }}
