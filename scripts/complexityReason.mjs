@@ -6,6 +6,8 @@
  *
  * @module scripts/complexityReason
  */
+import { risesOverLimit } from './complexityRises.mjs';
+
 /** @typedef {import('./complexityScores.mjs').ScoredCode} ScoredCode */
 
 /**
@@ -15,11 +17,16 @@
  */
 export const reasonLineOf = ({ file, name, score }) => `- \`${file}\` ${name}: complexity ${score}; reason: `;
 
-/**
- * @param {ScoredCode} code
- * @param {string} description
- */
-export function hasReason(code, description) {
+function hasReason(code, description) {
   const line = reasonLineOf(code);
   return description.split('\n').some((written) => written.trim().startsWith(line));
+}
+
+/**
+ * The code that breaks the limit and whose line is not in the description.
+ * @param {{before:ScoredCode[], after:ScoredCode[]}} change
+ * @param {string} description
+ */
+export function unexplainedRises({ before, after }, description) {
+  return risesOverLimit(before, after).filter((code) => !hasReason(code, description));
 }

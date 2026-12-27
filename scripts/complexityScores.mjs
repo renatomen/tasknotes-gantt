@@ -3,7 +3,8 @@
  * outside any function, and the template of a Svelte file.
  *
  * The scores are cogplexity's. A function's score includes the functions nested
- * in it, which lint's `sonarjs/cognitive-complexity` leaves out, and nothing
+ * in it, which lint's `sonarjs/cognitive-complexity` leaves out, unless it only
+ * holds them and branches nowhere itself: then each is scored on its own. Nothing
  * else here scores a template or top-level code.
  *
  * @module scripts/complexityScores

@@ -9,8 +9,8 @@
  */
 import { parseArgs } from 'node:util';
 import { changedContents } from './changedPaths.mjs';
-import { hasReason, reasonLineOf } from './complexityReason.mjs';
-import { LIMIT, risesOverLimit } from './complexityRises.mjs';
+import { reasonLineOf, unexplainedRises } from './complexityReason.mjs';
+import { LIMIT } from './complexityRises.mjs';
 import { isScored, scoredCodeOf } from './complexityScores.mjs';
 
 function refuse(reason, details = []) {
@@ -21,15 +21,14 @@ function refuse(reason, details = []) {
 const { values: range } = parseArgs({ options: { base: { type: 'string' }, head: { type: 'string' } } });
 const description = process.env.PR_DESCRIPTION ?? '';
 
-/** The code that breaks the rule and whose line is not in the description. */
-function unexplainedRises() {
+/** The code the pull request changes, scored as it was and as it is now. */
+function scoredChange() {
   const { before, after } = changedContents(range, isScored);
-  const rises = risesOverLimit(before.flatMap(scoredCodeOf), after.flatMap(scoredCodeOf));
-  return rises.filter((code) => !hasReason(code, description));
+  return { before: before.flatMap(scoredCodeOf), after: after.flatMap(scoredCodeOf) };
 }
 
 try {
-  const unexplained = unexplainedRises();
+  const unexplained = unexplainedRises(scoredChange(), description);
   if (unexplained.length > 0) {
     refuse(`Some code newly goes over the complexity limit of ${LIMIT}, or was over it and got worse.`, [
       ...unexplained.map(({ file, name, score, was }) => `${file} ${name}: ${score}, ${was === undefined ? 'new' : `was ${was}`}`),
