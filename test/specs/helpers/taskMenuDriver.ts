@@ -221,7 +221,7 @@ export function isWestOfDevice(zone: string, day: string): boolean {
 /** Whether `day` has already started in `zone` in the last minute before it starts in UTC. */
 export function startsBeforeUtc(zone: string, day: string): boolean {
   const lastMinuteBefore = new Date(Date.parse(`${day}T00:00:00Z`) - MS_PER_MINUTE);
-  const calendarDay = new Intl.DateTimeFormat("en-CA", {
+  const calendarDay = new Intl.DateTimeFormat("sv-SE", {
     timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
   });
   return calendarDay.format(lastMinuteBefore) === day;
