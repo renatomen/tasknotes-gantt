@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+
+import { pullRequestRepository, type PullRequest } from '../helpers/pullRequestRepository';
 
 /**
  * The Windows CI job leaves out the peer-review wrapper's suite, which takes
@@ -16,12 +16,12 @@ jest.setTimeout(60_000);
 
 const REVIEW_SUITE = 'test/unit/crossModelPeerReview.test.ts';
 
-const pullRequestChanging = (...paths: string[]) => driver.commitChanges(paths);
-const pullRequestMoving = (from: string, to: string) => driver.commitMove(from, to);
-const pullRequestWithUnreadableChanges = () => ({ base: 'f'.repeat(40), head: 'HEAD' });
+const pullRequestChanging = pullRequestRepository.changing;
+const pullRequestMoving = pullRequestRepository.moving;
+const pullRequestWithUnreadableChanges = pullRequestRepository.withUnreadableChanges;
 
 /** The tests the Windows job would not run for a pull request, out of every test there is. */
-const testsLeftOutOf = (pullRequest: Range) => {
+const testsLeftOutOf = (pullRequest: PullRequest) => {
   const run = driver.testsRunWith(driver.selectFor(pullRequest));
   return driver.testsRunWith([]).filter((test) => !run.includes(test));
 };
@@ -29,8 +29,8 @@ const testsLeftOutOf = (pullRequest: Range) => {
 // ---- Specifications ----
 
 describe('Windows CI test selection', () => {
-  beforeEach(() => driver.startRepository());
-  afterEach(() => driver.removeRepository());
+  beforeEach(() => pullRequestRepository.start());
+  afterEach(() => pullRequestRepository.remove());
 
   it('should leave the review suite out when only plugin source changes', () => {
     expect(testsLeftOutOf(pullRequestChanging('src/bases/register.ts'))).toEqual([REVIEW_SUITE]);
@@ -77,77 +77,14 @@ describe('Windows CI test selection', () => {
 
 // ---- Protocol driver ----
 
-interface Range {
-  base: string;
-  head: string;
-}
-
 const driver = (() => {
-  const selector = resolve('scripts/select-windows-tests.mjs');
   const jestBin = join(dirname(createRequire(resolve('package.json')).resolve('jest/package.json')), 'bin/jest.js');
   const listed = new Map<string, string[]>();
-  let root = '';
-
-  /** A git hook's variables and the developer's git settings would redirect or alter the repository under test. */
-  const isolatedEnv = () => ({
-    ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith('GIT_'))),
-    GIT_CONFIG_NOSYSTEM: '1',
-    GIT_CONFIG_GLOBAL: join(root, '.git', 'no-developer-config'),
-  });
-
-  const git = (...args: string[]): string =>
-    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], {
-      cwd: root,
-      env: isolatedEnv(),
-      encoding: 'utf8',
-      stdio: 'pipe',
-    }).trim();
-
-  const write = (path: string, content: string) => {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), content);
-  };
-
-  const commit = (): string => {
-    git('add', '-A');
-    git('commit', '-q', '--no-verify', '--allow-empty', '-m', 'change');
-    return git('rev-parse', 'HEAD');
-  };
-
-  const commitRange = (change: () => void): Range => {
-    const base = commit();
-    change();
-    return { base, head: commit() };
-  };
 
   return {
-    startRepository() {
-      root = mkdtempSync(join(tmpdir(), 'windows-selection-'));
-      git('init', '-q');
-      write('scripts/helper.sh', 'echo helper\n');
-    },
-    removeRepository() {
-      rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-    },
-    commitChanges: (paths: string[]): Range => commitRange(() => paths.forEach((path) => write(path, `changed ${path}\n`))),
-    commitMove: (from: string, to: string): Range =>
-      commitRange(() => {
-        mkdirSync(dirname(join(root, to)), { recursive: true });
-        git('mv', from, to);
-      }),
-    /** The extra test runner arguments the CI step would pass for this range. */
-    selectFor({ base, head }: Range): string[] {
-      const output = join(root, '.git', 'step-output');
-      writeFileSync(output, '');
-      execFileSync(process.execPath, [selector, '--base', base, '--head', head], {
-        cwd: root,
-        env: { ...isolatedEnv(), GITHUB_OUTPUT: output },
-        stdio: 'pipe',
-      });
-      const line = /^jest_args=(.*)$/m.exec(readFileSync(output, 'utf8'));
-      if (!line) throw new Error('the selection step wrote no jest_args output');
-      return (line[1] as string).split(' ').filter(Boolean);
-    },
+    /** The extra test runner arguments the CI step would pass for this pull request. */
+    selectFor: (pullRequest: PullRequest): string[] =>
+      pullRequestRepository.decisionOf('scripts/select-windows-tests.mjs', 'jest_args', pullRequest).split(' ').filter(Boolean),
     testsRunWith(testArgs: string[]): string[] {
       const key = testArgs.join(' ');
       const cached = listed.get(key);
