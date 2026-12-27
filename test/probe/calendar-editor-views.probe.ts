@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { editCalendar } from './calendarEditorDsl';
+import { editCalendar, editCalendarSet } from './calendarEditorDsl';
 
 describe('Views of the calendar editor', () => {
   test('a calendar should open in its form, with each preview on offer', async () => {
@@ -18,6 +18,14 @@ describe('Views of the calendar editor', () => {
     await editor.preview(preview);
 
     expect(editor.views()).toEqual(views);
+  });
+
+  test('a preview should be the only view open, also when a set has no calendars to draw', async () => {
+    const editor = await editCalendarSet({ members: {} });
+
+    await editor.preview('week');
+
+    expect(editor.views()).toEqual(['Edit', 'Week (open)', 'Gantt strip', 'Year']);
   });
 
   test('the form should be the only view open once the user returns to it', async () => {

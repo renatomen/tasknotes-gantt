@@ -217,18 +217,24 @@ function isUnderlined(tab: Element): boolean {
   return parseFloat(borderBottomWidth) > 0 && opacity > 0;
 }
 
-/** A view is open when its content shows, its tab is underlined and the tab is announced as selected. */
+const isAnnounced = (tab: Element): boolean => tab.getAttribute('aria-selected') === 'true';
+
+const shows = (content: string): boolean =>
+  Array.from(document.querySelectorAll(content)).some(isSeen);
+
+/**
+ * A view is open when its content shows, its tab is underlined and the tab is announced as selected.
+ * Every preview gives the same guidance, so guidance counts as the content of the announced one.
+ */
 export const readViews = (): string[] =>
   page
     .getByRole('tab')
     .elements()
     .map((tab) => {
       const name = tab.textContent?.trim() ?? '';
-      const isShown = Array.from(document.querySelectorAll(CONTENTS[name]!)).some(isSeen);
-      const signs = {
-        underlined: isUnderlined(tab),
-        announced: tab.getAttribute('aria-selected') === 'true',
-      };
+      const isGuiding = name !== 'Edit' && isAnnounced(tab) && shows(GUIDANCE);
+      const isShown = shows(CONTENTS[name]!) || isGuiding;
+      const signs = { underlined: isUnderlined(tab), announced: isAnnounced(tab) };
       expect(signs, `the tab of ${name} should tell whether that view shows`).toEqual({
         underlined: isShown,
         announced: isShown,
