@@ -55,6 +55,15 @@ export const pullRequestRepository = (() => {
       rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     },
     changing: (...paths: string[]): PullRequest => pullRequestWith(() => paths.forEach((path) => write(path, `changed ${path}\n`))),
+    /** One commit per path, in the order given. */
+    changingInTurn(...paths: string[]): PullRequest {
+      const base = commit();
+      const commits = paths.map((path) => {
+        write(path, `changed ${path}\n`);
+        return commit();
+      });
+      return { base, head: commits.at(-1) ?? base };
+    },
     moving: (from: string, to: string): PullRequest =>
       pullRequestWith(() => {
         mkdirSync(dirname(join(root, to)), { recursive: true });

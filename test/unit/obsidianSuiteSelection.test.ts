@@ -10,6 +10,7 @@ jest.setTimeout(60_000);
 // ---- DSL ----
 
 const pullRequestChanging = pullRequestRepository.changing;
+const pullRequestChangingInTurn = pullRequestRepository.changingInTurn;
 const pullRequestMoving = pullRequestRepository.moving;
 const pullRequestWithUnreadableChanges = pullRequestRepository.withUnreadableChanges;
 
@@ -29,6 +30,10 @@ describe('Obsidian test selection', () => {
 
   it('should run the Obsidian tests when plugin code changes beside documentation', () => {
     expect(obsidianTestsFor(pullRequestChanging('docs/plans/a-plan.md', 'src/main.ts'))).toBe('run');
+  });
+
+  it('should run the Obsidian tests when documentation is the last thing changed after plugin code', () => {
+    expect(obsidianTestsFor(pullRequestChangingInTurn('src/main.ts', 'docs/plans/a-plan.md'))).toBe('run');
   });
 
   it('should run the Obsidian tests when release notes change, because the plugin shows them', () => {
