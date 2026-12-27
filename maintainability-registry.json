@@ -102,6 +102,17 @@
         "src/controller/GanttController.ts": 14
       },
       "atCeiling": 17
+    },
+    {
+      "date": "2026-12-27",
+      "anchorSha": "bcc8383613dab7dd27cef4b0dcdc9b93aaa26c1e",
+      "report": "docs/reports/2026-12-27-001-vault-time-zone-trend-report.md",
+      "concernCounts": {
+        "src/bases/GanttContainer.svelte": 28,
+        "src/bases/register.ts": 14,
+        "src/controller/GanttController.ts": 14
+      },
+      "atCeiling": 17
     }
   ],
   "boundary": {
