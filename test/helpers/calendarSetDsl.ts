@@ -6,10 +6,12 @@ import * as editor from './calendarSetDriver';
  * set while a given year is on view.
  */
 export interface CalendarSet {
-  /** A calendar whose working days are Monday to Friday. */
-  addWorkWeek(name: string): void;
+  /** A calendar whose working days are Monday to Friday, `from` a "YYYY-MM-DD" date if one is given. */
+  addWorkWeek(name: string, start?: { from: string }): void;
   /** A calendar that only lists days off, as "YYYY-MM-DD". */
   addHolidays(...holidays: string[]): void;
+  /** A calendar that only lists events, on "YYYY-MM-DD" dates. The strip preview shows the days around them. */
+  addEvents(...dates: string[]): void;
   /** A calendar that only lists events, one on each of `days` days in a row. */
   addDailyEvents(days: number): void;
   addLinkToMissingNote(): void;
@@ -32,14 +34,17 @@ export function calendarSet(): CalendarSet {
     return link;
   };
   return {
-    addWorkWeek: (name) => {
-      notes.set(linkTo(name), editor.workWeekCalendar());
+    addWorkWeek: (name, start) => {
+      notes.set(linkTo(name), editor.workWeekCalendar(start?.from));
     },
     addHolidays: (...holidays) => {
       notes.set(linkTo('Holidays'), editor.holidayCalendar(holidays));
     },
+    addEvents: (...dates) => {
+      notes.set(linkTo('Events'), editor.eventCalendar(dates));
+    },
     addDailyEvents: (days) => {
-      notes.set(linkTo('Events'), editor.eventCalendar(days));
+      notes.set(linkTo('Events'), editor.eventCalendar(editor.daysInARow(days)));
     },
     addLinkToMissingNote: () => {
       linkTo('Missing note');

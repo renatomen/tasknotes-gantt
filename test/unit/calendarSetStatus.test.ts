@@ -41,6 +41,17 @@ describe('What the calendar editor says about a calendar set', () => {
     expect(set.statusLine({ year: 2026 })).toEqual({ text: 'conflicts exist in other years', warns: true });
   });
 
+  it('should warn when only the week preview shows the calendars disagree', () => {
+    // Office starts on a Wednesday, so it disagrees with Factory on the two days before.
+    // The event keeps the strip preview in 2030, away from that week.
+    const set = calendarSet();
+    set.addWorkWeek('Office', { from: '2028-01-05' });
+    set.addWorkWeek('Factory');
+    set.addEvents('2030-06-03');
+
+    expect(set.statusLine({ year: 2030 })).toEqual({ text: 'conflicts exist in other years', warns: true });
+  });
+
   it('should warn about conflicts in a set with a hundred thousand events', () => {
     const set = calendarSet();
     set.addWorkWeek('Office');

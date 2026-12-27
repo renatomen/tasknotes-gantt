@@ -4,22 +4,25 @@ import { previewCalendarSet } from '../../src/editor/calendarSetPreview';
 /** The notes a set's member links lead to, by link. */
 export type NotesByLink = Map<string, Record<string, unknown>>;
 
-export function workWeekCalendar(): Record<string, unknown> {
-  return { tngantt: 'calendar', pattern: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' };
+export function workWeekCalendar(startDate?: string): Record<string, unknown> {
+  const calendar = { tngantt: 'calendar', pattern: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' };
+  return startDate === undefined ? calendar : { ...calendar, pattern_start: startDate };
 }
 
 export function holidayCalendar(holidays: readonly string[]): Record<string, unknown> {
   return { tngantt: 'calendar', non_working: [...holidays] };
 }
 
-/** A calendar that only lists events, one on each of `days` days from 2000 on. */
-export function eventCalendar(days: number): Record<string, unknown> {
+export function eventCalendar(dates: readonly string[]): Record<string, unknown> {
+  return { tngantt: 'calendar', events: dates.map((date) => ({ date, name: 'Event' })) };
+}
+
+/** `count` dates in a row, from 2000 on. */
+export function daysInARow(count: number): string[] {
   const firstDay = Date.UTC(2000, 0, 1);
-  const events = Array.from({ length: days }, (_, day) => ({
-    date: new Date(firstDay + day * 86_400_000).toISOString().slice(0, 10),
-    name: 'Event',
-  }));
-  return { tngantt: 'calendar', events };
+  return Array.from({ length: count }, (_, day) =>
+    new Date(firstDay + day * 86_400_000).toISOString().slice(0, 10),
+  );
 }
 
 export function noteThatIsNoCalendar(): Record<string, unknown> {
