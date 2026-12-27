@@ -8,10 +8,7 @@ const DETAILS = {
   'shading behind the bar': (sample: LegendSampleDescriptor) => sample.shadedBehind,
   'torn edges': (sample: LegendSampleDescriptor) => sample.tornEdges,
   'the fill for dates in the wrong order': (sample: LegendSampleDescriptor) => sample.wrongOrderFill,
-  'separate pieces': (sample: LegendSampleDescriptor) => sample.pieces?.length,
 };
-
-type Detail = keyof typeof DETAILS;
 
 /** The entries in the legend of a Gantt that draws every cue. */
 function legendEntries(settings: Partial<GanttLegendContext>): LegendEntry[] {
@@ -37,16 +34,17 @@ function legendEntries(settings: Partial<GanttLegendContext>): LegendEntry[] {
   }).flatMap((group) => group.entries);
 }
 
-function entriesWith(detail: Detail, settings: Partial<GanttLegendContext> = {}): string[] {
+function entriesWith(detail: keyof typeof DETAILS, settings: Partial<GanttLegendContext> = {}): string[] {
   return legendEntries(settings)
     .filter((entry) => DETAILS[detail](entry.sample))
     .map((entry) => entry.name);
 }
 
-function detailsOf(name: string, settings: Partial<GanttLegendContext>): Detail[] {
+/** How each piece of the entry's bar is drawn, from left to right. */
+function piecesOf(name: string, settings: Partial<GanttLegendContext>): string[] {
   const entry = legendEntries(settings).find((candidate) => candidate.name === name);
   if (!entry) throw new Error(`The legend has no entry "${name}"`);
-  return (Object.keys(DETAILS) as Detail[]).filter((detail) => DETAILS[detail](entry.sample));
+  return (entry.sample.pieces ?? []).map((piece) => piece.treatment);
 }
 
 describe('Details of the legend samples', () => {
@@ -78,9 +76,9 @@ describe('Details of the legend samples', () => {
     expect(shaded).toEqual([]);
   });
 
-  it('should draw a bar split at non-working time in pieces, with nothing shaded behind it', () => {
-    const details = detailsOf('Split non-working time', { nonWorkingRendering: 'split' });
+  it('should draw a bar split at non-working time as a blocked piece between two painted ones', () => {
+    const pieces = piecesOf('Split non-working time', { nonWorkingRendering: 'split' });
 
-    expect(details).toEqual(['separate pieces']);
+    expect(pieces).toEqual(['painted', 'blocked', 'painted']);
   });
 });
