@@ -1,10 +1,9 @@
 name: Complexity
 
-# Fails a pull request that takes a function, a Svelte template or a file's
-# top-level code over the complexity limit, or makes one already over it worse,
-# unless the description gives a reason. A workflow of its own, because `edited`
-# checks again when the description changes, and in ci.yml that would rerun
-# every job.
+# Fails a pull request that makes a function, a Svelte template or a file's
+# top-level code more complex, or adds one over the complexity limit, unless the
+# description gives a reason. A workflow of its own, because `edited` checks
+# again when the description changes, and in ci.yml that would rerun every job.
 on:
   pull_request:
     types: [opened, reopened, synchronize, edited]

@@ -237,6 +237,13 @@ read today, and lint and typecheck keep it so; a parser update could change that
 treat an earlier version that cannot be read as having no score, with a scenario each for
 the repair and the removal.
 
+### P2 — A line break in a name splits a line of the complexity report (2026-12-28)
+`scripts/check-complexity.mjs` prints file and function names as they are, so a name with
+a line break in it takes two lines in the report and in the refusal. What the check
+decides, and the reason line it asks for, are right: `reasonLineOf` puts the name on one
+line. No file here has such a name, and Windows doesn't allow one. Next: format the
+report where a spec can reach it without a real file, and put each name on one line there.
+
 ### P2 — A very long PR description stops the description checks (2026-12-28)
 `complexity.yml` and `atdd-record.yml` hand the whole description to Node in one
 environment variable. Linux allows about 131,000 bytes there, and GitHub about 65,000

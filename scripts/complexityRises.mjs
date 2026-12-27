@@ -1,5 +1,5 @@
 /**
- * Finds the code a pull request made too complex, by comparing the scores
+ * Finds the code a pull request made more complex, by comparing the scores
  * before and after it.
  *
  * @module scripts/complexityRises
@@ -26,17 +26,39 @@ function earlierScoreOf(code, before, after) {
   return isTheOnlyOne ? earlier[0].score : undefined;
 }
 
+function totalByFile(scoredCode) {
+  const totals = new Map();
+  scoredCode.forEach(({ file, score }) => totals.set(file, (totals.get(file) ?? 0) + score));
+  return totals;
+}
+
 /**
- * The code that newly goes over the limit, or was over it and got worse.
+ * The code that rose, even below the limit, and the code over the limit that has no
+ * earlier score to compare with.
  * @param {ScoredCode[]} before
  * @param {ScoredCode[]} after
- * @returns {(ScoredCode & {was?:number})[]} `was` is missing without an earlier score
- * to compare with: the code is new, moved or renamed, or it changed and shares its name
+ * @returns {(ScoredCode & {was?:number})[]} `was` is missing without an earlier score:
+ * the code is new, moved or renamed, or it changed and shares its name
  */
-export function risesOverLimit(before, after) {
+export function codeOwingAReason(before, after) {
   const unclaimed = [...before];
   const changed = after.filter((code) => takeFirst(unclaimed, isSameAs(code)) === undefined);
   return changed
     .map((code) => ({ ...code, was: earlierScoreOf(code, before, after) }))
-    .filter(({ score, was = 0 }) => score > LIMIT && score > was);
+    .filter(({ score, was = LIMIT }) => score > was);
+}
+
+/**
+ * The files whose code adds up to more than before. A new or moved file has no
+ * earlier total, so it is left out.
+ * @param {ScoredCode[]} before
+ * @param {ScoredCode[]} after
+ * @returns {{file:string, score:number, was:number}[]}
+ */
+export function filesThatRose(before, after) {
+  const totalsBefore = totalByFile(before);
+  return [...totalByFile(after)]
+    .filter(([file]) => totalsBefore.has(file))
+    .map(([file, score]) => ({ file, score, was: totalsBefore.get(file) }))
+    .filter(({ score, was }) => score > was);
 }
