@@ -142,10 +142,10 @@ export const readControls = (): string[] =>
 export const readEntriesName = (): string =>
   nameOf(panel().getByRole('region', { name: /^Legend entries/ }).element());
 
-/** Looks for the dot's element inside the bar, because only the chart's stylesheet gives it a size. */
+/** Looks for the dot's element where the chart's stylesheet, which is not loaded here, would paint it. */
 export const readEntriesWithCornerDot = (): string[] =>
   panel()
     .getByRole('listitem')
     .elements()
-    .filter((entry) => entry.querySelector('.og-legend-bar .og-override-dot'))
+    .filter((entry) => entry.querySelector('.wx-bar .og-override-dot'))
     .map((entry) => entry.querySelector('h3')?.textContent ?? '');
