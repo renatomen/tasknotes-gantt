@@ -193,8 +193,9 @@ All are residuals under the 2026-12-05 ruling on tooling findings:
   pull request's real base.
 - A push with nothing new to send checks the checked-out commit, as the receipts check
   already does, so it is refused while an unfinished branch is checked out.
-- A test whose file name holds a line break, or another test's record, can never be
-  recorded, so it is refused.
+- A test whose file name holds a line break can never be recorded, so it is refused.
+- When a test's path begins with another test's path followed by its record text, and
+  one commit message or description records both, the check refuses the other test.
 - When `main` renames a test that the branch edits, git moves the edit to the new name
   by itself, so no commit counts as the last to change it, and the push is refused until
   the test is changed again.
@@ -205,11 +206,15 @@ All are residuals under the 2026-12-05 ruling on tooling findings:
   refuse the push.
 - A published commit that lacks a record cannot be reworded, because `main`'s rules
   refuse a force-push. The test has to be changed again in a new commit.
+- No scenario pushes two branches at once that both have all their records, so a check
+  that wrongly refused such a push would go unnoticed. The maintainer accepted this gap
+  on 2026-12-27.
 
 ### P2 — An unattended session's start-up text is longer than Claude Code shows (2026-12-27)
 Claude Code shows a session at most 10,000 characters of what the start-up hook prints,
 and only the beginning of a longer text. The interactive text fits, and a spec keeps it
-that way for a project path of up to 110 characters. The unattended one, for the session driver, is about 11,700 characters, and was
+that way for a project path of up to 110 characters. From about 119 characters on, the
+interactive text is too long as well; the maintainer accepted that on 2026-12-27. The unattended one, for the session driver, is about 11,700 characters, and was
 already too long before the ATDD reminder. The reminder comes first, so it is shown; most
 of the hand-over contract is not. The driver is frozen: shorten it before it runs again.
 
