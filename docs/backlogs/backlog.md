@@ -3256,3 +3256,11 @@ with the corner of the bar, or check it once in real Obsidian.
   would lie on top of each other and every test would pass. Found by the final review of
   the same pull request (a P2). To fix it, compare in a browser spec where each piece
   starts and ends within its bar.
+
+### P3 — The specs for the "Collapse all" button do not see under which parent a task's row stands (2026-12-28)
+
+`test/specs/helpers/taskTreeDriver.ts` reads a subtask's parent from the id of its bar. If
+`src/bases/ganttSync.ts` put a subtask's row under another parent and kept the id, the
+specs would still pass. Found by the cross-model review of the pull request that added
+them (a P2). To fix it, read the parent from the rows of the task list, for example from
+their order and indent.
