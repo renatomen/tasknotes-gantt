@@ -3075,3 +3075,14 @@ with made-up artifacts or file names, and accepted as residuals under the
 To fix the first two, compare each part's sessions with its own merged file, and
 the leg's recorded paths, decoded from their file URLs, with the gate's paths.
 Keep the refusal of the same leg given twice.
+
+## An error while a view opens or closes would escape instead of rejecting (2026-12-28)
+
+`onOpen` and `onClose` in `src/editor/CalendarEditorView.ts`, and `onClose` in
+`src/release/ReleaseNotesView.ts`, return a settled promise and are no longer
+`async`, because they wait for nothing. An error thrown inside one is thrown at
+the caller instead of rejecting the promise it gets back. Obsidian 1.16.2 awaits
+both inside its own async functions, so it sees a rejection either way, and
+nothing in this plugin calls them. Found by the independent review of PR 591 (P2).
+
+If anything ever calls one of these without awaiting it, make them reject.
