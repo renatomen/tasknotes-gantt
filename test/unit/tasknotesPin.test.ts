@@ -11,9 +11,8 @@ import { assertPinnedModelMatchesTaskNotesRelease, readTaskNotesPin, type TaskNo
 
 // ---- DSL ----
 
-const PINNED_RELEASE = '5.1.1';
+const PINNED_RELEASE = '98.7.6';
 const PINNED_MODEL = '0.3.1';
-const ONE_EXACT_VERSION = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
 
 type Answer = 'unavailable' | 'no connection' | { model: string };
 
@@ -30,8 +29,8 @@ describe('TaskNotes model pin', () => {
     expect(project.pinnedModel()).toBe(project.modelThePluginDependsOn());
   });
 
-  it('should name one exact version, not a range', () => {
-    expect(project.pinnedModel()).toMatch(ONE_EXACT_VERSION);
+  it('should name the version that is installed', () => {
+    expect(project.pinnedModel()).toBe(project.installedModel());
   });
 });
 
@@ -66,20 +65,22 @@ describe('Check of the pinned TaskNotes release', () => {
 
 // ---- Protocol drivers ----
 
+const packageIn = (folder: string) =>
+  JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as { version: string; dependencies: Record<string, string> };
+
 const project = {
   pinnedModel: () => readTaskNotesPin('test/wdio').modelVersion,
-  modelThePluginDependsOn(): string | undefined {
-    const { dependencies } = JSON.parse(readFileSync('package.json', 'utf8')) as { dependencies: Record<string, string> };
-    return dependencies['@tasknotes/model'];
-  },
+  modelThePluginDependsOn: () => packageIn('.').dependencies['@tasknotes/model'],
+  installedModel: () => packageIn('node_modules/@tasknotes/model').version,
 };
 
 /** Stands in for GitHub, for the pinned release only. The last answer is repeated for as long as it is asked. */
 const gitHub = {
+  addressOfTheRelease: `https://raw.githubusercontent.com/callumalpass/tasknotes/${PINNED_RELEASE}/package.json`,
   willAnswer(answers: Answer[]): void {
     const waiting = [...answers];
     jest.spyOn(globalThis, 'fetch').mockImplementation((url) => {
-      if (!String(url).endsWith(`/tasknotes/${PINNED_RELEASE}/package.json`)) throw new Error(`the check asked for ${String(url)}, not for the pinned release`);
+      if (url !== gitHub.addressOfTheRelease) throw new Error(`the check asked for ${String(url)}, not for the pinned release`);
       return gitHub.respond((waiting.length > 1 ? waiting.shift() : waiting[0]) as Answer);
     });
   },
