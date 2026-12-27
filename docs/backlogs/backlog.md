@@ -237,12 +237,19 @@ read today, and lint and typecheck keep it so; a parser update could change that
 treat an earlier version that cannot be read as having no score, with a scenario each for
 the repair and the removal.
 
-### P2 — A line break in a name splits a line of the complexity report (2026-12-28)
+### P2 — The complexity check mishandles a line break in a name (2026-12-28)
 `scripts/check-complexity.mjs` prints file and function names as they are, so a name with
-a line break in it takes two lines in the report and in the refusal. What the check
-decides, and the reason line it asks for, are right: `reasonLineOf` puts the name on one
-line. No file here has such a name, and Windows doesn't allow one. Next: format the
-report where a spec can reach it without a real file, and put each name on one line there.
+a line break in it takes two lines in the report and in the refusal. The reason line it
+asks for has the name on one line (`reasonLineOf`), so a reason written for `src/a b.ts`
+also counts for a file whose name has a line break where that one has a space. No file
+here has such a name, and Windows doesn't allow one. Next: write a line break as `\n`
+everywhere the check prints a name, the reason line included.
+
+### P2 — The complexity specs skip a malformed line of the report (2026-12-28)
+`risesUnder` in `test/unit/complexityCheck.test.ts` reads the report's lines until one
+does not look like a rise. If the check counted zero but still listed new code, as in
+`src/bars.ts drawBars: 16, no earlier score`, "should not name new code as risen" would
+pass. Next: fail on any line in the report that is not a rise.
 
 ### P2 — A very long PR description stops the description checks (2026-12-28)
 `complexity.yml` and `atdd-record.yml` hand the whole description to Node in one
