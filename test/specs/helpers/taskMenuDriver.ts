@@ -204,15 +204,23 @@ export async function readTaskMenuDay(): Promise<string | null> {
   return last.targetDate.slice(0, 10);
 }
 
+/** The wall clock `timeZone` (this device's when omitted) shows at `instant`, as UTC milliseconds. */
+function wallClockIn(instant: Date, timeZone?: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  }).formatToParts(instant);
+  const part = (type: string): number => Number(parts.find((p) => p.type === type)?.value);
+  return Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"));
+}
+
 /** Whether `zone` is behind this device's zone at noon UTC on `day`. */
 export function isWestOfDevice(zone: string, day: string): boolean {
-  const instant = new Date(`${day}T12:00:00Z`);
-  const wallClockIn = (timeZone?: string): number => {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
-    }).formatToParts(instant);
-    const part = (type: string): number => Number(parts.find((p) => p.type === type)?.value);
-    return Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"));
-  };
-  return wallClockIn(zone) < wallClockIn(undefined);
+  const noon = new Date(`${day}T12:00:00Z`);
+  return wallClockIn(noon, zone) < wallClockIn(noon);
+}
+
+/** Whether `zone` is ahead of UTC at noon UTC on `day`. */
+export function isEastOfUtc(zone: string, day: string): boolean {
+  const noon = new Date(`${day}T12:00:00Z`);
+  return wallClockIn(noon, zone) > noon.getTime();
 }
