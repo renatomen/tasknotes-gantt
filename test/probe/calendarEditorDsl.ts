@@ -1,7 +1,5 @@
 import * as editor from './calendarEditorDriver';
-import type { Preview, ShownDay, WorkingDays } from './calendarEditorDriver';
-
-type HowOften = 'always' | 'sometimes';
+import type { Preview, WorkingDays } from './calendarEditorDriver';
 
 /** DSL for specs about editing a calendar, or a set of calendars, and previewing it. */
 export interface CalendarEditor {
@@ -16,20 +14,10 @@ export interface CalendarEditor {
   explainedColours(): string[];
   /** The names of the calendars the editor looked up in the vault, once for each time it did. */
   calendarsLookedUp(): string[];
-  /** The weekdays a preview marks as in conflict, and whether it marks each one it shows. */
-  conflicts(): Record<string, HowOften>;
-}
-
-function conflicts(): Record<string, HowOften> {
-  const days = editor.readDays();
-  const weekdaysOf = (some: ShownDay[]): string[] => some.map((day) => day.weekday);
-  const agreed = new Set(weekdaysOf(days.filter((day) => !day.inConflict)));
-  return Object.fromEntries(
-    weekdaysOf(days.filter((day) => day.inConflict)).map((weekday) => [
-      weekday,
-      agreed.has(weekday) ? 'sometimes' : 'always',
-    ]),
-  );
+  /** The "YYYY-MM-DD" dates of the days a preview marks as in conflict. */
+  conflicts(): string[];
+  /** The year the year preview says it shows. */
+  yearShown(): number;
 }
 
 const openEditor: CalendarEditor = {
@@ -39,7 +27,8 @@ const openEditor: CalendarEditor = {
   guidance: editor.readGuidance,
   explainedColours: editor.readColourKey,
   calendarsLookedUp: editor.readLookups,
-  conflicts,
+  conflicts: editor.readConflicts,
+  yearShown: editor.readYear,
 };
 
 /** Opens a calendar that works Monday to Friday. */
@@ -61,4 +50,21 @@ export async function editCalendarSet({
 }): Promise<CalendarEditor> {
   await editor.openCalendarSet(members, brokenLinks);
   return openEditor;
+}
+
+/** Days from one "YYYY-MM-DD" date to another, both included. */
+export interface Period {
+  from: string;
+  to: string;
+}
+
+export const wholeYear = (year: number): Period => ({ from: `${year}-01-01`, to: `${year}-12-31` });
+
+/** The dates of all Fridays and Sundays in a period, earliest first. */
+export function fridaysAndSundays({ from, to }: Period): string[] {
+  const dates: string[] = [];
+  for (const day = new Date(from); day <= new Date(to); day.setUTCDate(day.getUTCDate() + 1)) {
+    if (day.getUTCDay() === 5 || day.getUTCDay() === 0) dates.push(day.toISOString().slice(0, 10));
+  }
+  return dates;
 }

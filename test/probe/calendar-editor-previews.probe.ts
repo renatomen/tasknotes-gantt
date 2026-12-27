@@ -1,19 +1,32 @@
 import { describe, expect, test } from 'vitest';
-import { editCalendar, editCalendarSet } from './calendarEditorDsl';
+import { editCalendar, editCalendarSet, fridaysAndSundays, wholeYear } from './calendarEditorDsl';
 
 describe('Previews in the calendar editor', () => {
-  test.each(['week', 'Gantt strip', 'year'] as const)(
+  test.each([
+    ['week', { from: '2026-01-05', to: '2026-01-11' }],
+    ['Gantt strip', { from: '2026-01-05', to: '2026-04-12' }],
+  ] as const)(
     'the %s preview of a set should mark every day its calendars disagree on, and no other',
-    async (preview) => {
+    async (preview, period) => {
       const editor = await editCalendarSet({
         members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
       });
 
       await editor.preview(preview);
 
-      expect(editor.conflicts()).toEqual({ Fri: 'always', Sun: 'always' });
+      expect(editor.conflicts()).toEqual(fridaysAndSundays(period));
     },
   );
+
+  test('the year preview of a set should mark every day its calendars disagree on, and no other', async () => {
+    const editor = await editCalendarSet({
+      members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
+    });
+
+    await editor.preview('year');
+
+    expect(editor.conflicts()).toEqual(fridaysAndSundays(wholeYear(editor.yearShown())));
+  });
 
   test.each(['week', 'Gantt strip', 'year'] as const)(
     'the %s preview of a set without calendars should ask for some',

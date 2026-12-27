@@ -19,8 +19,7 @@ const PREVIEWS = {
 export type Preview = keyof typeof PREVIEWS;
 
 const GUIDANCE = '.og-cal-empty';
-const DAYS = '.og-week-col, .og-strip-cell, .og-year-cell';
-const IN_CONFLICT = '.og-week-conflict, .og-strip-conflict, .og-year-conflict';
+const IN_CONFLICT = '.og-week-conflict, .og-strip-conflict, .og-year-cell.og-year-conflict';
 const COLOUR_KEYS = '.og-cal-legend-key, .og-year-key';
 
 const calendarNote = (workingDays: WorkingDays): Record<string, unknown> => ({
@@ -92,11 +91,14 @@ export async function openPreview(preview: Preview): Promise<void> {
   expect(shown, `the ${preview} preview should show either a drawing or guidance`).toHaveLength(1);
 }
 
+const shownYear = (): Locator => page.getByText(/^\d{4}$/);
+
+export const readYear = (): number => Number(shownYear().element().textContent);
+
 export async function showNextYear(): Promise<void> {
-  const shownYear = page.getByText(/^\d{4}$/);
-  const year = Number(shownYear.element().textContent);
+  const year = readYear();
   await page.getByRole('button', { name: 'Next year' }).click();
-  await expect.element(shownYear).toHaveTextContent(String(year + 1));
+  await expect.element(shownYear()).toHaveTextContent(String(year + 1));
 }
 
 export async function addMember(name: string, workingDays: WorkingDays): Promise<void> {
@@ -116,21 +118,6 @@ export const readLookups = (): string[] => [...lookups];
 
 export const readColourKey = (): string[] => textsOf(COLOUR_KEYS);
 
-export interface ShownDay {
-  /** "Mon" to "Sun". */
-  weekday: string;
-  inConflict: boolean;
-}
-
-const weekdayOf = (date: string): string =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString('en', { weekday: 'short', timeZone: 'UTC' });
-
-/** The week names its days; the other previews start a day's tooltip with its "YYYY-MM-DD" date. */
-const readWeekday = (day: HTMLElement): string =>
-  day.querySelector('.og-week-label')?.textContent ?? weekdayOf(day.title.slice(0, 10));
-
-export const readDays = (): ShownDay[] =>
-  Array.from(document.querySelectorAll<HTMLElement>(DAYS), (day) => ({
-    weekday: readWeekday(day),
-    inConflict: day.matches(IN_CONFLICT),
-  }));
+/** The "YYYY-MM-DD" date of each day in conflict. The tooltip of such a day starts with its date. */
+export const readConflicts = (): string[] =>
+  Array.from(document.querySelectorAll<HTMLElement>(IN_CONFLICT), (day) => day.title.slice(0, 10));
