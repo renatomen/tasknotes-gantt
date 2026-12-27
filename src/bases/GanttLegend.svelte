@@ -8,7 +8,20 @@
   import { drawnIcon } from './paletteIcon';
   import { GANTT_VISUAL_CLASS_TOKENS as classes } from './visualSemantics';
 
-  const POSITIONS: LegendPosition[] = ['right', 'bottom'];
+  const POSITIONS: { position: LegendPosition; name: string }[] = [
+    { position: 'right', name: 'Right' },
+    { position: 'bottom', name: 'Bottom' },
+  ];
+
+  const CLOSE = { icon: 'x', text: 'Close', name: 'Close legend' };
+  const RETURN = { icon: 'arrow-left', text: 'Return', name: 'Return to Gantt' };
+
+  /** What the legend says in each layout: how to leave it, and how its entries scroll. */
+  const LAYOUT_WORDS: Record<LegendLayout, { dismiss: typeof CLOSE; entries: string }> = {
+    right: { dismiss: CLOSE, entries: 'Legend entries, vertical scrolling' },
+    bottom: { dismiss: CLOSE, entries: 'Legend entries, horizontal and vertical scrolling' },
+    full: { dismiss: RETURN, entries: 'Legend entries' },
+  };
 
   interface Props {
     groups: LegendGroup[];
@@ -19,6 +32,7 @@
   }
 
   let { groups, layout, position, onPositionChange, onDismiss }: Props = $props();
+  const words = $derived(LAYOUT_WORDS[layout]);
   let positionControls: HTMLElement | undefined = $state();
   let dismissButton: HTMLButtonElement | undefined = $state();
   let legendOverlay: HTMLElement | undefined = $state();
@@ -99,19 +113,19 @@
           bind:this={positionControls}
         >
           <span class="og-legend-control-label">Position</span>
-          {#each POSITIONS as choice (choice)}
+          {#each POSITIONS as { position: choice, name } (choice)}
             <button
               type="button"
               role="radio"
               aria-checked={position === choice}
-              aria-label={choice === 'right' ? 'Right' : 'Bottom'}
+              aria-label={name}
               data-position={choice}
               tabindex={position === choice ? 0 : -1}
               class:is-active={position === choice}
               onclick={() => onPositionChange(choice)}
               onkeydown={(event) => handlePositionKeydown(event, choice)}
             >
-              {choice === 'right' ? 'Right' : 'Bottom'}
+              {name}
             </button>
           {/each}
         </div>
@@ -120,13 +134,13 @@
       <button
         type="button"
         class="og-legend-dismiss"
-        aria-label={layout === 'full' ? 'Return to Gantt' : 'Close legend'}
+        aria-label={words.dismiss.name}
         onclick={onDismiss}
         bind:this={dismissButton}
         use:focusOnMount
       >
-        <span aria-hidden="true" use:lucideIcon={layout === 'full' ? 'arrow-left' : 'x'}></span>
-        <span>{layout === 'full' ? 'Return' : 'Close'}</span>
+        <span aria-hidden="true" use:lucideIcon={words.dismiss.icon}></span>
+        <span>{words.dismiss.text}</span>
       </button>
     </header>
 
@@ -134,11 +148,7 @@
       class="og-legend-scroll"
       role="region"
       use:focusableScroll
-      aria-label={layout === 'right'
-        ? 'Legend entries, vertical scrolling'
-        : layout === 'bottom'
-          ? 'Legend entries, horizontal and vertical scrolling'
-          : 'Legend entries'}
+      aria-label={words.entries}
     >
       <div class="og-legend-groups">
         {#each groups as group (group.id)}
