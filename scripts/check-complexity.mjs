@@ -2,8 +2,9 @@
 /**
  * Refuses a pull request that takes code over the complexity limit, or makes
  * code that was already over it worse, unless the description gives a reason.
- * Code over the limit that moves or gets another name needs one too, and so does
- * a function that is scored on its own only since the one around it got simpler:
+ * Code over the limit that moves or gets another name needs one too. So does a
+ * function that changes and shares its name with another in its file, or that is
+ * scored on its own only since the one around it got simpler:
  *
  *   - `src/bars.ts` `drawBars`: complexity 16; reason: each bar shape is one flat case
  *
@@ -24,14 +25,14 @@ function scoredChange() {
   return { before: before.flatMap(scoredCodeOf), after: after.flatMap(scoredCodeOf) };
 }
 
-const earlierScore = ({ was }) => (was === undefined ? 'no earlier score to compare it with' : `was ${was}`);
+const earlierScore = ({ was }) => (was === undefined ? 'no earlier score to compare it with (new, moved, renamed, not the only one of its name in the file, or scored inside another function before)' : `was ${was}`);
 
 try {
   const unexplained = unexplainedRises(scoredChange(), description);
   if (unexplained.length > 0) {
     refuse(`Some code newly goes over the complexity limit of ${LIMIT}, or was over it and got worse.`, [
       ...unexplained.map((code) => `${code.file} ${code.name}: ${code.score}, ${earlierScore(code)}`),
-      'Make it simpler. If it is clearer as it is, or you only moved it, renamed it or simplified the code around it, add its line to the pull request description, with the reason:',
+      'Make it simpler. If it is clearer as it is, or it only has no earlier score, add its line to the pull request description, with the reason:',
       ...unexplained.map(reasonLineOf),
     ]);
   }

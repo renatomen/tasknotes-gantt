@@ -90,11 +90,23 @@ describe('Complexity limit', () => {
     expect(verdictOn(taking([aFunction({ complexity: LIMIT + 5 })], [aFunction({ complexity: LIMIT + 4 })]))).toBe('accepted');
   });
 
-  it('should accept a fall in a function whose namesake in the same file stays as it is', () => {
+  it('should accept an unchanged function over the limit when its namesake in the same file changes', () => {
+    const tangled = drawingBars({ complexity: LIMIT + 5 });
+
+    expect(verdictOn(taking([tangled, drawingLabels()], [tangled, drawingLabels({ complexity: 2 })]))).toBe('accepted');
+  });
+
+  it('should refuse a changed function over the limit that has a namesake in the same file, even when it got simpler', () => {
     const before = [drawingBars({ complexity: LIMIT + 5 }), drawingLabels()];
     const after = [drawingBars({ complexity: LIMIT + 4 }), drawingLabels()];
 
-    expect(verdictOn(taking(before, after))).toBe('accepted');
+    expect(verdictOn(taking(before, after))).toBe('refused');
+  });
+
+  it('should refuse a second copy of a function over the limit in the same file', () => {
+    const tangled = drawingBars({ complexity: LIMIT + 5 });
+
+    expect(verdictOn(taking([tangled], [tangled, tangled]))).toBe('refused');
   });
 
   it('should not let a removed function make up for its namesake in the same file', () => {
