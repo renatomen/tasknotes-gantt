@@ -121,7 +121,7 @@ describe('Complexity limit', () => {
 
   it('should not let a function over the limit make room for a new namesake in the same file', () => {
     const before = [drawingBars({ complexity: LIMIT + 5 })];
-    const after = [drawingBars({ complexity: LIMIT + 4 }), drawingLabels({ complexity: LIMIT + 1 })];
+    const after = [drawingBars({ complexity: LIMIT }), drawingLabels({ complexity: LIMIT + 1 })];
 
     expect(verdictOn(taking(before, after))).toBe('refused');
   });
