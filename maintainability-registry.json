@@ -110,7 +110,9 @@
       "concernCounts": {
         "src/bases/GanttContainer.svelte": 28,
         "src/bases/register.ts": 14,
-        "src/controller/GanttController.ts": 14
+        "src/controller/GanttController.ts": 14,
+        "src/bases/entrySignature.ts": 5,
+        "src/bases/types/gantt-view-data.ts": 3
       },
       "atCeiling": 17
     }
