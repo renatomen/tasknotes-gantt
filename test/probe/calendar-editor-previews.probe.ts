@@ -28,6 +28,17 @@ describe('Previews in the calendar editor', () => {
     expect(editor.conflicts()).toEqual(fridaysAndSundays(wholeYear(editor.yearShown())));
   });
 
+  test('the year preview of a set should mark the conflicts of the next year when it shows that year', async () => {
+    const editor = await editCalendarSet({
+      members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
+    });
+
+    await editor.preview('year');
+    await editor.showNextYear();
+
+    expect(editor.conflicts()).toEqual(fridaysAndSundays(wholeYear(editor.yearShown())));
+  });
+
   test.each(['week', 'Gantt strip', 'year'] as const)(
     'the %s preview of a set without calendars should ask for some',
     async (preview) => {
