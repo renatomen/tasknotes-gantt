@@ -57,6 +57,12 @@ describe('Check of the pinned TaskNotes release', () => {
     expect(await checkOfTheRelease()).toBe('failed because GitHub is unavailable');
   });
 
+  it('should give up after three tries, even if GitHub would answer the fourth', async () => {
+    gitHubAnswers('unavailable', 'unavailable', 'unavailable', releaseWith(PINNED_MODEL));
+
+    expect(await checkOfTheRelease()).toBe('failed because GitHub is unavailable');
+  });
+
   it('should fail when the release ships another model', async () => {
     gitHubAnswers(releaseWith('54.3.3'));
 
