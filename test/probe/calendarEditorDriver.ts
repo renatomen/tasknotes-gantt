@@ -51,6 +51,23 @@ const calendarNote = (workingDays: WorkingDays): Record<string, unknown> => ({
   pattern: PATTERNS[workingDays],
 });
 
+/** What a note says when it has each mistake. */
+const MISTAKES = {
+  'an unknown colour': { tngantt: 'calendar', color: 'blurple' },
+  'a pattern that does not say how often it repeats': { tngantt: 'calendar', pattern: 'BYDAY=MO' },
+  'a pattern of every second week without its first week': {
+    tngantt: 'calendar',
+    pattern: 'FREQ=WEEKLY;INTERVAL=2',
+  },
+  'working hours that end before they start': {
+    tngantt: 'calendar',
+    working_hours: ['17:00-09:00'],
+  },
+  'an unknown timezone': { tngantt: 'calendar', timezone: 'Mars/Olympus' },
+  'a member that is not a link': { tngantt: 'calendar-set', calendars: ['Auckland'] },
+};
+export type Mistake = keyof typeof MISTAKES;
+
 /** An entry of a list of dates: one day, or a period that only the note itself can change. */
 export type DatedEntry =
   | { date: string; name?: string; marker?: boolean }
@@ -133,6 +150,8 @@ export async function openCalendar(
   });
 }
 
+export const openCalendarWith = (mistake: Mistake): Promise<void> => openNote(MISTAKES[mistake]);
+
 export async function openCalendarSet(
   members: Readonly<Record<string, WorkingDays>>,
   brokenLinks: readonly string[]
@@ -140,6 +159,10 @@ export async function openCalendarSet(
   const links = [...Object.keys(members), ...brokenLinks].map(linkTo);
   await openNote({ tngantt: 'calendar-set', calendars: links }, members);
 }
+
+const nameField = (): Locator => page.getByPlaceholder('Calendar name');
+
+export const rename = (name: string): Promise<void> => fillIn(nameField(), name);
 
 async function openTab(name: string): Promise<void> {
   const tab = tabNamed(name);
@@ -149,7 +172,7 @@ async function openTab(name: string): Promise<void> {
 
 export async function openForm(): Promise<void> {
   await openTab('Edit');
-  await expect.element(page.getByPlaceholder('Calendar name')).toBeVisible();
+  await expect.element(nameField()).toBeVisible();
 }
 
 export async function openPreview(preview: Preview): Promise<void> {
@@ -317,6 +340,17 @@ export const readNote = (list: DatedList): DatedEntry[] =>
 
 const isSeen = (part: Element): boolean =>
   part.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+
+/** What the user sees flagged: the name of the field, or of the section when more fields share the message. */
+export const readMistakes = (): string[] =>
+  Array.from(document.querySelectorAll('.og-cal-group .og-cal-error'))
+    .filter(isSeen)
+    .map((message) => {
+      const place =
+        message.closest('.og-cal-field')?.querySelector('.og-cal-label') ??
+        message.closest('.og-cal-group')?.querySelector('.og-cal-group-title');
+      return `${place?.textContent?.trim()}: ${message.textContent?.trim()}`;
+    });
 
 /** Each entry the user sees, in order: the date and name of a day, or what stands in for a period. */
 export const readEntries = (list: DatedList): string[] =>

@@ -4,6 +4,7 @@ import type {
   DatedEntry,
   DatedList,
   List,
+  Mistake,
   Preview,
   WorkingDays,
 } from './calendarEditorDriver';
@@ -38,6 +39,9 @@ export interface CalendarEditor {
   preview(preview: Preview): Promise<void>;
   /** Leaves a preview for the form. */
   returnToForm(): Promise<void>;
+  rename(name: string): Promise<void>;
+  /** What the editor tells the user to fix, from top to bottom, such as "Name: Name cannot be empty". */
+  toFix(): string[];
   readonly nonWorkingDays: DaysInEditor;
   readonly events: DaysInEditor;
   readonly workingHours: ListInEditor;
@@ -73,6 +77,8 @@ const daysInEditor = (list: DatedList): DaysInEditor => ({
 });
 
 const openEditor: CalendarEditor = {
+  rename: editor.rename,
+  toFix: editor.readMistakes,
   nonWorkingDays: daysInEditor('nonWorkingDays'),
   events: daysInEditor('events'),
   workingHours: listInEditor('workingHours'),
@@ -95,6 +101,12 @@ export async function editCalendar({
   events = [],
 }: Partial<Record<DatedList, DatedEntry[]>> = {}): Promise<CalendarEditor> {
   await editor.openCalendar('Monday to Friday', { nonWorkingDays, events });
+  return openEditor;
+}
+
+/** Opens a calendar, or a set of calendars, whose note has one mistake. */
+export async function editCalendarWith(mistake: Mistake): Promise<CalendarEditor> {
+  await editor.openCalendarWith(mistake);
   return openEditor;
 }
 
