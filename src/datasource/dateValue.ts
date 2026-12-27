@@ -4,7 +4,7 @@ import { parseDateToLocal } from '@tasknotes/model/date';
 export const UTC_OFFSET_SUFFIX = String.raw`(?:Z|[+-]\d{2}:?\d{2})`;
 
 // The host parser also reads a numeric offset set off by a space ("2026-03-08 10:30:00 +00:00").
-const TIME_WITH_UTC_OFFSET = new RegExp(String.raw`^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|\s?[+-]\d{2}:?\d{2})$`, 'i');
+const TIME_WITH_UTC_OFFSET = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|\s?[+-]\d{2}:?\d{2})$/i;
 
 /** A written time that names its own offset, in either letter case as parseDateValue reads it; dates and floating times do not. */
 export function carriesUtcOffset(value: unknown): boolean {

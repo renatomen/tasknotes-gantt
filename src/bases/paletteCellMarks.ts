@@ -15,7 +15,7 @@ import type { TypedValue } from './propertyValues';
 
 interface MarkedColumn {
   id: string;
-  palette: readonly { value: string; color: string; icon?: string; glyph?: StatusColor['glyph'] }[];
+  palette: readonly Pick<StatusColor, 'value' | 'color' | 'icon' | 'glyph'>[];
 }
 
 /** Columns whose cells may carry a mark, in status-then-priority order. */
@@ -32,7 +32,7 @@ function markedColumns(
 }
 
 function storedText(value: TypedValue | undefined): string | null {
-  if (!value || value.kind !== 'text' || typeof value.value !== 'string') return null;
+  if (value?.kind !== 'text' || typeof value.value !== 'string') return null;
   return value.value;
 }
 

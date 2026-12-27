@@ -108,7 +108,7 @@ export function resolveDateStatusStateToken(status: DateStatus): GanttVisualClas
   return DATE_STATUS_STATE_CLASS_TOKENS[status];
 }
 
-const NON_AUTHORED_EDGE_CLASS_TOKENS: readonly GanttVisualClassToken[] = [
+const NON_AUTHORED_EDGE_CLASS_TOKENS: readonly string[] = [
   GANTT_VISUAL_CLASS_TOKENS.dateStatusZigzagStart,
   GANTT_VISUAL_CLASS_TOKENS.dateStatusZigzagEnd,
   GANTT_VISUAL_CLASS_TOKENS.dateStatusZigzagBoth,
@@ -120,7 +120,7 @@ const NON_AUTHORED_EDGE_CLASS_TOKENS: readonly GanttVisualClassToken[] = [
  * torn, and a complete bar carries no token at all.
  */
 export function isNonAuthoredEdgeToken(token: string | undefined): boolean {
-  return NON_AUTHORED_EDGE_CLASS_TOKENS.some((edgeToken) => edgeToken === token);
+  return token !== undefined && NON_AUTHORED_EDGE_CLASS_TOKENS.includes(token);
 }
 
 /**
