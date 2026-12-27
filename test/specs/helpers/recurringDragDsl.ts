@@ -19,8 +19,8 @@ export interface GanttWithTimedRecurringTask {
   /** Moves the task likewise, and fails unless TaskNotes recorded the occurrence it was moved from. */
   moveTheTaskOffItsOccurrenceByDays(days: number): Promise<void>;
   /**
-   * The occurrence TaskNotes held as moved when the last move landed (read
-   * now when no move was made), or null when it recorded no move.
+   * The occurrence TaskNotes held as moved when the last move landed, or null
+   * when it recorded no move. Fails when the task was not moved.
    */
   occurrenceRecordedAsMoved(): Promise<string | null>;
 }
@@ -57,25 +57,28 @@ export async function openGanttWithTimedRecurringTask(task: TimedRecurringTask):
   await driver.launchScratchVault();
   await setVaultTimeZone(zone);
   await driver.openGantt();
-  let heldAt: string = task.scheduledAt;
   let vaultDay = vaultDayOf(task.scheduledAt, zone);
-  let movedFromWhenLanded: string | null | undefined;
+  const asWritten: driver.RecordedTask = { scheduled: task.scheduledAt, recurrenceOriginalDate: null };
+  let landed: driver.RecordedTask | undefined;
   const moveTheTaskByDays = async (days: number): Promise<void> => {
     const landsOn = dayShiftedBy(vaultDay, days);
-    movedFromWhenLanded = await driver.moveTaskByDays(days, { from: heldAt, landsOn });
-    heldAt = landsOn;
+    landed = await driver.moveTaskByDays(days, { from: landed ?? asWritten, landsOn });
     vaultDay = landsOn;
+  };
+  const occurrenceRecordedAsMoved = async (): Promise<string | null> => {
+    if (!landed) throw new Error("the task was not moved, so TaskNotes had no move to record");
+    return landed.recurrenceOriginalDate;
   };
   return {
     moveTheTaskByDays,
     moveTheTaskOffItsOccurrenceByDays: async (days) => {
       const occurrence = vaultDay;
       await moveTheTaskByDays(days);
-      if (movedFromWhenLanded !== occurrence) {
-        throw new Error(`TaskNotes recorded the task as moved from ${movedFromWhenLanded}, not from ${occurrence}`);
+      const recorded = await occurrenceRecordedAsMoved();
+      if (recorded !== occurrence) {
+        throw new Error(`TaskNotes recorded the task as moved from ${recorded}, not from ${occurrence}`);
       }
     },
-    occurrenceRecordedAsMoved: async () =>
-      movedFromWhenLanded === undefined ? driver.readOccurrenceRecordedAsMoved() : movedFromWhenLanded,
+    occurrenceRecordedAsMoved,
   };
 }

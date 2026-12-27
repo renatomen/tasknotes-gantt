@@ -27,7 +27,8 @@ const SETTLE_TIMEOUT_MS = 20000;
 const MS_PER_DAY = 86_400_000;
 
 export type UtcInstant = `${string}Z`;
-type RecordedTask = { scheduled: string | null; recurrenceOriginalDate: string | null };
+/** What TaskNotes holds for the task; null stands for an absent value. */
+export type RecordedTask = { scheduled: string | null; recurrenceOriginalDate: string | null };
 
 function compactDay(day: string): string {
   return day.replaceAll("-", "");
@@ -152,23 +153,26 @@ async function readRecordedTask(): Promise<RecordedTask> {
 }
 
 /**
- * Drags the task's bar by whole days, starting once TaskNotes holds its
- * scheduled value exactly as `from`: a chart that rewrote the value before
- * the drag fails here. Passes only once TaskNotes holds a new scheduled
- * value, and only if that value is the day `landsOn` (the Gantt writes a
- * date-only value): a bar drawn on any other day, or a gesture that moved it
- * another distance, fails here. Returns the occurrence TaskNotes held as moved
- * in the same read that confirmed the landing, or null when it held none.
+ * Drags the task's bar by whole days, starting once TaskNotes holds the task
+ * exactly as `from`: a chart that rewrote the scheduled value or recorded a
+ * move before the drag fails here. Passes only once TaskNotes holds a new
+ * scheduled value, and only if that value is the day `landsOn` (the Gantt
+ * writes a date-only value): a bar drawn on any other day, or a gesture that
+ * moved it another distance, fails here. Returns the read that confirmed the
+ * landing.
  */
-export async function moveTaskByDays(days: number, move: { from: string; landsOn: string }): Promise<string | null> {
+export async function moveTaskByDays(
+  days: number,
+  move: { from: RecordedTask; landsOn: string },
+): Promise<RecordedTask> {
   const { from, landsOn } = move;
   let before: RecordedTask = { scheduled: null, recurrenceOriginalDate: null };
   await waitUntilOrExplain(
     async () => {
       before = await readRecordedTask();
-      return before.scheduled === from;
+      return before.scheduled === from.scheduled && before.recurrenceOriginalDate === from.recurrenceOriginalDate;
     },
-    () => `before the move TaskNotes held ${RECURRING_TASK} scheduled at ${JSON.stringify(before.scheduled)}, not at ${from}`,
+    () => `before the move TaskNotes held ${RECURRING_TASK} as ${JSON.stringify(before)}, not as ${JSON.stringify(from)}`,
     { timeout: SETTLE_TIMEOUT_MS },
   );
   await bringGanttToFront();
@@ -186,10 +190,5 @@ export async function moveTaskByDays(days: number, move: { from: string; landsOn
   if (after.scheduled !== landsOn) {
     throw new Error(`moving ${RECURRING_TASK} ${days} day(s) put it on ${after.scheduled}, not on ${landsOn}`);
   }
-  return after.recurrenceOriginalDate;
-}
-
-/** The occurrence TaskNotes holds as moved, or null when it recorded no move. */
-export async function readOccurrenceRecordedAsMoved(): Promise<string | null> {
-  return (await readRecordedTask()).recurrenceOriginalDate;
+  return after;
 }
