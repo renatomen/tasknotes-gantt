@@ -64,6 +64,7 @@ export async function open(layout: LegendLayout): Promise<void> {
   });
   await expect.element(panel()).toBeVisible();
   await expect.poll(readFocus, { message: 'an open legend should have the focus' }).not.toBe('');
+  expect(readPlace(), 'the legend should open where it was asked to').toBe(layout);
 }
 
 const sides = (): Locator => panel().getByRole('radio');
@@ -97,8 +98,16 @@ export async function pickSide(side: LegendPosition): Promise<void> {
   await expect.element(control, { message: `the legend should take the pick of "${side}"` }).toBeChecked();
 }
 
+/** A legend opens with the focus on its close button, which comes right after the sides. */
+async function tabBackToChosenSide(): Promise<void> {
+  await userEvent.tab({ shift: true });
+  expect(readFocus(), 'Shift+Tab should lead from the close button to the chosen side').toBe(
+    nameOf(chosenSide().element()),
+  );
+}
+
 export async function pressOnChosenSide(key: string): Promise<void> {
-  (chosenSide().element() as HTMLElement).focus();
+  await tabBackToChosenSide();
   await userEvent.keyboard(`{${key}}`);
   await moveToEnd();
 }
