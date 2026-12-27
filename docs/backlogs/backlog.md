@@ -3169,3 +3169,17 @@ by the independent review of PR 600 (two P2s).
 
 To fix both, read the painted pixels of a drawn conflict day and of its colour
 key, and check that both show the same stripes.
+
+### P3 — The calendar editor's lists repeat the form's styles (2026-12-28)
+
+`DatedEntryList.svelte` and `WorkingPatternEditor.svelte` each repeat some of the
+`.og-cal-*` styles of `CalendarEditorForm.svelte`, because Svelte scopes styles per
+component. A change to the form's look must be made in each of them. The browser
+specs in `test/probe/calendar-editor-days.probe.ts` compare the title, fields and
+buttons of the non-working days and events with the form's own list, and check that
+the days line up. They do not see the look of the Marker choice or of an entry that
+only the note can change, nor the narrow-screen layout. Found by the review of the
+pull request that made the list a component (a P2).
+
+To fix it, give the three components one shared source for these styles. Sharing them
+also closes the gap in the specs, because there is then nothing left to drift apart.
