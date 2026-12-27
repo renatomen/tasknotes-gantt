@@ -59,9 +59,9 @@ const toNote = (entry: DatedEntry): Record<string, unknown> =>
   'from' in entry ? { start: entry.from, end: entry.to, name: entry.name } : { ...entry };
 
 function fromNote(written: Record<string, unknown>): DatedEntry {
-  expect(written, 'a note should give a period a start and an end').not.toHaveProperty('from');
-  const { start, end, ...rest } = written;
-  return (start === undefined ? rest : { from: start, to: end, ...rest }) as DatedEntry;
+  const { date, start, end, name, marker, ...unknown } = written;
+  expect(unknown, 'a note should have only what a calendar can read').toEqual({});
+  return { date, from: start, to: end, name, marker } as DatedEntry;
 }
 
 const linkTo = (name: string): string => `[[${name}]]`;
@@ -301,7 +301,7 @@ function partsOf(list: DatedList, position: number): Record<string, Element> {
   };
 }
 
-/** The days not below the one before, and their parts not beside the date or not in their column. */
+/** The days not below the one before, and their parts that leave the date's line or their column. */
 export function readOutOfLine(list: DatedList): string[] {
   const days = dateFieldsOf(list);
   expect(days.length, `${LISTS[list].title} should have days to compare`).toBeGreaterThan(1);
@@ -312,10 +312,15 @@ export function readOutOfLine(list: DatedList): string[] {
     if (dayAbove && line.top < dayAbove.getBoundingClientRect().bottom) {
       return [`${day.value} is not below ${dayAbove.value}`];
     }
-    return Object.entries(partsOf(list, position)).flatMap(([name, part]) => {
+    const parts = Object.entries(partsOf(list, position));
+    return parts.flatMap(([name, part], index) => {
       const { top, bottom, left } = part.getBoundingClientRect();
       if (top >= line.bottom || bottom <= line.top) {
         return [`${name} of ${day.value} is on another line`];
+      }
+      const [nameBefore, partBefore] = parts[index - 1] ?? [];
+      if (partBefore && left < partBefore.getBoundingClientRect().right) {
+        return [`${name} of ${day.value} overlaps ${nameBefore}`];
       }
       const inColumn = left === firstDay[name]!.getBoundingClientRect().left;
       return inColumn ? [] : [`${name} of ${day.value} is in another column`];
