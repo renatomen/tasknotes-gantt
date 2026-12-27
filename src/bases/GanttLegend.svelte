@@ -16,7 +16,6 @@
   const CLOSE = { icon: 'x', text: 'Close', name: 'Close legend' };
   const RETURN = { icon: 'arrow-left', text: 'Return', name: 'Return to Gantt' };
 
-  /** What the legend says in each layout: how to leave it, and how its entries scroll. */
   const LAYOUT_WORDS: Record<LegendLayout, { dismiss: typeof CLOSE; entries: string }> = {
     right: { dismiss: CLOSE, entries: 'Legend entries, vertical scrolling' },
     bottom: { dismiss: CLOSE, entries: 'Legend entries, horizontal and vertical scrolling' },
