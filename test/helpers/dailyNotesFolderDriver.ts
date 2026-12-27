@@ -4,6 +4,7 @@ import {
   listDailyNoteTimeblocks,
   readDailyNotesConfig,
 } from '../../src/bases/dailyNoteAccess';
+import { expandTimeblockItems } from '../../src/datasource/calendarItems';
 
 const WHOLE_CALENDAR = { startDate: '0001-01-01', endDateExclusive: '9999-12-31' };
 
@@ -15,9 +16,9 @@ function obsidianWithDailyNotesIn(folder: string): unknown {
   return { internalPlugins: { getPluginById: (id: string) => (id === 'daily-notes' ? dailyNotes : undefined) } };
 }
 
-/** The days the Gantt reads timeblocks for, when every note at `paths` holds one. */
+/** The days the Gantt draws a timeblock on, when every note at `paths` holds one. */
 export function readDaysWithTimeblocks(folderSetting: string, paths: readonly string[]): string[] {
-  const notes = listDailyNoteTimeblocks(
+  const dailyNotes = listDailyNoteTimeblocks(
     {
       config: readDailyNotesConfig(obsidianWithDailyNotesIn(folderSetting)),
       listMarkdownFiles: () => paths.map((path) => ({ path })),
@@ -26,5 +27,6 @@ export function readDaysWithTimeblocks(folderSetting: string, paths: readonly st
     },
     WHOLE_CALENDAR,
   );
-  return notes.map((note) => note.date);
+  const { items } = expandTimeblockItems({ dailyNotes, toggles: { showTimeblocks: true } });
+  return items.map((item) => item.startDay);
 }
