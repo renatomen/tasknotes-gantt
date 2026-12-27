@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Refuses a pull request that takes code over the complexity limit, or makes
- * code that was already over it worse, unless the description gives a reason.
- * Code over the limit that moves or gets another name needs one too. So does a
- * function that changes and shares its name with another in its file, or that is
- * scored on its own only since the one around it got simpler:
+ * Refuses a pull request that makes code more complex, even below the complexity
+ * limit, unless the description gives a reason. Code over the limit needs one too
+ * when it is new, moves or gets another name. So does a function over it that
+ * changes and shares its name with another in its file, or that is scored on its
+ * own only since the one around it got simpler:
  *
  *   - `src/bars.ts` `drawBars`: complexity 16; reason: each bar shape is one flat case
  *
@@ -30,7 +30,7 @@ const earlierScore = ({ was }) => (was === undefined ? 'no earlier score' : `was
 try {
   const unexplained = unexplainedRises(scoredChange(), description);
   if (unexplained.length > 0) {
-    refuse(`Some code newly goes over the complexity limit of ${LIMIT}, or was over it and got worse.`, [
+    refuse(`Some code got more complex, or is over the complexity limit of ${LIMIT} with no earlier score to compare with.`, [
       ...unexplained.map((code) => `${code.file} ${code.name}: ${code.score}, ${earlierScore(code)}`),
       'Code has no earlier score when it is new, moved or renamed, when it changed and shares its name with other code in the file, or when it was scored as part of another function before.',
       'Make it simpler, or say why it should stay as it is, by adding its line to the pull request description with the reason:',

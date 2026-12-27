@@ -3,10 +3,11 @@ import { pullRequestRepository, type PullRequest } from '../helpers/pullRequestR
 
 /**
  * Code that is hard to follow has to earn its place, in a function, in a Svelte
- * template or at the top level of a file. A pull request that takes code over the
- * complexity limit is refused. Code that was already over it may stay, as long as
- * it gets no worse and keeps its file and its name. A written reason in the pull
- * request description lets the rest through, for a reviewer to judge.
+ * template or at the top level of a file. A pull request that makes code more
+ * complex is refused, and so is one that adds code over the complexity limit. Code
+ * that was already over it may stay, as long as it gets no worse and keeps its file
+ * and its name. A written reason in the pull request description lets the rest
+ * through, for a reviewer to judge.
  */
 
 jest.setTimeout(60_000);
@@ -73,6 +74,18 @@ const explanationOf = (pullRequest: PullRequest) => command.run(pullRequest, WIT
 const reasonsAskedByTheCheckOn = (pullRequest: PullRequest) => command.run(pullRequest, WITHOUT_REASONS).asksFor.sort();
 
 // ---- Specifications ----
+
+describe('Rise in complexity', () => {
+  it('should be refused, even when the code stays below the limit', () => {
+    expect(verdictOn(taking([aFunction({ complexity: 1 })], [aFunction({ complexity: 2 })]))).toBe('refused');
+  });
+
+  it('should be accepted when its reason is in the description', () => {
+    const risen = aFunction({ complexity: 2 });
+
+    expect(verdictOn(taking([aFunction({ complexity: 1 })], [risen]), describedAs(reasonFor(risen)))).toBe('accepted');
+  });
+});
 
 describe('Complexity limit', () => {
   it('should accept new code at the limit', () => {

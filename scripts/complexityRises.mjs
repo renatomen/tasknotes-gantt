@@ -1,5 +1,5 @@
 /**
- * Finds the code a pull request made too complex, by comparing the scores
+ * Finds the code a pull request made more complex, by comparing the scores
  * before and after it.
  *
  * @module scripts/complexityRises
@@ -27,16 +27,17 @@ function earlierScoreOf(code, before, after) {
 }
 
 /**
- * The code that newly goes over the limit, or was over it and got worse.
+ * The code that rose, even below the limit, and the code over the limit that has no
+ * earlier score to compare with.
  * @param {ScoredCode[]} before
  * @param {ScoredCode[]} after
- * @returns {(ScoredCode & {was?:number})[]} `was` is missing without an earlier score
- * to compare with: the code is new, moved or renamed, or it changed and shares its name
+ * @returns {(ScoredCode & {was?:number})[]} `was` is missing without an earlier score:
+ * the code is new, moved or renamed, or it changed and shares its name
  */
-export function risesOverLimit(before, after) {
+export function codeOwingAReason(before, after) {
   const unclaimed = [...before];
   const changed = after.filter((code) => takeFirst(unclaimed, isSameAs(code)) === undefined);
   return changed
     .map((code) => ({ ...code, was: earlierScoreOf(code, before, after) }))
-    .filter(({ score, was = 0 }) => score > LIMIT && score > was);
+    .filter(({ score, was = LIMIT }) => score > was);
 }
