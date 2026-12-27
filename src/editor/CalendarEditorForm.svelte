@@ -98,7 +98,7 @@
   /** Whether a save would go through right now — the close guard disables its
       Save button otherwise, so an errored or mid-save form can't offer it. */
   export function canSave(): boolean {
-    return dirty && !hasErrors && !saving;
+    return readyToSave;
   }
   /** Whether a save is in flight — the close guard disables Discard while it is,
       since the already-started write can still land after the leaf unmounts, so
@@ -112,6 +112,7 @@
   const nameDirty = $derived(name.trim() !== nameBaseline);
   const dirty = $derived(isDirty(baseline, form) || nameDirty);
   const hasErrors = $derived(Object.keys(errors).length > 0 || nameError !== null);
+  const readyToSave = $derived(dirty && !hasErrors && !saving);
 
   // Preview tabs render the LIVE definition — parsed exactly as the chart does —
   // so unsaved edits reflect without a save. The derived is lazy: it only
@@ -168,7 +169,7 @@
   });
 
   export async function save(): Promise<void> {
-    if (!dirty || hasErrors || saving) return;
+    if (!readyToSave) return;
     saving = true;
     // Snapshot what is being written BEFORE awaiting: edits made during a slow
     // save must not advance the baseline past them, or they would read as clean
@@ -252,7 +253,7 @@
       <button
         type="button"
         class="mod-cta"
-        disabled={!dirty || hasErrors || saving}
+        disabled={!readyToSave}
         onclick={save}
       >{saving ? 'Saving…' : 'Save'}</button>
     </div>
