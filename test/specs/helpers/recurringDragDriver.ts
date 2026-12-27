@@ -26,6 +26,7 @@ const LOAD_TIMEOUT_MS = 90000;
 const SETTLE_TIMEOUT_MS = 20000;
 const MS_PER_DAY = 86_400_000;
 
+export type UtcInstant = `${string}Z`;
 type RecordedTask = { scheduled: string | null; recurrenceOriginalDate: string | null };
 
 function compactDay(day: string): string {
@@ -43,9 +44,10 @@ function dayAfter(day: string): string {
 /**
  * A task note recurring every day from `from` through `to`, scheduled at the
  * instant `scheduledAt` and due the day after the one that instant is written
- * on, so its bar spans its scheduled day whichever zone places it.
+ * on, so its bar spans its scheduled day whichever zone places it: no zone
+ * puts an instant written in UTC more than one day later.
  */
-export function taskRecurringDailyAt(from: string, to: string, scheduledAt: string): string {
+export function taskRecurringDailyAt(from: string, to: string, scheduledAt: UtcInstant): string {
   const count = daysBetween(from, to) + 1;
   if (count < 1) throw new Error(`a task cannot recur from ${from} to the earlier ${to}`);
   return [

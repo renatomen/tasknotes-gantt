@@ -27,8 +27,8 @@ export interface GanttWithTimedRecurringTask {
 
 export interface TimedRecurringTask {
   recursDaily: { from: string; to: string };
-  /** An instant with an offset, such as "2026-03-11T11:00:00Z". */
-  scheduledAt: string;
+  /** An instant written in UTC, such as "2026-03-11T11:00:00Z". */
+  scheduledAt: driver.UtcInstant;
   /**
    * TaskNotes' vault time zone (an IANA name). It must put `scheduledAt` on
    * another day than this device does, or the spec could not tell the vault's
@@ -57,7 +57,7 @@ export async function openGanttWithTimedRecurringTask(task: TimedRecurringTask):
   await driver.launchScratchVault();
   await setVaultTimeZone(zone);
   await driver.openGantt();
-  let heldAt = task.scheduledAt;
+  let heldAt: string = task.scheduledAt;
   let vaultDay = vaultDayOf(task.scheduledAt, zone);
   let movedFromWhenLanded: string | null | undefined;
   const moveTheTaskByDays = async (days: number): Promise<void> => {
