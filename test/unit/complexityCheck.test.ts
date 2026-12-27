@@ -247,6 +247,13 @@ describe('Complexity check of a pull request', () => {
     );
   });
 
+  it('should ask a reason for a rise below the limit in functions, Svelte templates and top-level code', () => {
+    const before = codeOfEachKind({ complexity: 1 });
+    const after = codeOfEachKind({ complexity: 2 });
+
+    expect(reasonsAskedByTheCheckOn(aPullRequest(taking(before, after)))).toEqual(after.map((code) => reasonFor(code, '')));
+  });
+
   it('should judge a function that makes a decision together with the function inside it', () => {
     const inner = aFunction({ name: 'drawEdge', complexity: LIMIT + 1 });
     const outer = aFunction({ name: 'drawBars', complexity: 1, inner });
