@@ -75,7 +75,7 @@ export function createSourceSwitcherState(): SourceSwitcherState {
     isHidden: (family) => hidden.has(family),
     toggle: (family) => {
       if (!hidden.delete(family)) hidden.add(family);
-      for (const listener of listeners) listener();
+      for (const listener of Array.from(listeners)) listener();
     },
     subscribe: (listener) => {
       listeners.add(listener);
