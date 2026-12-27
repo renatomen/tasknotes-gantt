@@ -137,7 +137,7 @@ The binding procedure is not restated here, so it cannot drift: it is the HEARTB
 
   An agent worktree has no `.env`. Do not load the main checkout's `.env` instead: its build installs the plugin into every vault that entry lists, which can include a working vault. **Never edit the `OBSIDIAN_TEST_VAULT` entry in `.env`**, and never install into any vault other than the ones it lists or the gitignored throwaway `<worktree>\.wdio-vault`: the maintainer's personal vault must stay untouched.
 - **Never kill Obsidian by image name.** The maintainer's own vault is usually open. Kill a stuck test instance only by its own process: its specific `--remote-debugging-port` value or process tree, since two worktrees can run WDIO at once.
-- **Obsidian CLI:** before each CLI session and again before any command that writes, check `app.vault.getName()`. With the sandbox closed, `vault=` silently falls back to the maintainer's personal vault.
+- **Obsidian CLI:** with the sandbox closed, `vault=` silently falls back to the maintainer's personal vault, and every worktree's `.wdio-vault` has the same name. So make each write an `eval` whose own code first compares `app.vault.adapter.getBasePath()` with the intended vault's absolute path, and stops on a mismatch. A check in an earlier command does not protect a later write.
 - **npm:** never delete `package-lock.json`. If the rollup, esbuild or swc native binaries go missing, force-install them with `--no-save`.
 
 ## 7. Where else to look
