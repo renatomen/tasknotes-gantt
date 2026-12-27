@@ -16,6 +16,8 @@ export interface Legend {
   controls(): string[];
   /** What a screen reader calls the list of entries. */
   entriesAnnouncedAs(): string;
+  /** The names of the entries whose sample bar carries a dot in its corner. */
+  entriesDrawnWithCornerDot(): string[];
 }
 
 const openedLegend: Legend = {
@@ -26,6 +28,7 @@ const openedLegend: Legend = {
   inFocus: legend.readFocus,
   controls: legend.readControls,
   entriesAnnouncedAs: legend.readEntriesName,
+  entriesDrawnWithCornerDot: legend.readEntriesWithCornerDot,
 };
 
 /** Opens the legend beside the chart, or over all of it with "full". */
