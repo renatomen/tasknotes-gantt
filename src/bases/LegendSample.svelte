@@ -1,16 +1,30 @@
 <script lang="ts">
-  import type { LegendIconSample, LegendSampleDescriptor } from './legendCatalog';
+  import type { Snippet } from 'svelte';
+  import type { LegendIconSample, LegendSampleDescriptor, LegendSampleKind } from './legendCatalog';
   import PaletteMark from './PaletteMark.svelte';
   import { drawnIcon } from './paletteIcon';
   import { GANTT_VISUAL_CLASS_TOKENS as classes } from './visualSemantics';
 
   let { sample }: { sample: LegendSampleDescriptor } = $props();
 
-  function descriptorStyle(descriptor: LegendSampleDescriptor): string {
-    return Object.entries(descriptor.cssVariables ?? {})
+  const DRAWINGS: Record<LegendSampleKind, Snippet> = {
+    bar,
+    decoration: bar,
+    'icon-set': iconSet,
+    progress,
+    link,
+    shading,
+    marker,
+    pieces,
+    line,
+    overrun,
+  };
+
+  const style = $derived(
+    Object.entries(sample.cssVariables ?? {})
       .map(([name, value]) => `${name}:${value}`)
-      .join(';');
-  }
+      .join(';'),
+  );
 
   const className = (tokens: string[]): string => tokens.join(' ');
   const percentage = (value: number): string => `${value * 100}%`;
@@ -20,10 +34,10 @@
   class="og-legend-sample"
   class:og-legend-icon-sample={sample.kind === 'icon-set'}
   class:og-legend-non-working-shaded={sample.shadedBehind}
-  style={descriptorStyle(sample)}
+  {style}
   aria-hidden="true"
 >
-  {@render drawing(sample)}
+  {@render DRAWINGS[sample.kind]()}
 </div>
 
 {#snippet icon(descriptor: LegendIconSample)}
@@ -32,68 +46,82 @@
   </span>
 {/snippet}
 
-{#snippet drawing(descriptor: LegendSampleDescriptor)}
-  {#if descriptor.kind === 'bar' || descriptor.kind === 'decoration'}
-    <div
-      class={`og-legend-bar ${className(descriptor.classTokens)}`}
-      class:og-legend-torn-edges={descriptor.tornEdges}
-      class:og-legend-wrong-order-fill={descriptor.wrongOrderFill}
-      style={descriptorStyle(descriptor)}
-    >
-      {#if descriptor.icons?.[0]}{@render icon(descriptor.icons[0])}{/if}
-      {#if descriptor.cornerDot}<span class={classes.overrideDot}></span>{/if}
+{#snippet bar()}
+  <div
+    class={`og-legend-bar ${className(sample.classTokens)}`}
+    class:og-legend-torn-edges={sample.tornEdges}
+    class:og-legend-wrong-order-fill={sample.wrongOrderFill}
+    {style}
+  >
+    {#if sample.icons?.[0]}{@render icon(sample.icons[0])}{/if}
+    {#if sample.cornerDot}<span class={classes.overrideDot}></span>{/if}
+  </div>
+{/snippet}
+
+{#snippet iconSet()}
+  <div class="og-legend-icons">
+    {#each sample.icons ?? [] as item, index (`${item.kind}-${item.color}-${index}`)}
+      {@render icon(item)}
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet progress()}
+  <div class={`og-legend-bar ${className(sample.classTokens)}`} {style}>
+    <div class={classes.progressWrapper}><div class={classes.progressFill}></div></div>
+  </div>
+{/snippet}
+
+{#snippet link()}
+  <div class={`og-legend-link ${className(sample.classTokens)}`}>
+    <span class="og-legend-link-node"></span><span class={classes.dependencyLine}></span><span class="og-legend-link-arrow"></span>
+  </div>
+{/snippet}
+
+{#snippet shading()}
+  <div
+    class={`og-legend-shading ${className(sample.classTokens)}`}
+    class:og-legend-shading-cells={sample.dayCells}
+    {style}
+  ></div>
+{/snippet}
+
+{#snippet marker()}
+  <div class="og-legend-marker-frame" {style}>
+    <span class={className(sample.classTokens)}></span>
+  </div>
+{/snippet}
+
+{#snippet pieces()}
+  <div class={`${className(sample.classTokens)} og-legend-pieces`} {style}>
+    {#each sample.pieces ?? [] as piece, index (index)}
+      <span
+        class={`${className(piece.classTokens)} og-piece-${piece.treatment}`}
+        style={`left:${percentage(piece.start)};width:${percentage(piece.width)}`}
+      ></span>
+    {/each}
+    {#if sample.pieceEnvelopeClassTokens?.length}
+      <span
+        class={`${className(sample.pieceEnvelopeClassTokens)} og-legend-piece-envelope`}
+      ></span>
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet line()}
+  <div class="og-legend-line-frame" {style}>
+    <span class={className(sample.classTokens)}></span>
+  </div>
+{/snippet}
+
+{#snippet overrun()}
+  <div class="og-legend-overrun-frame" {style}>
+    <div class="og-legend-overrun-bar">
+      <span class={className(sample.classTokens)}></span>
+      <span class={classes.overrunSquare}></span>
+      <span class={classes.overrunLine}></span>
     </div>
-  {:else if descriptor.kind === 'icon-set'}
-    <div class="og-legend-icons">
-      {#each descriptor.icons ?? [] as item, index (`${item.kind}-${item.color}-${index}`)}
-        {@render icon(item)}
-      {/each}
-    </div>
-  {:else if descriptor.kind === 'progress'}
-    <div class={`og-legend-bar ${className(descriptor.classTokens)}`} style={descriptorStyle(descriptor)}>
-      <div class={classes.progressWrapper}><div class={classes.progressFill}></div></div>
-    </div>
-  {:else if descriptor.kind === 'link'}
-    <div class={`og-legend-link ${className(descriptor.classTokens)}`}>
-      <span class="og-legend-link-node"></span><span class={classes.dependencyLine}></span><span class="og-legend-link-arrow"></span>
-    </div>
-  {:else if descriptor.kind === 'shading'}
-    <div
-      class={`og-legend-shading ${className(descriptor.classTokens)}`}
-      class:og-legend-shading-cells={descriptor.dayCells}
-      style={descriptorStyle(descriptor)}
-    ></div>
-  {:else if descriptor.kind === 'marker'}
-    <div class="og-legend-marker-frame" style={descriptorStyle(descriptor)}>
-      <span class={className(descriptor.classTokens)}></span>
-    </div>
-  {:else if descriptor.kind === 'pieces'}
-    <div class={`${className(descriptor.classTokens)} og-legend-pieces`} style={descriptorStyle(descriptor)}>
-      {#each descriptor.pieces ?? [] as piece, index (index)}
-        <span
-          class={`${className(piece.classTokens)} og-piece-${piece.treatment}`}
-          style={`left:${percentage(piece.start)};width:${percentage(piece.width)}`}
-        ></span>
-      {/each}
-      {#if descriptor.pieceEnvelopeClassTokens?.length}
-        <span
-          class={`${className(descriptor.pieceEnvelopeClassTokens)} og-legend-piece-envelope`}
-        ></span>
-      {/if}
-    </div>
-  {:else if descriptor.kind === 'line'}
-    <div class="og-legend-line-frame" style={descriptorStyle(descriptor)}>
-      <span class={className(descriptor.classTokens)}></span>
-    </div>
-  {:else if descriptor.kind === 'overrun'}
-    <div class="og-legend-overrun-frame" style={descriptorStyle(descriptor)}>
-      <div class="og-legend-overrun-bar">
-        <span class={className(descriptor.classTokens)}></span>
-        <span class={classes.overrunSquare}></span>
-        <span class={classes.overrunLine}></span>
-      </div>
-    </div>
-  {/if}
+  </div>
 {/snippet}
 
 <style>
