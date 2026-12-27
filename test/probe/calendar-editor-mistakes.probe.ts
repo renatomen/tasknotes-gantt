@@ -34,7 +34,7 @@ describe('Mistakes in the calendar editor', () => {
   });
 
   test.each(['nonWorkingDays', 'events'] as const)(
-    'a day without a date among the %s should be explained once for all exceptions',
+    'a day without a date among the %s should be explained with the exceptions',
     async (list) => {
       const editor = await editCalendar();
 
@@ -43,6 +43,15 @@ describe('Mistakes in the calendar editor', () => {
       expect(editor.toFix()).toEqual(['Exceptions: Every entry needs a date']);
     }
   );
+
+  test('days without a date in both lists should be explained once for all exceptions', async () => {
+    const editor = await editCalendar();
+
+    await editor.nonWorkingDays.add({ date: '', name: 'Team day' });
+    await editor.events.add({ date: '', name: 'Release' });
+
+    expect(editor.toFix()).toEqual(['Exceptions: Every entry needs a date']);
+  });
 
   test('a calendar without a name should be explained at its name', async () => {
     const editor = await editCalendar();
