@@ -420,16 +420,24 @@ export const readNote = (list: DatedList): DatedEntry[] =>
 const isSeen = (part: Element): boolean =>
   part.checkVisibility({ opacityProperty: true, visibilityProperty: true });
 
+const REQUEST_TO_FIX = '.og-cal-header-error';
+
 /** What the user sees flagged: the name of the field, or of the section when more fields share the message. */
-export const readMistakes = (): string[] =>
-  Array.from(document.querySelectorAll('.og-cal-group .og-cal-error'))
-    .filter(isSeen)
-    .map((message) => {
-      const place =
-        message.closest('.og-cal-field')?.querySelector('.og-cal-label') ??
-        message.closest('.og-cal-group')?.querySelector('.og-cal-group-title');
-      return `${place?.textContent?.trim()}: ${message.textContent?.trim()}`;
-    });
+export function readMistakes(): string[] {
+  expect(isAnnounced(tabNamed('Edit').element()), 'only the form explains mistakes, so it should be open').toBe(true);
+  const messages = Array.from(document.querySelectorAll('.og-cal-error')).filter(isSeen);
+  const mistakes = messages.filter((message) => !message.matches(REQUEST_TO_FIX));
+  const asksForFixes = mistakes.length < messages.length;
+  expect(asksForFixes, 'the editor should ask for fixes exactly when it explains a mistake').toBe(
+    mistakes.length > 0
+  );
+  return mistakes.map((message) => {
+    const place =
+      message.closest('.og-cal-field')?.querySelector('.og-cal-label') ??
+      message.closest('.og-cal-group')?.querySelector('.og-cal-group-title');
+    return `${place?.textContent?.trim() ?? 'Outside every section'}: ${message.textContent?.trim()}`;
+  });
+}
 
 /** Each entry the user sees, in order: the date and name of a day, or what stands in for a period. */
 export const readEntries = (list: DatedList): string[] =>
