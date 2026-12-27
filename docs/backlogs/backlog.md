@@ -157,12 +157,10 @@ review can remove that evidence, and the merge still goes through. This is a rar
 trigger, a residual under the 2026-12-05 ruling on tooling findings. The ATDD receipt
 in `scripts/check-review-receipts.mjs`, which the maintainer approved on 2026-12-05,
 does not close it alone: a push receipt cannot say what the description holds at
-merge. Close it in that unit in one of two ways. The merge step re-reads the
-description for each changed test, or the receipt becomes the evidence of record and
-the description requirement goes. In the second case, drop it from practices.md and
-from both P0 statements in `AGENTS.md`: the first rule's evidence bullet and the
-Review guidelines bullet. Source: Codex peer rounds 2 to 4 on the first-rule PR. The
-maintainer accepted the deferral on 2026-12-06.
+merge. The `ATDD record` CI check reruns when the description is edited and fails when
+the evidence is gone. This entry closes when GitHub's rules for `main` require that
+check, which waits until it has passed on a few pull requests. Source: Codex peer
+rounds 2 to 4 on the first-rule PR. The maintainer accepted the deferral on 2026-12-06.
 
 Residual from the same review, a rare trigger: the allowlists name the plugin-scoped
 server (`mcp__plugin_msec_msec-mcp`). A developer who registered the course
