@@ -80,10 +80,10 @@ const isEditorOpen = (): Promise<boolean> =>
   browser.executeObsidian(({ app }, view) => app.workspace.getLeavesOfType(view).length > 0, EDITOR_VIEW);
 
 export async function readSavedDescription(): Promise<string | undefined> {
-  const note = await browser.executeObsidian(async ({ app }, notePath) => {
+  return browser.executeObsidian(async ({ app, obsidian }, notePath) => {
     const file = app.vault.getFileByPath(notePath);
     if (!file) throw new Error(`the vault has no ${notePath}`);
-    return app.vault.read(file);
+    const { frontmatter } = obsidian.getFrontMatterInfo(await app.vault.read(file));
+    return (obsidian.parseYaml(frontmatter) as { description?: string } | null)?.description;
   }, NOTE);
-  return /^description: (.*)$/m.exec(note)?.[1];
 }
