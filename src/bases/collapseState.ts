@@ -5,10 +5,28 @@
  * the floating toggle or the row chevrons and re-adjusts as needed. It is
  * deliberately NOT persisted to per-view config (storing instance ids in the
  * view proved fragile: ids drift as the tree changes, and every toggle churned
- * the `.base` file). This module is just the pure decision for the toggle button.
+ * the `.base` file). This module holds just the pure decisions for the toggle
+ * button: what it offers and what a click does.
  *
  * @module bases/collapseState
  */
+
+/** What the collapse-all / expand-all button says, and its Lucide icon. */
+export interface CollapseAllButton {
+  label: string;
+  icon: string;
+}
+
+/** The button for the current tree, or null when there is no parent to collapse. */
+export function describeCollapseAllButton(
+  parentIds: ReadonlySet<string>,
+  collapsed: ReadonlySet<string>,
+): CollapseAllButton | null {
+  if (parentIds.size === 0) return null;
+  return isEveryParentCollapsed(parentIds, collapsed)
+    ? { label: 'Expand all', icon: 'chevrons-up-down' }
+    : { label: 'Collapse all', icon: 'chevrons-down-up' };
+}
 
 /**
  * Decide the next collapsed-id set for a collapse-all / expand-all toggle. When
@@ -20,6 +38,12 @@ export function toggleCollapseAll(
   parentIds: ReadonlySet<string>,
   collapsed: ReadonlySet<string>,
 ): Set<string> {
-  const allCollapsed = parentIds.size > 0 && [...parentIds].every((id) => collapsed.has(id));
-  return allCollapsed ? new Set() : new Set(parentIds);
+  return isEveryParentCollapsed(parentIds, collapsed) ? new Set() : new Set(parentIds);
+}
+
+function isEveryParentCollapsed(
+  parentIds: ReadonlySet<string>,
+  collapsed: ReadonlySet<string>,
+): boolean {
+  return [...parentIds].every((id) => collapsed.has(id));
 }

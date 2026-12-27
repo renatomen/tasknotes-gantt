@@ -105,7 +105,7 @@
     SVAR_SCALE_HEIGHT,
   } from './ganttHeight';
   import { DEFAULT_CONTEXT_OPACITY } from './viewOptions';
-  import { toggleCollapseAll } from './collapseState';
+  import { describeCollapseAllButton, toggleCollapseAll } from './collapseState';
   import { propertyColumnSort } from './columnSort';
   import { type EphemeralSort } from './sortCycle';
   import {
@@ -626,15 +626,13 @@
 
   // Collapse-all / expand-all (U7). Collapsible ids = instance ids referenced as
   // a parent by some row. The floating toggle collapses all when any is open,
-  // otherwise expands all. `allCollapsed` drives the button's icon/label.
+  // otherwise expands all.
   const parentInstanceIds = $derived.by(() => {
     const ids = new Set<string>();
     for (const inst of $data.instances) if (inst.parent) ids.add(inst.parent);
     return ids;
   });
-  const allCollapsed = $derived(
-    parentInstanceIds.size > 0 && [...parentInstanceIds].every((id) => collapsedIds.has(id)),
-  );
+  const collapseAllButton = $derived.by(() => describeCollapseAllButton(parentInstanceIds, collapsedIds));
 
   function toggleAllCollapse(): void {
     const next = toggleCollapseAll(parentInstanceIds, collapsedIds);
@@ -2452,18 +2450,15 @@
       {/if}
       <!-- Collapse-all / expand-all (U7). Hidden when the tree has no parents
            (nothing to collapse). Lucide icons render (wxi-* fonts are disabled). -->
-      {#if parentInstanceIds.size > 0}
+      {#if collapseAllButton}
         <div class="zoom-controls">
           <button
             class="zoom-btn collapse-all"
             onclick={toggleAllCollapse}
-            aria-label={allCollapsed ? 'Expand all' : 'Collapse all'}
-            title={allCollapsed ? 'Expand all' : 'Collapse all'}
+            aria-label={collapseAllButton.label}
+            title={collapseAllButton.label}
           >
-            <span
-              class="zoom-icon"
-              use:lucideIcon={allCollapsed ? 'chevrons-up-down' : 'chevrons-down-up'}
-            ></span>
+            <span class="zoom-icon" use:lucideIcon={collapseAllButton.icon}></span>
           </button>
         </div>
       {/if}
