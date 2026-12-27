@@ -9,7 +9,6 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const FIXTURE_VAULT = path.resolve(__dirname, "../../vaults/gantt-calendar");
-const SCRATCH_VAULT = path.join(os.tmpdir(), "og-calendar-note-e2e");
 const NOTE = "Support team.md";
 const EDITOR_VIEW = "tngantt-calendar-editor";
 const DESCRIPTION_FIELD = ".og-cal-form textarea";
@@ -17,16 +16,29 @@ const CLOSE_TAB = ".mod-root .workspace-tab-header.is-active .workspace-tab-head
 const LOAD_TIMEOUT_MS = 20000;
 const SETTLE_TIMEOUT_MS = 10000;
 
-export function prepareScratchVault(description: string): void {
-  fs.rmSync(SCRATCH_VAULT, { recursive: true, force: true });
-  fs.cpSync(FIXTURE_VAULT, SCRATCH_VAULT, { recursive: true });
-  const note = ["---", "tngantt: calendar", `description: ${description}`, "---", ""].join("\n");
-  fs.writeFileSync(path.join(SCRATCH_VAULT, NOTE), note, "utf8");
+/** Starts Obsidian on a vault that holds the calendar. Obsidian runs on a copy, so the vault made here is only its source. */
+export async function launchVaultWithCalendar(description: string): Promise<void> {
+  const vault = fs.mkdtempSync(path.join(os.tmpdir(), "og-calendar-note-"));
+  try {
+    fs.cpSync(FIXTURE_VAULT, vault, { recursive: true });
+    const note = ["---", "tngantt: calendar", `description: ${description}`, "---", ""].join("\n");
+    fs.writeFileSync(path.join(vault, NOTE), note, "utf8");
+    await browser.reloadObsidian({ vault, plugins: ["tasknotes-gantt"] });
+  } finally {
+    fs.rmSync(vault, { recursive: true, force: true });
+  }
+  await browser.waitUntil(isIndexedAsCalendar, {
+    timeout: LOAD_TIMEOUT_MS,
+    timeoutMsg: "Obsidian did not index the note as a calendar",
+  });
 }
 
-export async function launchScratchVault(): Promise<void> {
-  await browser.reloadObsidian({ vault: SCRATCH_VAULT, plugins: ["tasknotes-gantt"] });
-}
+/** A note opens in the calendar editor only once Obsidian has read its frontmatter. */
+const isIndexedAsCalendar = (): Promise<boolean> =>
+  browser.executeObsidian(
+    ({ app }, notePath) => app.metadataCache.getCache(notePath)?.frontmatter?.tngantt === "calendar",
+    NOTE,
+  );
 
 export async function openEditor(): Promise<void> {
   await browser.executeObsidian(async ({ app }, notePath) => {

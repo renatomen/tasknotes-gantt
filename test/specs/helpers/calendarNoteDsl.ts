@@ -11,8 +11,7 @@ export interface OpenCalendar {
 }
 
 export async function openCalendarInItsEditor(calendar: { description: string }): Promise<OpenCalendar> {
-  driver.prepareScratchVault(calendar.description);
-  await driver.launchScratchVault();
+  await driver.launchVaultWithCalendar(calendar.description);
   await driver.openEditor();
   return {
     describeAs: driver.fillInDescription,
