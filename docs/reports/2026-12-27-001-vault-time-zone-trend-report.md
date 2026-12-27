@@ -1,10 +1,10 @@
 # TaskNotes vault time-zone plan trend report — 2026-12-27
 
-Closes plan [`2026-12-09-001`](../plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md), whose Definition of Done asks for a dated report and allows ranked files to grow only by their call-hook lines. Measured on main at `bcc83836` against `c4da8544`, the commit before the plan's TaskNotes 5.2.0 baseline (#564). The plan's last unit, [#577](https://github.com/renatomen/tasknotes-gantt/pull/577), changes tests and docs only, so it moves none of these figures.
+Closes plan [`2026-12-09-001`](../plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md), whose Definition of Done asks for a dated report and allows ranked files to grow only by their call-hook lines. Measured on main at `642b8e0f`, the merge of the plan's last unit ([#577](https://github.com/renatomen/tasknotes-gantt/pull/577)), against `c4da8544`, the commit before the plan's TaskNotes 5.2.0 baseline (#564).
 
 ## Ranked files over the plan's window
 
-| File | Lines before | Lines after | Added | Deleted | Commits touching it (of 10) | Concerns |
+| File | Lines before | Lines after | Added | Deleted | Commits touching it (of 11) | Concerns |
 |---|---:|---:|---:|---:|---:|---:|
 | `src/bases/GanttContainer.svelte` (rank 1) | 2,536 | 2,537 | 6 | 5 | 2 | 28, unchanged |
 | `src/bases/register.ts` (rank 2) | 1,897 | 1,915 | 44 | 26 | 7 | 14, unchanged |
@@ -12,22 +12,22 @@ Closes plan [`2026-12-09-001`](../plans/2026-12-09-001-feat-follow-tasknotes-vau
 | `src/bases/entrySignature.ts` (rank 8) | 262 | 290 | 29 | 1 | 2 | **5, was 4** |
 | `src/bases/types/gantt-view-data.ts` (rank 10) | 323 | 325 | 2 | 0 | 1 | 3, unchanged |
 
-`src/bases/services/BasesDataAdapter.ts` (rank 5), which the plan expected to touch for U3, did not change: the zone reaches bar dates in `src/datasource/BasesSource.ts`. No other ranked file changed. The ten commits are the ones in the window that touch `src`, `test` or `scripts`.
+`src/bases/services/BasesDataAdapter.ts` (rank 5), which the plan expected to touch for U3, did not change: the zone reaches bar dates in `src/datasource/BasesSource.ts`. No other ranked file changed. The eleven commits are the ones in the window that touch `src`, `test` or `scripts`.
 
-Churn share since the 2026-08-15 baseline, as the trend script reports it at `642b8e0f` (119 commits): `GanttContainer.svelte` 12.6%, `register.ts` 11.8%, `GanttController.ts` 5.0%, `entrySignature.ts` 1.7%, `BasesDataAdapter.ts` 0.8%, `gantt-view-data.ts` 0.8%. In this plan's window `register.ts` was the busiest: seven of the ten commits passed through it.
+Churn share since the 2026-08-15 baseline, as the trend script reports it (119 commits): `GanttContainer.svelte` 12.6%, `register.ts` 11.8%, `GanttController.ts` 5.0%, `entrySignature.ts` 1.7%, `BasesDataAdapter.ts` 0.8%, `gantt-view-data.ts` 0.8%. In this plan's window `register.ts` was the busiest: seven of the eleven commits passed through it.
 
 The cognitive-complexity sweep (`sonarjs/cognitive-complexity` at warn threshold 10, over `src`, `scripts` and `test`, counted at exactly 15) reads **17 functions at the ceiling and 0 above**, the same count as the [TaskNotes 5.0.5 campaign report](2026-11-28-001-tasknotes-505-trend-report.md).
 
 Reproduce from the repository root in Git Bash:
 
 ```bash
-git diff --numstat c4da8544..bcc83836 -- src/bases src/controller
-git log --numstat --format='%h %s' c4da8544..bcc83836 -- src/bases/register.ts
+git diff --numstat c4da8544..642b8e0f -- src/bases src/controller
+git log --numstat --format='%h %s' c4da8544..642b8e0f -- src/bases/register.ts
 # churn share since the baseline
 node scripts/maintainability-trend.mjs --base 642b8e0f --head 642b8e0f
 # complexity: the sweep reads the checked-out tree
-git switch --detach bcc83836
-node scripts/maintainability-trend.mjs --base c4da8544 --head bcc83836 --at-ceiling
+git switch --detach 642b8e0f
+node scripts/maintainability-trend.mjs --base c4da8544 --head 642b8e0f --at-ceiling
 ```
 
 ## Where each line came from
@@ -38,7 +38,7 @@ node scripts/maintainability-trend.mjs --base c4da8544 --head bcc83836 --at-ceil
 - **One snapshot per mount (#571):** `register.ts` +20/−18 and `entrySignature.ts` +22. The note read moved out to the new `src/bases/cachedNotes.ts`; the signature module gained the pure capture that freezes what a mount read.
 - **Undated tasks (#573):** the controller receives the vault's day through its existing `now` option (`register.ts` +3/−2). The controller's own change is a comment.
 - **U4, task menu (#574):** the container passes the clicked occurrence's day (+5/−4) and `register.ts` forwards it (+2/−2).
-- **U2 (#566), tracked time and calendar events (#572):** no ranked file.
+- **U2 (#566), tracked time and calendar events (#572), U5 (#577):** no ranked file.
 
 The new behaviour sits in three modules outside the ranked list: `src/datasource/vaultTimeZone.ts` (125 lines), `src/datasource/noteCacheEntry.ts` (65) and `src/bases/cachedNotes.ts` (46).
 

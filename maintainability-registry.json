@@ -105,7 +105,7 @@
     },
     {
       "date": "2026-12-27",
-      "anchorSha": "bcc8383613dab7dd27cef4b0dcdc9b93aaa26c1e",
+      "anchorSha": "642b8e0f60fa8e81e469392ead9a5f47d73f4fc9",
       "report": "docs/reports/2026-12-27-001-vault-time-zone-trend-report.md",
       "concernCounts": {
         "src/bases/GanttContainer.svelte": 28,
