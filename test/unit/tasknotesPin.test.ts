@@ -12,7 +12,7 @@ import { assertPinnedModelMatchesTaskNotesRelease, readTaskNotesPin, type TaskNo
 // ---- DSL ----
 
 const PINNED_RELEASE = '98.7.6';
-const PINNED_MODEL = '0.3.1';
+const PINNED_MODEL = '54.3.2';
 
 type Answer = 'unavailable' | 'no connection' | { model: string };
 
@@ -57,7 +57,7 @@ describe('Check of the pinned TaskNotes release', () => {
   });
 
   it('should fail when the release ships another model', async () => {
-    gitHubAnswers(releaseWith('0.4.0'));
+    gitHubAnswers(releaseWith('54.3.3'));
 
     expect(await checkOfTheRelease()).toBe('failed because the release ships another model');
   });
