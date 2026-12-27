@@ -26,6 +26,7 @@ const OCCURRENCE_NOTE_MENU_ITEM = ".menu .menu-item:has(svg.lucide-file-plus)";
 const LOAD_TIMEOUT_MS = 90000;
 const SETTLE_TIMEOUT_MS = 15000;
 const MS_PER_DAY = 86_400_000;
+const MS_PER_MINUTE = 60_000;
 
 function occurrenceSelector(day: string): string {
   return `.og-bases-gantt .wx-bar[data-id$="${RECURRING_TASK}"] .og-instance[data-og-instance="${day}"]`;
@@ -219,8 +220,8 @@ export function isWestOfDevice(zone: string, day: string): boolean {
   return wallClockIn(noon, zone) < wallClockIn(noon);
 }
 
-/** Whether `day` has already started in `zone` when it starts in UTC. */
+/** Whether `day` has already started in `zone` in the last minute before it starts in UTC. */
 export function startsBeforeUtc(zone: string, day: string): boolean {
-  const utcMidnight = new Date(`${day}T00:00:00Z`);
-  return wallClockIn(utcMidnight, zone) > utcMidnight.getTime();
+  const utcMidnight = Date.parse(`${day}T00:00:00Z`);
+  return wallClockIn(new Date(utcMidnight - MS_PER_MINUTE), zone) >= utcMidnight;
 }

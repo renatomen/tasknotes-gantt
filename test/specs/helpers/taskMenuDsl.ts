@@ -27,9 +27,9 @@ export interface RecurringDaily {
   /** TaskNotes' vault time zone (an IANA name), west of this device; none by default. */
   vaultTimeZoneWestOfDevice?: string;
   /**
-   * TaskNotes' vault time zone (an IANA name), east of UTC on every day the
-   * menu is opened on: that day's midnight is still the day before in UTC, the
-   * clock TaskNotes reads the menu's day on.
+   * TaskNotes' vault time zone (an IANA name), east of UTC on every occurrence
+   * day the menu is opened for: that day's midnight is still the day before in
+   * UTC, the clock TaskNotes reads the menu's day on.
    */
   vaultTimeZoneEastOfUtc?: string;
 }
@@ -52,7 +52,10 @@ export async function openGanttWithTaskRecurringDaily(days: RecurringDaily): Pro
   await driver.recordTaskMenuRequests();
   const east = days.vaultTimeZoneEastOfUtc;
   const openTaskMenuOn = async (day: string): Promise<void> => {
-    if (east !== undefined && !driver.startsBeforeUtc(east, day)) throw new Error(`${east} is not east of UTC on ${day}`);
+    const occurrence = day === days.movingOccurrence?.to ? days.movingOccurrence.on : day;
+    if (east !== undefined && !driver.startsBeforeUtc(east, occurrence)) {
+      throw new Error(`${east} is not east of UTC on ${occurrence}`);
+    }
     await driver.openTaskMenuOnOccurrence(day);
   };
   return {
