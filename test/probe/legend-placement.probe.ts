@@ -19,12 +19,15 @@ describe('Placement of the legend', () => {
     expect(legend.place()).toBe('bottom');
   });
 
-  test('an arrow key should move the legend from the side it is at', async () => {
-    const legend = await openLegend({ at: 'right' });
+  test.each([
+    ['right', 'bottom'],
+    ['bottom', 'right'],
+  ] as const)('an arrow key should move a legend at the %s to the %s', async (side, otherSide) => {
+    const legend = await openLegend({ at: side });
 
     await legend.pressOnChosenSide('ArrowDown');
 
-    expect(legend.place()).toBe('bottom');
+    expect(legend.place()).toBe(otherSide);
   });
 
   test('the focus should go with a legend that a key moved, ready for the next key', async () => {
