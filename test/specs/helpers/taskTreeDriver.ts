@@ -80,14 +80,16 @@ export async function readOffer(): Promise<Offer> {
   if (!(await button.isExisting())) return "neither";
   if (!(await button.isDisplayed())) throw new Error("the button to collapse or expand the tasks is there but cannot be seen");
   if (!(await button.isEnabled())) throw new Error("the button to collapse or expand the tasks is there but cannot be used");
-  const icon = /lucide-chevrons-[\w-]+/.exec((await button.$("svg").getAttribute("class")) ?? "")?.[0];
+  const drawing = button.$("svg");
+  if (!(await drawing.isDisplayed())) throw new Error("the button to collapse or expand the tasks shows no icon");
+  const icon = /lucide-chevrons-[\w-]+/.exec((await drawing.getAttribute("class")) ?? "")?.[0];
   const signs = [await button.getAttribute("aria-label"), await button.getAttribute("title"), icon].join(" | ");
   const offer = SIGNS[signs];
   if (!offer) throw new Error(`the button's name, tooltip and icon make no offer together: ${signs}`);
   return offer;
 }
 
-/** Waits until the Gantt draws exactly these tasks, each subtask under its parent. */
+/** Waits until the Gantt draws a bar for exactly these tasks, a subtask once for its parent. */
 async function waitForTasks(tasks: readonly TaskNote[], timeout: number): Promise<void> {
   const expected = tasks.map(({ name, parent }) => (parent ? `${parent} > ${name}` : name)).sort();
   let drawn: string[] = [];
