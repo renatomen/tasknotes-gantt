@@ -63,6 +63,7 @@ const reasonsAskedOf = (change: Change, description = WITHOUT_REASONS) => rule.j
 const aPullRequest = (change: Change) => command.pullRequestMaking(change);
 const afterMainMovesTo = (codebase: Code[], pullRequest: PullRequest) => command.moveMainTo(codebase, pullRequest);
 const aPullRequestWithBrokenCode = (file = 'src/bars.ts') => pullRequestRepository.rewriting({}, { [file]: 'function drawBars( {' });
+const aPullRequestWithALargeFile = () => pullRequestRepository.rewriting({}, { 'src/shapes.ts': `// ${'x'.repeat(2 * 1024 * 1024)}\n` });
 const resultOf = (pullRequest: PullRequest, description = WITHOUT_REASONS) => command.run(pullRequest, description).verdict;
 const explanationOf = (pullRequest: PullRequest) => command.run(pullRequest, WITHOUT_REASONS).explanation;
 const reasonsAskedByTheCheckOn = (pullRequest: PullRequest) => command.run(pullRequest, WITHOUT_REASONS).asksFor.sort();
@@ -262,9 +263,11 @@ describe('Complexity check of a pull request', () => {
   });
 
   it('should accept a simple file, however large it is', () => {
-    const megabytes = `// ${'x'.repeat(2 * 1024 * 1024)}\n`;
+    expect(resultOf(aPullRequestWithALargeFile())).toBe('accepted');
+  });
 
-    expect(resultOf(pullRequestRepository.rewriting({}, { 'src/shapes.ts': megabytes }))).toBe('accepted');
+  it('should accept the removal of code over the limit', () => {
+    expect(resultOf(aPullRequest(taking([aFunction({ complexity: LIMIT + 5 })], [])))).toBe('accepted');
   });
 
   it('should leave the complexity of tests to their own review', () => {
@@ -276,6 +279,12 @@ describe('Complexity check of a pull request', () => {
 
   it('should accept changes to files that are not code', () => {
     expect(resultOf(pullRequestRepository.changing('docs/conventions/testing.md', 'styles.css', 'scripts/helper.sh'))).toBe('accepted');
+  });
+
+  it('should say how complex the code was before', () => {
+    const pullRequest = aPullRequest(taking([aFunction({ complexity: LIMIT + 5 })], [aFunction({ complexity: LIMIT + 6 })]));
+
+    expect(explanationOf(pullRequest)).toContain(`was ${LIMIT + 5}`);
   });
 
   it('should refuse a pull request with code that cannot be read', () => {
@@ -313,11 +322,12 @@ const rule = {
 const decisions = (count: number, about: string) => `if (${about}) go();\n`.repeat(count);
 const innerDecisions = (count: number, about: string) => `go(${about} && steady);\n`.repeat(count);
 
-const functionOf = (name: string | undefined, body: string) => `function ${name}() {\n${body}}\n`;
-const innerFunctionOf = (inner?: Code) => (inner ? functionOf(inner.name, innerDecisions(inner.complexity, inner.decidesOn)) : '');
+const isTyped = (file: string) => /\.([cm]?tsx?|svelte)$/.test(file);
+const functionOf = ({ file, name }: Code, body: string) => `function ${name}()${isTyped(file) ? ': void' : ''} {\n${body}}\n`;
+const innerFunctionOf = (inner?: Code) => (inner ? functionOf(inner, innerDecisions(inner.complexity, inner.decidesOn)) : '');
 
 const sourceOf: Record<Kind, (code: Code) => string> = {
-  function: ({ name, complexity, decidesOn, inner }) => functionOf(name, decisions(complexity, decidesOn) + innerFunctionOf(inner)),
+  function: (code) => functionOf(code, decisions(code.complexity, code.decidesOn) + innerFunctionOf(code.inner)),
   'top-level code': ({ complexity, decidesOn }) => decisions(complexity, decidesOn),
   template: ({ complexity, decidesOn }) => `{#if ${decidesOn}}<p>Ready</p>{/if}\n`.repeat(complexity),
 };
