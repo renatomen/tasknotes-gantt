@@ -6,7 +6,11 @@
  */
 import { execFileSync } from 'node:child_process';
 
-/** Both sides of a rename are listed, so a file moved out of reach still counts. */
+/**
+ * Both sides of a rename are listed, so a file moved out of reach still counts.
+ * A rename on the base branch shows only once the pull request is up to date,
+ * which GitHub requires here before a merge.
+ */
 function changedPaths({ base, head }) {
   const names = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', `${base}...${head}`], {
     encoding: 'utf8',
