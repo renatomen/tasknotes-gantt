@@ -2386,11 +2386,11 @@ breaks the everyday path.
 
 - **Layer-1 acknowledgements are recorded clean-shaped in practice.** The
   receipts script parses `--acknowledged <digest>` generically for any layer,
-  but no wrapper computes a layer-1 digest and the hook's printed remediation
-  omits the flag — so a maintainer accepting a layer-1 finding has no guided
-  path and records what `acknowledgedFindings()` reads as clean; later pushes
-  will not announce it. In practice layer-1 findings have been fixed, not
-  acknowledged. Fix belongs to any future scheduled gate work, not a side
+  and the start-up text asks for it when a P2 stays open, but no wrapper
+  computes a layer-1 digest and the hook's printed remediation omits the flag —
+  so an accepted layer-1 finding can still be recorded as what
+  `acknowledgedFindings()` reads as clean, and later pushes will not announce
+  it. In practice layer-1 findings have been fixed, not acknowledged. Fix belongs to any future scheduled gate work, not a side
   quest.
 - **The peer wrapper's `[out-file]` accepts unprotected in-repo paths.** Only
   three root-level gitignore patterns guard review outputs; a legal path like
@@ -2895,6 +2895,9 @@ a review happened and was accepted. Nothing ties that acceptance to a fix, a bac
 issue, so a deferred finding survives only in whatever prose the author wrote at the time — and the
 next round rediscovers it. Measured on PR #484: the same shell-quoting finding was raised and
 acknowledged three times across sixteen rounds before it was fixed, at a cost of five lines.
+
+Since 2026-12-27 this covers P2 findings too: a review with only P2 findings is recorded without
+asking anyone, and nothing checks that each one was fixed or reached this file.
 
 Candidate: have `--acknowledge` take a disposition naming this file or an issue, and refuse a bare
 acknowledgement. The cheap half is a convention; the mechanism half is the refusal.

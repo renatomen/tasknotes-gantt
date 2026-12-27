@@ -351,7 +351,8 @@ function record(layer, sha = headSha(), findings = '') {
 }
 
 /**
- * Findings a review produced and the maintainer accepted, rather than fixed.
+ * Findings a review produced that were accepted rather than fixed: P2 ones by
+ * standing rule, any other by the maintainer.
  *
  * A reviewer whose job is to find things will find something, so a gate that
  * stamps only on a clean verdict is one no change can pass — and an unpassable
@@ -462,7 +463,7 @@ function refuseMissingReceipts(verdict) {
     console.error(`pre-push: missing clean review receipts for ${sha.slice(0, 7)}: ${missing.join(', ')}`);
     for (const layer of missing) missingLayers.add(layer);
   }
-  console.error('Run both local review layers against each pushed ref tip, fix every finding, then record:');
+  console.error('Run both local review layers against each pushed ref tip, fix every P0 and P1 finding, then record:');
   for (const layer of missingLayers) {
     // Never print a bare `record cross-model-peer`: that is the hand-stamp this
     // gate exists to prevent, and advertising it is how it kept happening.
