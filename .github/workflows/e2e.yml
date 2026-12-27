@@ -34,9 +34,11 @@ env:
 jobs:
   # Two jobs, not a matrix: GitHub can report a matrix as successful when one of
   # its jobs was cancelled before it got a runner.
+  # `!cancelled()`: without a status function, GitHub skips a job whose
+  # dependency chain has a failure, and the caller's decision job may fail.
   part-1:
     name: part 1
-    if: ${{ !inputs.docs-only }}
+    if: ${{ !cancelled() && !inputs.docs-only }}
     runs-on: windows-latest
     env:
       PART: 1
@@ -90,7 +92,7 @@ jobs:
 
   part-2:
     name: part 2
-    if: ${{ !inputs.docs-only }}
+    if: ${{ !cancelled() && !inputs.docs-only }}
     runs-on: windows-latest
     env:
       PART: 2
