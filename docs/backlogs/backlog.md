@@ -222,6 +222,13 @@ rounds found this same kind of gap, so more severity checks in
   the maintainer can also accept a P0 or P1 from the author's own review. That text is
   almost at its 10,000-character limit, so an addition needs a cut of the same length.
 
+### P2 — A rare change the complexity check does not see (2026-12-28)
+`sourceOf` in `scripts/complexityScores.mjs` joins a function's lines with a line feed.
+A Unicode line separator (U+2028) that becomes a line feed inside a template string
+therefore leaves the function looking unchanged. It matters only for a function over
+the limit that shares its name with another in the file, and its score is the same
+before and after, so no rise is hidden.
+
 ### P2 — An unattended session's start-up text is longer than Claude Code shows (2026-12-27)
 Claude Code shows a session at most 10,000 characters of what the start-up hook prints,
 and only the beginning of a longer text. The interactive text fits, and a spec keeps it
