@@ -50,7 +50,7 @@
 
 <style>
   /* The form's own look, repeated here because Svelte scopes styles per
-     component. The specs compare this list with one the form draws itself. */
+     component. */
   .og-cal-field {
     display: flex;
     flex-direction: column;

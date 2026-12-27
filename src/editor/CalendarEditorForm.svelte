@@ -446,8 +446,7 @@
      so the form adapts to light/dark and any theme. The design work is the
      information architecture: fields grouped by how a calendar is reasoned
      about (identity → normal schedule → exceptions), one field per row with
-     real rhythm, and exception entries aligned as a grid so a holiday list
-     reads as a table rather than a pile of inputs. */
+     real rhythm. */
   .og-cal-form {
     display: flex;
     flex-direction: column;
@@ -745,7 +744,6 @@
   }
 
   @media (max-width: 30rem) {
-    .og-cal-entry,
     .og-cal-entry-hours,
     .og-cal-entry-member {
       grid-template-columns: minmax(0, 1fr);
