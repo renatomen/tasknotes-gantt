@@ -51,11 +51,14 @@ TaskNotes' task editor, the bar context menu, or the note.
 
 *(Companion mode. On TaskNotes 4.15 and later.)*
 
-Changing a recurring task's dates records a **moved occurrence**: `scheduled`
-holds the new day and `recurrence_original_date` holds the original rule date.
-The occurrence then shows once, on the new day. TaskNotes decides what the
-move means; the Gantt passes the new `scheduled` through unchanged. Dragging
-the bar back to the original day clears `recurrence_original_date`.
+Changing the dates of a task that recurs from its scheduled date records a
+**moved occurrence**: `scheduled` holds the new day and
+`recurrence_original_date` holds the original rule date. The occurrence then
+shows once, on the new day. TaskNotes decides what the move means; the Gantt
+passes the new `scheduled` through unchanged. Dragging the bar back to the
+original day clears `recurrence_original_date`. TaskNotes leaves that property
+out for a task that recurs from its completion, and for one it syncs to Google
+Calendar, whose moves it tracks separately.
 
 A recurring row's occupancy pieces never drag. Hide **Show recurring tasks**
 so the row is a plain scheduled→due bar, then drag that bar. Leave recurring
