@@ -718,8 +718,10 @@ propagated into the learnings docs before anyone checked the PR that closed it.
 
 ### Reliability incident record — windows since the 2026-08-26 fold (fold per R3 at next plan close)
 New instances land here per the incident-record method of
-`docs/reports/2026-08-19-001-reliability-rediagnosis.md` (window-specific denominators from
-summed `run_attempt`, never pooled across windows; symptoms named per spec, cited by run id).
+`docs/reports/2026-08-19-001-reliability-rediagnosis.md` (window-specific denominators,
+never pooled across windows; symptoms named per spec, cited by run id). Count executions
+from the artifacts of the gate's parts, not by summing `run_attempt` as that report did: see
+`CONCEPTS.md` § Honest denominator.
 That report's table is immutable; ruling R3 (PR #455) folds this entry into the next
 reliability report at plan close. The 2026-08-25 window (PRs #454–#456, 7 executions,
 2 failed) folded into
