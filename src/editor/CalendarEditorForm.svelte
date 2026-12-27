@@ -20,14 +20,14 @@
   } from './calendarEditorState';
   import type { FrontmatterValue } from './frontmatterEdit';
   import { parseCalendarFrontmatter } from '../controller/calendar/schema';
-  import { yearLayoutFor, buildYearGridUnion } from './yearGridLayout';
+  import { yearLayoutFor } from './yearGridLayout';
   import YearGrid from './YearGrid.svelte';
-  import { weekLayoutFor, buildWeekPreviewUnion } from './weekPreviewLayout';
+  import { weekLayoutFor } from './weekPreviewLayout';
   import WeekPreview from './WeekPreview.svelte';
-  import { ganttStripLayoutFor, buildGanttStripUnion } from './ganttStripLayout';
+  import { ganttStripLayoutFor } from './ganttStripLayout';
   import GanttStripPreview from './GanttStripPreview.svelte';
   import { type MemberResolution } from './unionPreview';
-  import { buildCalendarNotice } from '../bases/calendarConflicts';
+  import { previewCalendarSet } from './calendarSetPreview';
   import { formatUtcOffset, scheduleMinutelyOffsetRefresh } from './timezoneOffset';
   import WorkingPatternEditor from './WorkingPatternEditor.svelte';
   import ColorField from './ColorField.svelte';
@@ -129,60 +129,13 @@
 
   // A calendar-set previews the UNION of its members. The members resolve live
   // through the injected resolver, so adding/removing one updates every preview
-  // and the banner without a save. Unresolved links and non-calendar notes are
-  // excluded from the union and counted apart in the banner.
-  const resolvedMembers = $derived<MemberResolution[]>(
-    form.kind === 'calendar-set' && resolveMember
-      ? form.members.map((link) => resolveMember(link))
-      : [],
-  );
-  const okMembers = $derived(
-    resolvedMembers.filter(
-      (member): member is Extract<MemberResolution, { kind: 'ok' }> => member.kind === 'ok',
-    ),
-  );
-  const memberDefinitions = $derived(okMembers.map((member) => member.definition));
-  const memberNames = $derived(okMembers.map((member) => member.name));
-  const okCount = $derived(memberDefinitions.length);
-  const unresolvedCount = $derived(
-    resolvedMembers.filter((member) => member.kind === 'unresolved').length,
-  );
-  const invalidCount = $derived(
-    resolvedMembers.filter((member) => member.kind === 'invalid').length,
-  );
-  const unionWeekLayout = $derived(buildWeekPreviewUnion(memberDefinitions, memberNames));
-  const unionStripLayout = $derived(buildGanttStripUnion(memberDefinitions, memberNames));
-  const unionYearLayout = $derived(buildYearGridUnion(memberDefinitions, previewYear, memberNames));
-
-  // The banner counts conflicts over one canonical window — the selected year —
-  // read from the SAME layout the Year tab renders, so the number and the Year
-  // stripes can never drift. But the Week/Strip tabs render conflicts over their
-  // own content windows, which can fall outside that year: the banner also warns
-  // whenever any preview shows a conflict the year count misses, so it never
-  // reads "all clear" while a stripe is visible. When anything needs attention
-  // the notice leads with that; a bare "Displaying N calendars" shows only when
-  // nothing does (displayedCount 0 suppresses that count line under warning).
-  const conflictCount = $derived(
-    unionYearLayout.cells.filter((cell) => cell.inYear && cell.dayClass === 'conflict').length,
-  );
-  const conflictsElsewhere = $derived(
-    conflictCount === 0 &&
-      (unionWeekLayout.days.some((day) => day.conflict) ||
-        unionStripLayout.cells.some((cell) => cell.conflict)),
-  );
-  const setNoticeWarn = $derived(
-    conflictCount > 0 || conflictsElsewhere || invalidCount > 0 || unresolvedCount > 0,
-  );
-  const setNotice = $derived(
+  // and the status line without a save. Null for a single calendar.
+  const setPreview = $derived(
     form.kind === 'calendar-set'
-      ? buildCalendarNotice({
-          displayedCount: setNoticeWarn ? 0 : okCount,
-          conflictCount,
-          conflictYear: previewYear,
-          conflictsElsewhere,
-          invalidCount,
-          flaggedCount: unresolvedCount,
-        })
+      ? previewCalendarSet(
+          resolveMember ? form.members.map((link) => resolveMember(link)) : [],
+          previewYear,
+        )
       : null,
   );
 
@@ -326,8 +279,12 @@
   <!-- The set-level status line, shown on every tab so the conflict/attention
        state is visible while editing members or reading any preview. Polite
        (role="status"), so live member edits never spam an assertive announce. -->
-  {#if form.kind === 'calendar-set' && setNotice !== null}
-    <div class="og-cal-status" class:og-cal-status-warn={setNoticeWarn} role="status">{setNotice}</div>
+  {#if setPreview?.status.notice}
+    <div
+      class="og-cal-status"
+      class:og-cal-status-warn={setPreview.status.needsAttention}
+      role="status"
+    >{setPreview.status.notice}</div>
   {/if}
 
   {#snippet setEmptyState()}
@@ -343,30 +300,30 @@
   {/snippet}
 
   {#if activeTab === 'week'}
-    {#if form.kind === 'calendar'}
+    {#if setPreview === null}
       <WeekPreview layout={weekLayout} />
-    {:else if okCount === 0}
+    {:else if setPreview.calendarCount === 0}
       {@render setEmptyState()}
     {:else}
-      <WeekPreview layout={unionWeekLayout} />
+      <WeekPreview layout={setPreview.week} />
       {@render setLegend()}
     {/if}
   {:else if activeTab === 'strip'}
-    {#if form.kind === 'calendar'}
+    {#if setPreview === null}
       <GanttStripPreview layout={stripLayout} />
-    {:else if okCount === 0}
+    {:else if setPreview.calendarCount === 0}
       {@render setEmptyState()}
     {:else}
-      <GanttStripPreview layout={unionStripLayout} />
+      <GanttStripPreview layout={setPreview.strip} />
       {@render setLegend()}
     {/if}
   {:else if activeTab === 'year'}
-    {#if form.kind === 'calendar'}
+    {#if setPreview === null}
       <YearGrid layout={yearLayout} year={previewYear} onYear={stepYear} />
-    {:else if okCount === 0}
+    {:else if setPreview.calendarCount === 0}
       {@render setEmptyState()}
     {:else}
-      <YearGrid layout={unionYearLayout} year={previewYear} onYear={stepYear} />
+      <YearGrid layout={setPreview.year} year={previewYear} onYear={stepYear} />
     {/if}
   {:else}
   <section class="og-cal-group">
