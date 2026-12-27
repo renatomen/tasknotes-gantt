@@ -21,7 +21,7 @@ export async function launchVaultWithCalendar(description: string): Promise<void
   const vault = fs.mkdtempSync(path.join(os.tmpdir(), "og-calendar-note-"));
   try {
     fs.cpSync(FIXTURE_VAULT, vault, { recursive: true });
-    const note = ["---", "tngantt: calendar", `description: ${description}`, "---", ""].join("\n");
+    const note = ["---", "tngantt: calendar", `description: ${JSON.stringify(description)}`, "---", ""].join("\n");
     fs.writeFileSync(path.join(vault, NOTE), note, "utf8");
     await browser.reloadObsidian({ vault, plugins: ["tasknotes-gantt"] });
   } finally {
