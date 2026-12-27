@@ -120,9 +120,6 @@
   let activeTab = $state<Tab>('edit');
   let previewYear = $state(new Date().getFullYear());
   const definition = $derived(parseCalendarFrontmatter(frontmatterFromForm(form)));
-  const yearLayout = $derived(yearLayoutFor(definition, previewYear));
-  const weekLayout = $derived(weekLayoutFor(definition));
-  const stripLayout = $derived(ganttStripLayoutFor(definition));
   function stepYear(delta: number): void {
     previewYear += delta;
   }
@@ -138,6 +135,11 @@
         )
       : null,
   );
+
+  const nothingToPreview = $derived(activeTab !== 'edit' && setPreview?.calendarCount === 0);
+  const weekLayout = $derived(setPreview?.week ?? weekLayoutFor(definition));
+  const stripLayout = $derived(setPreview?.strip ?? ganttStripLayoutFor(definition));
+  const yearLayout = $derived(setPreview?.year ?? yearLayoutFor(definition, previewYear));
 
   // Live, DST-aware offset for the chosen zone — computed offline via Intl, a
   // hint only; the note always persists the IANA name, never the offset.
@@ -287,10 +289,6 @@
     >{setPreview.status.notice}</div>
   {/if}
 
-  {#snippet setEmptyState()}
-    <p class="og-cal-empty">Add member calendars to preview the set’s combined working time.</p>
-  {/snippet}
-
   {#snippet setLegend()}
     <div class="og-cal-legend">
       <span class="og-cal-legend-key"><i class="og-cal-legend-swatch og-cal-legend-working"></i> Working</span>
@@ -299,32 +297,16 @@
     </div>
   {/snippet}
 
-  {#if activeTab === 'week'}
-    {#if setPreview === null}
-      <WeekPreview layout={weekLayout} />
-    {:else if setPreview.calendarCount === 0}
-      {@render setEmptyState()}
-    {:else}
-      <WeekPreview layout={setPreview.week} />
-      {@render setLegend()}
-    {/if}
+  {#if nothingToPreview}
+    <p class="og-cal-empty">Add member calendars to preview the set’s combined working time.</p>
+  {:else if activeTab === 'week'}
+    <WeekPreview layout={weekLayout} />
+    {#if setPreview}{@render setLegend()}{/if}
   {:else if activeTab === 'strip'}
-    {#if setPreview === null}
-      <GanttStripPreview layout={stripLayout} />
-    {:else if setPreview.calendarCount === 0}
-      {@render setEmptyState()}
-    {:else}
-      <GanttStripPreview layout={setPreview.strip} />
-      {@render setLegend()}
-    {/if}
+    <GanttStripPreview layout={stripLayout} />
+    {#if setPreview}{@render setLegend()}{/if}
   {:else if activeTab === 'year'}
-    {#if setPreview === null}
-      <YearGrid layout={yearLayout} year={previewYear} onYear={stepYear} />
-    {:else if setPreview.calendarCount === 0}
-      {@render setEmptyState()}
-    {:else}
-      <YearGrid layout={setPreview.year} year={previewYear} onYear={stepYear} />
-    {/if}
+    <YearGrid layout={yearLayout} year={previewYear} onYear={stepYear} />
   {:else}
   <section class="og-cal-group">
     <h3 class="og-cal-group-title">Identity</h3>
