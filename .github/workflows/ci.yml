@@ -132,8 +132,27 @@ jobs:
         # "fixed the fetch() retry" can't false-fail the gate.
         run: node scripts/check-bundle-hygiene.mjs
 
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      docs-only: ${{ steps.obsidian-tests.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: the comparison needs the commit the PR branched from.
+          fetch-depth: 0
+      - name: Choose Obsidian tests
+        id: obsidian-tests
+        run: node scripts/select-obsidian-tests.mjs --base ${{ github.event.pull_request.base.sha }} --head ${{ github.event.pull_request.head.sha }}
+
   e2e:
     # The gate itself lives in e2e.yml (workflow_call) so the repeat-run
     # measurement workflow executes the step-identical job. Required check
     # name: `e2e / e2e`.
+    needs: changes
+    # Runs even when `changes` failed: without an answer the tests must run. A
+    # skip here would leave the required check missing, so e2e.yml does it.
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/e2e.yml
+    with:
+      docs-only: ${{ needs.changes.outputs.docs-only == 'true' }}
