@@ -254,8 +254,9 @@ pass. Next: fail on any line in the report that is not a rise.
 ### P2 — A wrong TaskNotes release in the pin is reported ten seconds late (2026-12-28)
 `test/wdio/tasknotesPin.ts` tries a failed download three times, whatever the failure. A
 release that does not exist (404) is therefore asked for three times before the Obsidian
-tests stop with the same message as before. Only someone changing the pin meets it. Next,
-if it ever annoys: try again only after a dropped connection or a 5xx answer.
+tests stop with the same message as before. If the connection drops on the last try, the
+message says only `fetch failed` and the 404 is lost. Only someone changing the pin meets
+it. Next, if it ever annoys: try again only after a dropped connection or a 5xx answer.
 
 ### P2 — A very long PR description stops the description checks (2026-12-28)
 `complexity.yml` and `atdd-record.yml` hand the whole description to Node in one
