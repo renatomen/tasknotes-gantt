@@ -11,6 +11,8 @@
  * @module bases/fileFilter
  */
 
+import { withoutTrailingSlashes } from './vaultFolder';
+
 /** The autosuggest filter shape TaskNotes stores on a user field. */
 export interface FileFilterConfig {
   /** Any-of tag patterns; a `-`-prefixed entry excludes notes carrying it. */
@@ -78,12 +80,7 @@ function matchesTagConditions(candidateTags: string[], conditionTags: string[]):
 }
 
 function normalizeFolder(folder: string): string {
-  const forward = folder.trim().replace(/\\/g, '/').replace(/^\/+/, '');
-  // Trailing slashes stripped by a linear scan: the equivalent `/\/+$/` trips
-  // the ReDoS static-analysis check, and a manual scan is plainly linear.
-  let end = forward.length;
-  while (end > 0 && forward[end - 1] === '/') end--;
-  return forward.slice(0, end);
+  return withoutTrailingSlashes(folder.trim().replace(/\\/g, '/').replace(/^\/+/, ''));
 }
 
 function isPathUnderFolder(path: string, folder: string): boolean {

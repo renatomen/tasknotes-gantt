@@ -76,7 +76,7 @@ export function fenceWithinDeadline(request: FenceRequest): Promise<void> {
     void queues.join([source], holdSource).catch(() => undefined);
   }
 
-  return new Promise<void>((resolve, reject) => {
+  return new Promise<void>((resolve) => {
     const timer = setTimeout(() => {
       if (acquired) return;
       abandoned = true;
@@ -86,7 +86,7 @@ export function fenceWithinDeadline(request: FenceRequest): Promise<void> {
     void held.then(() => {
       clearTimeout(timer);
       if (abandoned) return; // the deadline already resolved the caller
-      bodyRun?.then(resolve, reject);
+      resolve(bodyRun);
     });
   });
 }

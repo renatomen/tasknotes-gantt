@@ -148,8 +148,8 @@ export function applyDatePolicy(
     if (startOfDay(start).getTime() <= startOfDay(end).getTime()) {
       return { ...normalizeTaskDateSpan(start, end), dateStatus: 'complete' };
     }
-    // Inverted range → swap the endpoints.
-    return { ...normalizeTaskDateSpan(end, start), dateStatus: 'swapped' };
+    const [firstDay, lastDay] = [end, start];
+    return { ...normalizeTaskDateSpan(firstDay, lastDay), dateStatus: 'swapped' };
   }
 
   if (end && !start) {

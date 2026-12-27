@@ -116,7 +116,8 @@ export class ReleaseNotesView extends ItemView {
     });
   }
 
-  override async onClose(): Promise<void> {
+  override onClose(): Promise<void> {
     this.contentEl.empty();
+    return Promise.resolve();
   }
 }

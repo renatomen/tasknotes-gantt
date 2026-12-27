@@ -436,13 +436,11 @@ class ObsidianGanttBasesView extends BasesView {
   private readonly mountTokens = createMountTokenLifecycle();
 
   private mountLifecycleAccess() {
-    const view = this;
+    const currentController = () => this.ganttController;
     return {
-      get treatmentScopeClass() {
-        return view.treatmentScopeClass;
-      },
+      treatmentScopeClass: this.treatmentScopeClass,
       get ganttController() {
-        return view.ganttController;
+        return currentController();
       },
     };
   }
@@ -1284,7 +1282,7 @@ class ObsidianGanttBasesView extends BasesView {
         // property-event family subscribes to: bump its epoch so the batch
         // cache re-derives from the current entries in the refresh below.
         if (this.lastEntrySignature !== null && sig !== this.lastEntrySignature) {
-          for (const handler of [...this.basesDataHandlers]) handler();
+          for (const handler of Array.from(this.basesDataHandlers)) handler();
         }
         this.lastEntrySignature = sig;
         dlog(`[OGDBG] coalescer fired → refreshSource (reuseTasks=${reuseTasks})`);

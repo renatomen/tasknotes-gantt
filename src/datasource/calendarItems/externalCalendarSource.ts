@@ -1073,7 +1073,6 @@ export function createExternalCalendarSource(deps: ExternalCalendarSourceDeps): 
       // without waiting for an emission.
       const loading =
         !degraded &&
-        visibleFeedKeys.length > 0 &&
         visibleFeedKeys.some((feedKey) => !completedFeedKeys.has(feedKey));
       const items = buildItems(visibleFeedEvents, context.window, deps.timezone?.());
       return {

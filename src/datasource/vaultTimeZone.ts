@@ -26,7 +26,7 @@ export function readVaultTimeZone(taskNotesPlugin: unknown): string | undefined 
  */
 export function readAppVaultNow(app: unknown, instant: Date): Date {
   const zone = readAppVaultTimeZone(app);
-  return zone === undefined ? new Date(instant.getTime()) : toVaultWallClock(instant, zone);
+  return zone === undefined ? new Date(instant) : toVaultWallClock(instant, zone);
 }
 
 /** Noon never falls in a daylight-saving gap, so a Date built there keeps its calendar day. */

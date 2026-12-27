@@ -97,9 +97,8 @@ function twinOrdinals(candidates: readonly TimeEntryCandidate[]): ReadonlyMap<nu
   }
   const ordinals = new Map<number, number>();
   for (const group of groups.values()) {
-    group
-      .sort(compareTwinCandidates)
-      .forEach((candidate, index) => ordinals.set(candidate.sourceIndex, index + 1));
+    group.sort(compareTwinCandidates);
+    group.forEach((candidate, index) => ordinals.set(candidate.sourceIndex, index + 1));
   }
   return ordinals;
 }
