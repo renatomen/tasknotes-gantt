@@ -21,6 +21,7 @@ import { parseArgs } from 'node:util';
 import { recordOf, testsLackingARecord } from './atddRecord.mjs';
 import { messageOfLastChange } from './changedPaths.mjs';
 import { parsePushedRefLines } from './check-review-receipts.mjs';
+import { refuse } from './refusal.mjs';
 
 const MAIN = 'refs/remotes/origin/main';
 
@@ -43,11 +44,6 @@ function lackingInPush() {
 function lackingInPullRequest(range) {
   const description = process.env.PR_DESCRIPTION ?? '';
   return testsLackingARecord(range, () => description);
-}
-
-function refuse(reason, details = []) {
-  console.log([`::error::${reason}`, ...details].join('\n'));
-  process.exitCode = 1;
 }
 
 const { values } = parseArgs({

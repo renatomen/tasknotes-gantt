@@ -12,16 +12,11 @@ import { changedContents } from './changedPaths.mjs';
 import { reasonLineOf, unexplainedRises } from './complexityReason.mjs';
 import { LIMIT } from './complexityRises.mjs';
 import { isScored, scoredCodeOf } from './complexityScores.mjs';
-
-function refuse(reason, details = []) {
-  console.log([`::error::${reason}`, ...details].join('\n'));
-  process.exitCode = 1;
-}
+import { refuse } from './refusal.mjs';
 
 const { values: range } = parseArgs({ options: { base: { type: 'string' }, head: { type: 'string' } } });
 const description = process.env.PR_DESCRIPTION ?? '';
 
-/** The code the pull request changes, scored as it was and as it is now. */
 function scoredChange() {
   const { before, after } = changedContents(range, isScored);
   return { before: before.flatMap(scoredCodeOf), after: after.flatMap(scoredCodeOf) };
