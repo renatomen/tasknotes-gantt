@@ -220,9 +220,9 @@ export function isWestOfDevice(zone: string, day: string): boolean {
 
 /** Whether `day` has already started in `zone` in the last minute before it starts in UTC. */
 export function startsBeforeUtc(zone: string, day: string): boolean {
-  const lastMinuteBefore = new Date(Date.parse(`${day}T00:00:00Z`) - MS_PER_MINUTE);
-  const calendarDay = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
-  });
-  return calendarDay.format(lastMinuteBefore) === day;
+  const utcMidnight = new Date(`${day}T00:00:00Z`);
+  const lastMinuteBefore = new Date(utcMidnight.getTime() - MS_PER_MINUTE);
+  const dayIn = (timeZone: string, instant: Date): string =>
+    new Intl.DateTimeFormat("en-CA", { timeZone }).format(instant);
+  return dayIn(zone, lastMinuteBefore) === dayIn("UTC", utcMidnight);
 }
