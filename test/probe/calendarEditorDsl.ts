@@ -48,12 +48,17 @@ export function editCalendar(): CalendarEditor {
   return openEditor;
 }
 
-/** `members` names the calendars in the set and the days each one works. */
+/**
+ * `members` names the calendars in the set and the days each one works.
+ * `brokenLinks` names members of the set that the vault has no calendar for.
+ */
 export function editCalendarSet({
   members,
+  brokenLinks = [],
 }: {
   members: Record<string, WorkingDays>;
+  brokenLinks?: string[];
 }): CalendarEditor {
-  editor.openCalendarSet(members);
+  editor.openCalendarSet(members, brokenLinks);
   return openEditor;
 }

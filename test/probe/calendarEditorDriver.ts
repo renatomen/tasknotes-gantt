@@ -72,8 +72,12 @@ export function openCalendar(workingDays: WorkingDays): void {
   openNote(calendarNote(workingDays));
 }
 
-export function openCalendarSet(members: Readonly<Record<string, WorkingDays>>): void {
-  openNote({ tngantt: 'calendar-set', calendars: Object.keys(members).map(linkTo) }, members);
+export function openCalendarSet(
+  members: Readonly<Record<string, WorkingDays>>,
+  brokenLinks: readonly string[],
+): void {
+  const links = [...Object.keys(members), ...brokenLinks].map(linkTo);
+  openNote({ tngantt: 'calendar-set', calendars: links }, members);
 }
 
 export async function openPreview(preview: Preview): Promise<void> {

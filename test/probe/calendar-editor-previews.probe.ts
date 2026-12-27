@@ -28,6 +28,16 @@ describe('Previews in the calendar editor', () => {
     },
   );
 
+  test('a set whose only link leads to no calendar should ask for some', async () => {
+    const editor = editCalendarSet({ members: {}, brokenLinks: ['Lisbon'] });
+
+    await editor.preview('week');
+
+    expect(editor.guidance()).toEqual([
+      'Add member calendars to preview the set’s combined working time.',
+    ]);
+  });
+
   test('a set without calendars should stop asking once it has its first one', async () => {
     const editor = editCalendarSet({ members: {} });
 
