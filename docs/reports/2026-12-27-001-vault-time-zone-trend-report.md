@@ -23,7 +23,9 @@ Reproduce from the repository root in Git Bash:
 ```bash
 git diff --numstat c4da8544..bcc83836 -- src/bases src/controller
 git log --numstat --format='%h %s' c4da8544..bcc83836 -- src/bases/register.ts
-# the sweep reads the checked-out tree
+# churn share since the baseline
+node scripts/maintainability-trend.mjs --base 642b8e0f --head 642b8e0f
+# complexity: the sweep reads the checked-out tree
 git switch --detach bcc83836
 node scripts/maintainability-trend.mjs --base c4da8544 --head bcc83836 --at-ceiling
 ```
