@@ -3157,3 +3157,44 @@ moved into `src/editor/calendarSetPreview.ts`.
 
 To fix it, collect the entries without spreading them into arguments, and add a
 spec for a large set without a conflict in the shown year or the week preview.
+
+### P3 — The calendar preview specs do not check that conflict stripes are painted (2026-12-28)
+
+The browser specs in `test/probe/calendar-editor-previews.probe.ts` find the days
+in conflict by their CSS class. If `.og-strip-conflict` lost its styling, those
+days would look like any other day off and the specs would still pass. The colour
+key has a similar gap: `nameColourOf` in `test/probe/calendarEditorDriver.ts`
+calls every background image striped, so a see-through gradient passes too. Found
+by the independent review of PR 600 (two P2s).
+
+To fix both, read the painted pixels of a drawn conflict day and of its colour
+key, and check that both show the same stripes.
+
+### P3 — The calendar editor's lists repeat the form's styles (2026-12-28)
+
+`DatedEntryList.svelte` and `WorkingPatternEditor.svelte` each repeat some of the
+`.og-cal-*` styles of `CalendarEditorForm.svelte`, because Svelte scopes styles per
+component. A change to the form's look must be made in each of them. The browser
+specs in `test/probe/calendar-editor-days.probe.ts` compare the title, name field and
+buttons of the non-working days and events with the form's own list, and check that
+the days line up. They do not see the look of the date field, of the Marker choice or
+of an entry that only the note can change, nor the narrow-screen layout. Found by the
+review of the pull request that made the list a component (a P2).
+
+To fix it, give the three components one shared source for these styles, which ends
+the drift. The Marker choice and the narrow-screen layout still need a spec then.
+
+### P3 — The calendar days specs see less than a user does (2026-12-28)
+
+`test/probe/calendarEditorDriver.ts` reads the editor for the specs in
+`test/probe/calendar-editor-days.probe.ts`. It has two known limits, both found by the
+cross-model review of the pull request that made the list a component (two P2s):
+
+- It names a day by its date, so a spec cannot act on one of two days that share a
+  date, which a calendar allows. The driver fails such a spec with a message; it
+  does not pick one of the days.
+- It measures the Marker choice by its label. A checkbox moved out of its label by
+  CSS alone would still count as in line.
+
+If a spec needs two days on one date, name a day by its date and name. If the Marker
+choice gets styles of its own, measure the checkbox as well as the label.

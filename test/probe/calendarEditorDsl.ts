@@ -1,9 +1,43 @@
 import * as editor from './calendarEditorDriver';
-import type { ColourKey, Preview, WorkingDays } from './calendarEditorDriver';
+import type {
+  ColourKey,
+  DatedEntry,
+  DatedList,
+  List,
+  Preview,
+  WorkingDays,
+} from './calendarEditorDriver';
+
+export interface ListInEditor {
+  /** How the list is painted, to compare it with another list. */
+  look(): ReturnType<typeof editor.readLook>;
+}
+
+/** A list of days in the open calendar. A day is named by its "YYYY-MM-DD" date. */
+export interface DaysInEditor extends ListInEditor {
+  add(day: { date: string; name: string }): Promise<void>;
+  remove(date: string): Promise<void>;
+  /** Shows the day on the chart as a marker. */
+  makeMarker(date: string): Promise<void>;
+  /** Shows a day that is a marker as an ordinary day again. */
+  stopBeingMarker(date: string): Promise<void>;
+  /** Whether the editor lets the user make any of the days a marker. */
+  canHaveMarkers(): boolean;
+  /** What the editor shows for each entry: "2026-04-14 Release", or why it can't be edited here. */
+  shown(): string[];
+  /** What breaks the table of days, such as "Remove of 2026-04-03 is on another line". */
+  outOfLine(): string[];
+  /** The entries in the calendar's note, as of the last save. */
+  saved(): DatedEntry[];
+}
 
 /** DSL for specs about editing a calendar, or a set of calendars, and previewing it. */
 export interface CalendarEditor {
   preview(preview: Preview): Promise<void>;
+  readonly nonWorkingDays: DaysInEditor;
+  readonly events: DaysInEditor;
+  readonly workingHours: ListInEditor;
+  save(): Promise<void>;
   /** Moves the year preview on by one year. */
   showNextYear(): Promise<void>;
   /** Adds a calendar that is in the vault to the set. */
@@ -20,7 +54,25 @@ export interface CalendarEditor {
   yearShown(): number;
 }
 
+const listInEditor = (list: List): ListInEditor => ({ look: () => editor.readLook(list) });
+
+const daysInEditor = (list: DatedList): DaysInEditor => ({
+  ...listInEditor(list),
+  add: ({ date, name }) => editor.addDay(list, date, name),
+  remove: (date) => editor.removeDay(list, date),
+  makeMarker: (date) => editor.makeMarker(list, date),
+  stopBeingMarker: (date) => editor.stopBeingMarker(list, date),
+  canHaveMarkers: () => editor.readMarkerChoices(list) > 0,
+  shown: () => editor.readEntries(list),
+  outOfLine: () => editor.readOutOfLine(list),
+  saved: () => editor.readNote(list),
+});
+
 const openEditor: CalendarEditor = {
+  nonWorkingDays: daysInEditor('nonWorkingDays'),
+  events: daysInEditor('events'),
+  workingHours: listInEditor('workingHours'),
+  save: editor.save,
   preview: editor.openPreview,
   showNextYear: editor.showNextYear,
   addMember: editor.addMember,
@@ -31,9 +83,12 @@ const openEditor: CalendarEditor = {
   yearShown: editor.readYear,
 };
 
-/** Opens a calendar that works Monday to Friday. */
-export async function editCalendar(): Promise<CalendarEditor> {
-  await editor.openCalendar('Monday to Friday');
+/** Opens a calendar that works Monday to Friday, from nine to five. */
+export async function editCalendar({
+  nonWorkingDays = [],
+  events = [],
+}: Partial<Record<DatedList, DatedEntry[]>> = {}): Promise<CalendarEditor> {
+  await editor.openCalendar('Monday to Friday', { nonWorkingDays, events });
   return openEditor;
 }
 

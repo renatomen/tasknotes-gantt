@@ -15,7 +15,6 @@
     fieldErrors,
     frontmatterFromForm,
     isDirty,
-    type DatedEntry,
     type EditorFormState,
   } from './calendarEditorState';
   import type { FrontmatterValue } from './frontmatterEdit';
@@ -31,6 +30,7 @@
   import { formatUtcOffset, scheduleMinutelyOffsetRefresh } from './timezoneOffset';
   import WorkingPatternEditor from './WorkingPatternEditor.svelte';
   import ColorField from './ColorField.svelte';
+  import DatedEntryList from './DatedEntryList.svelte';
   import { validateNoteName } from './noteName';
 
   interface Props {
@@ -189,8 +189,6 @@
   function reload(): void {
     onReload?.();
   }
-
-  const blankDated = (): DatedEntry => ({ date: '', name: '' });
 
   /** Svelte action: wire the vault `[[` suggester onto a member input, and
       close it when the input unmounts so no popover or keymap scope lingers. */
@@ -402,37 +400,8 @@
     <section class="og-cal-group">
       <h3 class="og-cal-group-title">Exceptions</h3>
 
-      {#each [{ key: 'nonWorking', label: 'Non-working days', single: 'non-working day' }, { key: 'events', label: 'Events', single: 'event' }] as list (list.key)}
-        <fieldset class="og-cal-field">
-          <legend class="og-cal-label">{list.label}</legend>
-          {#each form[list.key as 'nonWorking' | 'events'] as entry, i (i)}
-            {#if entry.raw === undefined}
-              <div class="og-cal-entry" class:og-cal-entry-event={list.key === 'events'}>
-                <input class="og-cal-control og-cal-narrow" type="date" bind:value={entry.date} />
-                <input class="og-cal-control" type="text" bind:value={entry.name} placeholder="Name (optional)" />
-                {#if list.key === 'events'}
-                  <label class="og-cal-check">
-                    <input type="checkbox" bind:checked={entry.marker} /> Marker
-                  </label>
-                {/if}
-                <button
-                  type="button"
-                  class="og-cal-remove"
-                  aria-label="Remove {list.single}"
-                  onclick={() => form[list.key as 'nonWorking' | 'events'].splice(i, 1)}
-                >Remove</button>
-              </div>
-            {:else}
-              <div class="og-cal-readonly">Advanced entry — edit as markdown</div>
-            {/if}
-          {/each}
-          <button
-            type="button"
-            class="og-cal-add"
-            onclick={() => form[list.key as 'nonWorking' | 'events'].push(blankDated())}
-          >+ Add {list.single}</button>
-        </fieldset>
-      {/each}
+      <DatedEntryList bind:entries={form.nonWorking} label="Non-working days" entryName="non-working day" />
+      <DatedEntryList bind:entries={form.events} label="Events" entryName="event" canBeMarker />
       {#if errors.dates}<span class="og-cal-error">{errors.dates}</span>{/if}
 
       {#if form.availabilityRaw !== undefined}
@@ -477,8 +446,7 @@
      so the form adapts to light/dark and any theme. The design work is the
      information architecture: fields grouped by how a calendar is reasoned
      about (identity → normal schedule → exceptions), one field per row with
-     real rhythm, and exception entries aligned as a grid so a holiday list
-     reads as a table rather than a pile of inputs. */
+     real rhythm. */
   .og-cal-form {
     display: flex;
     flex-direction: column;
@@ -638,16 +606,11 @@
     color: var(--text-error);
   }
 
-  /* Aligned entry grid — date · name · (marker) · remove line up down the
-     list so multiple exceptions read as rows of one table. */
+  /* Aligned entry grid, so that a list reads as the rows of one table. */
   .og-cal-entry {
     display: grid;
-    grid-template-columns: max-content minmax(0, 1fr) max-content;
     align-items: center;
     gap: 0.5rem;
-  }
-  .og-cal-entry-event {
-    grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
   }
   /* A single short field keeps Remove adjacent, not stranded across the row. */
   .og-cal-entry-hours {
@@ -656,15 +619,6 @@
   }
   .og-cal-entry-member {
     grid-template-columns: minmax(0, 1fr) max-content;
-  }
-
-  .og-cal-check {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-size: var(--font-ui-smaller, 0.75rem);
-    color: var(--text-muted);
-    white-space: nowrap;
   }
 
   .og-cal-add {
@@ -790,8 +744,6 @@
   }
 
   @media (max-width: 30rem) {
-    .og-cal-entry,
-    .og-cal-entry-event,
     .og-cal-entry-hours,
     .og-cal-entry-member {
       grid-template-columns: minmax(0, 1fr);
