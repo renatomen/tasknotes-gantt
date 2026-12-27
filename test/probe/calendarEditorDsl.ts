@@ -45,7 +45,15 @@ export interface CalendarEditor {
   readonly nonWorkingDays: DaysInEditor;
   readonly events: DaysInEditor;
   readonly workingHours: ListInEditor;
+  /** Whether a save is on offer, both in the editor and to a user who closes it. */
+  canBeSaved(): Promise<boolean>;
   save(): Promise<void>;
+  /** Starts a save that the vault does not finish. */
+  startSaving(): Promise<void>;
+  /** Asks for a save the way the editor does for a user who closes it. */
+  saveOnClosing(): Promise<void>;
+  /** How often the calendar's note was written since the editor opened. */
+  timesSaved(): number;
   /** Moves the year preview on by one year. */
   showNextYear(): Promise<void>;
   /** Adds a calendar that is in the vault to the set. */
@@ -82,7 +90,11 @@ const openEditor: CalendarEditor = {
   nonWorkingDays: daysInEditor('nonWorkingDays'),
   events: daysInEditor('events'),
   workingHours: listInEditor('workingHours'),
+  canBeSaved: editor.readCanBeSaved,
   save: editor.save,
+  startSaving: editor.startSaving,
+  saveOnClosing: editor.saveOnClosing,
+  timesSaved: editor.readTimesSaved,
   views: editor.readViews,
   preview: editor.openPreview,
   returnToForm: editor.openForm,

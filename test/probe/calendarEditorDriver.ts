@@ -102,6 +102,26 @@ let lookups: string[] = [];
 /** What the note of the open editor says. */
 let note: Record<string, unknown> = {};
 
+/** How often the open editor wrote its note. */
+let timesSaved = 0;
+
+/** Whether the vault leaves a write of the note unfinished. */
+let vaultHangs = false;
+
+let isWriting = false;
+
+async function writeNote(changes: Record<string, unknown>): Promise<void> {
+  expect(isWriting, 'the note should not be written again during a write').toBe(false);
+  timesSaved += 1;
+  isWriting = true;
+  if (vaultHangs) await new Promise(() => {});
+  Object.assign(note, changes);
+  isWriting = false;
+}
+
+/** What the open editor offers the view around it, which asks a user who closes it what to do. */
+let form: Pick<ReturnType<typeof CalendarEditorForm>, 'canSave' | 'save'>;
+
 function addToVault(name: string, workingDays: WorkingDays): void {
   vault.set(linkTo(name), { name, workingDays });
 }
@@ -115,17 +135,18 @@ async function openNote(
   vault = new Map();
   lookups = [];
   note = { ...frontmatter };
+  timesSaved = 0;
+  vaultHangs = false;
+  isWriting = false;
   for (const [name, colour] of Object.entries(THEME)) {
     document.documentElement.style.setProperty(name, colour);
   }
   for (const [name, workingDays] of Object.entries(calendars)) addToVault(name, workingDays);
-  await render(CalendarEditorForm, {
+  const { component } = await render(CalendarEditorForm, {
     props: {
       initial: formFromFrontmatter(frontmatter),
       initialName: 'Team',
-      onSave: async (changes) => {
-        Object.assign(note, changes);
-      },
+      onSave: writeNote,
       resolveMember: (link: string) =>
         classifyMember(link, (target) => {
           const calendar = vault.get(target);
@@ -135,6 +156,7 @@ async function openNote(
         }),
     },
   });
+  form = component;
   await expect.element(tabNamed('Edit')).toBeVisible();
 }
 
@@ -329,11 +351,32 @@ export function readMarkerChoices(list: DatedList): number {
   return markerBoxesOf(list).elements().length;
 }
 
+const saveButton = (): Locator => page.getByRole('button', { name: /^(Save|Saving…)$/ });
+
 export async function save(): Promise<void> {
-  const button = page.getByRole('button', { name: 'Save', exact: true });
-  await button.click();
+  await saveButton().click();
   await expect.element(page.getByText('Unsaved changes')).not.toBeInTheDocument();
 }
+
+export async function startSaving(): Promise<void> {
+  vaultHangs = true;
+  await saveButton().click();
+  await expect.element(saveButton()).toHaveTextContent('Saving…');
+}
+
+export const saveOnClosing = (): Promise<void> => form.save();
+
+export async function readCanBeSaved(): Promise<boolean> {
+  const offeredOnClosing = form.canSave();
+  await expect
+    .poll(() => saveButton().element().matches(':enabled'), {
+      message: 'the editor should offer a save exactly when it offers one on closing',
+    })
+    .toBe(offeredOnClosing);
+  return offeredOnClosing;
+}
+
+export const readTimesSaved = (): number => timesSaved;
 
 export const readNote = (list: DatedList): DatedEntry[] =>
   (note[LISTS[list].key] as Record<string, unknown>[]).map(fromNote);
