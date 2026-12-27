@@ -26,8 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Main's copy of the check and of its parsers, so a pull request cannot
-          # loosen its own check.
+          # Main's copy of the check and of its parsers, so a change to them does
+          # not apply to the pull request that makes it. A pull request can still
+          # edit this workflow, like any other: the reviewer looks for that.
           ref: main
           # Full history: the comparison needs the commit the PR branched from.
           fetch-depth: 0
