@@ -57,8 +57,11 @@ describe('ATDD record check', () => {
     expect(verdictOn(pullRequestChanging(A_TEST), describedAs(recordOf(A_TEST, { review })))).toBe('refused');
   });
 
-  it('should refuse a test whose clean record is contradicted by another', () => {
-    const records = [recordOf(A_TEST), recordOf(A_TEST, { review: 'pending' })];
+  it.each([
+    ['before', ['pending', 'clean']],
+    ['after', ['clean', 'pending']],
+  ])('should refuse a test with a pending record %s its clean one', (_order, reviews) => {
+    const records = reviews.map((review) => recordOf(A_TEST, { review }));
 
     expect(verdictOn(pullRequestChanging(A_TEST), describedAs(...records))).toBe('refused');
   });

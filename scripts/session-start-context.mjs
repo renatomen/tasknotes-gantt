@@ -9,6 +9,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { closeSync, openSync, readFileSync, readSync } from 'node:fs';
+import { recordOf } from './atddRecord.mjs';
 
 /**
  * Resolved ONCE, here, and embedded into every command the contract names: the
@@ -404,10 +405,29 @@ function deliveryContract(root, driver) {
   ].join('\n');
 }
 
+/** The rule binds every session, so this goes in front of whichever contract follows. */
+function atddReminder(root) {
+  return [
+    'THE FIRST RULE: ATDD is mandatory for every test file, helpers included, with no exception (AGENTS.md).',
+    '- Write or change a test only with msec:atdd-build, then have msec:atdd-review find it clean.',
+    '- If either skill cannot reach its course content, it was not used:',
+    '  stop before you write or change a test and before any push or merge, and say so.',
+    '- Once its review is clean, record each test file in the message of the commit that last changes it',
+    '  and in the pull request description, as exactly this line:',
+    `    ${recordOf('<path>')}`,
+    '- The push hook and CI refuse a test without it. Check before the two local reviews, which are for one exact commit:',
+    `    cd ${shellQuoted(root)} && node scripts/check-atdd-record.mjs --pushed < /dev/null`,
+  ].join('\n');
+}
+
 /** @param {{ handoffPath: string | null } | null} [driver] what `driverSession` read, or null for an interactive session */
 export function heartbeatContract(root, compacted = false, driver = null) {
   return compacted ? compactedContract(root, driver) : deliveryContract(root, driver);
 }
 
 const isDirectRun = process.argv[1]?.endsWith('session-start-context.mjs');
-if (isDirectRun) process.stdout.write(heartbeatContract(projectRoot(), sessionCompacted(sessionEvent()), driverSession()));
+if (isDirectRun) {
+  const root = projectRoot();
+  const contract = heartbeatContract(root, sessionCompacted(sessionEvent()), driverSession());
+  process.stdout.write(`${atddReminder(root)}\n\n${contract}`);
+}

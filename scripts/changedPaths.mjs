@@ -1,10 +1,13 @@
 /**
- * Reads what a pull request changes, for the CI scripts that decide by it which
- * tests to run or what to ask of the pull request.
+ * Reads what a pull request or a push changes, for the scripts that decide by it
+ * which tests to run or what to ask of the change.
  *
  * @module scripts/changedPaths
  */
 import { execFileSync } from 'node:child_process';
+
+/** Reads what a push sends: `git replace` shows other content on one machine only. */
+const git = (...args) => execFileSync('git', ['--no-replace-objects', ...args], { encoding: 'utf8', stdio: 'pipe' });
 
 /**
  * Both sides of a rename are listed, so a file moved out of reach still counts.
@@ -12,11 +15,7 @@ import { execFileSync } from 'node:child_process';
  * which GitHub requires here before a merge.
  */
 function changedPaths({ base, head }, ...filter) {
-  const names = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', ...filter, `${base}...${head}`], {
-    encoding: 'utf8',
-    stdio: 'pipe',
-  });
-  return names.split('\0').filter(Boolean);
+  return git('diff', '--name-only', '--no-renames', '-z', ...filter, `${base}...${head}`).split('\0').filter(Boolean);
 }
 
 /**
@@ -27,6 +26,20 @@ function changedPaths({ base, head }, ...filter) {
  */
 export function pathsAddedOrChanged(range) {
   return changedPaths(range, '--diff-filter=d');
+}
+
+/**
+ * The message of the range's last commit that changed `path`. A merge counts only
+ * when it was edited beyond what git merges by itself: `--remerge-diff` shows that
+ * edit alone, and the filter drops a commit with nothing to show.
+ * @param {{base:string, head:string}} range
+ * @param {string} path
+ * @returns {string}
+ */
+export function messageOfLastChange({ base, head }, path) {
+  const editsOnly = ['--remerge-diff', '--diff-filter=AMDT', '--name-only'];
+  const shown = git('log', '-1', ...editsOnly, '--format=%B%x00', `${base}..${head}`, '--', `:(top,literal)${path}`);
+  return shown.split('\0')[0];
 }
 
 /**

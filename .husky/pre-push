@@ -1,2 +1,6 @@
-node scripts/check-review-receipts.mjs check
+# Both checks read the refs that git writes to stdin. The ATDD record goes first:
+# adding one changes the commit, and the reviews' receipts are for that exact commit.
+pushed=$(cat)
+printf '%s\n' "$pushed" | node scripts/check-atdd-record.mjs --pushed
+printf '%s\n' "$pushed" | node scripts/check-review-receipts.mjs check
 node scripts/maintainability-trend.mjs < /dev/null || true
