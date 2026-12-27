@@ -18,6 +18,15 @@ Churn share since the 2026-08-15 baseline, as the trend script reports it (119 c
 
 The cognitive-complexity sweep (`sonarjs/cognitive-complexity` at warn threshold 10, over `src`, `scripts` and `test`, counted at exactly 15) reads **17 functions at the ceiling and 0 above**, the same count as the [TaskNotes 5.0.5 campaign report](2026-11-28-001-tasknotes-505-trend-report.md).
 
+The functions of each ranked file in the pressure band (11 to 15) are the same at `c4da8544` and at `642b8e0f`:
+
+| File | Functions in the band, before and after | At the 2026-08-15 baseline |
+|---|---|---|
+| `src/bases/GanttContainer.svelte` | 2, at 11 and 15 | 4 |
+| `src/controller/GanttController.ts` | 4, at 12, 13, 13 and 14 | 4, at 12 to 14 |
+| `src/bases/services/BasesDataAdapter.ts` | 3, at 12 | 3, at 12 |
+| `src/bases/register.ts`, `src/bases/entrySignature.ts`, `src/bases/types/gantt-view-data.ts` | none | none recorded |
+
 Reproduce from the repository root in Git Bash:
 
 ```bash
@@ -28,6 +37,8 @@ node scripts/maintainability-trend.mjs --base 642b8e0f --head 642b8e0f
 # complexity: the sweep reads the checked-out tree
 git switch --detach 642b8e0f
 node scripts/maintainability-trend.mjs --base c4da8544 --head 642b8e0f --at-ceiling
+# the band per ranked file; repeat with c4da8544 checked out for the figures before
+npx eslint --rule '{"sonarjs/cognitive-complexity":["warn",10]}' src/bases/GanttContainer.svelte src/bases/register.ts src/controller/GanttController.ts src/bases/entrySignature.ts src/bases/types/gantt-view-data.ts src/bases/services/BasesDataAdapter.ts
 ```
 
 ## Where each line came from
