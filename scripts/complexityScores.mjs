@@ -29,6 +29,15 @@ function parse(path, content) {
     : tsParser.parseForESLint(content, options);
 }
 
+/** The parsers' own errors don't say which file they are about. */
+function parseNamingTheFile(path, content) {
+  try {
+    return parse(path, content);
+  } catch (error) {
+    throw new Error(`${path}: ${error.message}`, { cause: error });
+  }
+}
+
 /** The line ends the parsers count by. */
 const LINE_END = /\r\n|[\n\r\u2028\u2029]/;
 
@@ -46,7 +55,7 @@ export const isScored = (path) => /\.([cm]?[jt]sx?|svelte)$/.test(path) && !isTe
  * @returns {ScoredCode[]}
  */
 export function scoredCodeOf({ path, content }) {
-  const { ast, scopeManager } = parse(path, content);
+  const { ast, scopeManager } = parseNamingTheFile(path, content);
   const { functions, topLevel, template } = score(ast, content, { scopeManager });
   const lines = content.split(LINE_END);
   const scored = (name, entry) => ({ file: path, name, score: entry.score });

@@ -62,8 +62,9 @@ const reasonsAskedOf = (change: Change, description = WITHOUT_REASONS) => rule.j
 
 const aPullRequest = (change: Change) => command.pullRequestMaking(change);
 const afterMainMovesTo = (codebase: Code[], pullRequest: PullRequest) => command.moveMainTo(codebase, pullRequest);
-const aPullRequestWithBrokenCode = () => pullRequestRepository.rewriting({}, { 'src/bars.ts': 'function drawBars( {' });
+const aPullRequestWithBrokenCode = (file = 'src/bars.ts') => pullRequestRepository.rewriting({}, { [file]: 'function drawBars( {' });
 const resultOf = (pullRequest: PullRequest, description = WITHOUT_REASONS) => command.run(pullRequest, description).verdict;
+const explanationOf = (pullRequest: PullRequest) => command.run(pullRequest, WITHOUT_REASONS).explanation;
 const reasonsAskedByTheCheckOn = (pullRequest: PullRequest) => command.run(pullRequest, WITHOUT_REASONS).asksFor.sort();
 
 // ---- Specifications ----
@@ -260,6 +261,10 @@ describe('Complexity check of a pull request', () => {
     expect(resultOf(aPullRequestWithBrokenCode())).toBe('refused as unreadable');
   });
 
+  it('should say which file cannot be read', () => {
+    expect(explanationOf(aPullRequestWithBrokenCode('src/labels.ts'))).toContain('src/labels.ts');
+  });
+
   it('should refuse a pull request whose changes cannot be read', () => {
     expect(resultOf(pullRequestRepository.withUnreadableChanges())).toBe('refused as unreadable');
   });
@@ -311,7 +316,7 @@ const command = {
     const script = contents.filter(({ kind }) => kind !== 'template').map((code) => sourceOf[code.kind](code));
     return file.endsWith('.svelte') ? ['<script lang="ts">', ...script, '</script>', ...markup].join('\n') : script.join('\n');
   },
-  run(pullRequest: PullRequest, description: string): { verdict: Verdict; asksFor: string[] } {
+  run(pullRequest: PullRequest, description: string): { verdict: Verdict; asksFor: string[]; explanation: string } {
     const { status, output } = pullRequestRepository.runCheck('scripts/check-complexity.mjs', pullRequest, {
       PR_DESCRIPTION: description,
     });
@@ -320,6 +325,6 @@ const command = {
     const saysItRefuses = output.includes('::error::') || asksFor.length > 0;
     if (refused !== saysItRefuses) throw new Error(`the check ended with ${status}, which is not what it says: ${output}`);
     const refusal = asksFor.length > 0 ? 'refused' : 'refused as unreadable';
-    return { verdict: refused ? refusal : 'accepted', asksFor };
+    return { verdict: refused ? refusal : 'accepted', asksFor, explanation: output };
   },
 };
