@@ -8,8 +8,9 @@
  *
  * Each directory is the target of `gh run download <run-id>` for ONE
  * e2e-repeat.yml run (attempt 1 only — re-run attempts mix artifact
- * generations): one `e2e-results-leg-<N>` subdirectory per leg, each holding
- * a `.wdio-results/` tree with per-session `wdio-<cid>-json-reporter.json`
+ * generations): one `e2e-results-leg-<N>-part-<P>` subdirectory per part of a
+ * leg (or one `e2e-results-leg-<N>` for a leg that ran unsplit), each holding a
+ * `.wdio-results/` tree with per-session `wdio-<cid>-json-reporter.json`
  * files and the `wdio-merged-results.json` the launcher writes on completion.
  * Additional dispatches against the same SHA pool into one denominator by
  * passing each run's download directory with its own execution count; legs
@@ -22,11 +23,11 @@
  * uploaded (a job dead before wdio ran) surface as exclusions instead of
  * vanishing, and leg directories beyond the dispatched set fail loudly.
  *
- * A leg counts toward the product denominator only if its merged file exists,
- * records every spec the gate runs, and every session ran at least one test;
- * anything less is infrastructure-class and lands in the exclusion report
- * instead of the rate. The number of specs is counted in this checkout, so run
- * the script from the measured commit.
+ * A leg counts toward the product denominator only if its merged results exist,
+ * its parts together record every spec the gate runs, each once, and every
+ * session ran at least one test; anything less is infrastructure-class and lands
+ * in the exclusion report instead of the rate. The number of specs is counted in
+ * this checkout, so run the script from the measured commit.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -37,6 +38,7 @@ const SPEC_PATTERN = /\.e2e\.ts$/;
 const SPEC_OUTSIDE_GATE_PATTERN = /^_local-|\.perf\.e2e\.ts$/;
 
 const LEG_ARTIFACT_PREFIX = 'e2e-results-leg-';
+const PART_SUFFIX_PATTERN = /-part-\d+$/;
 const MERGED_RESULTS_FILENAME = 'wdio-merged-results.json';
 const SESSION_RESULTS_PATTERN = /^wdio-.+-json-reporter\.json$/;
 
@@ -84,6 +86,9 @@ function classifyLeg(leg, expectedSpecCount) {
         expectedSpecCount,
       },
     };
+  }
+  if (leg.merged.specs.length !== mergedSpecKeys.size) {
+    return { exclusion: { leg: leg.leg, reason: 'spec-recorded-twice' } };
   }
   return classifySessions(leg, expectedSpecCount, mergedSpecKeys);
 }
@@ -202,21 +207,47 @@ export function listGateSpecs(specsDir) {
     .filter((name) => SPEC_PATTERN.test(name) && !SPEC_OUTSIDE_GATE_PATTERN.test(name));
 }
 
-function readLegFromDirectory(legDirName, legDir) {
-  /** @type {LegResults} */
-  const leg = { leg: legDirName, merged: null, sessions: [], corruptFiles: [] };
-  for (const file of listFilesRecursively(legDir)) {
+function readPart(partDir) {
+  const part = { merged: null, sessions: [], corruptFiles: [] };
+  for (const file of listFilesRecursively(partDir)) {
     const isMerged = file.name === MERGED_RESULTS_FILENAME;
     if (!isMerged && !SESSION_RESULTS_PATTERN.test(file.name)) continue;
     try {
       const parsed = JSON.parse(readFileSync(file.path, 'utf8'));
-      if (isMerged) leg.merged = parsed;
-      else leg.sessions.push(parsed);
+      if (isMerged) part.merged = parsed;
+      else part.sessions.push(parsed);
     } catch {
-      leg.corruptFiles?.push(file.name);
+      part.corruptFiles.push(file.name);
     }
   }
-  return leg;
+  return part;
+}
+
+function combineMergedResults(mergedByPart) {
+  if (mergedByPart.some((merged) => !merged)) return null;
+  const specsByPart = mergedByPart.map((merged) => merged.specs);
+  return { specs: specsByPart.every(isStringArray) ? specsByPart.flat() : undefined };
+}
+
+/** @returns {LegResults} */
+function readLegFromDirectories(legName, partDirs) {
+  const parts = partDirs.map(readPart);
+  return {
+    leg: legName,
+    merged: combineMergedResults(parts.map((part) => part.merged)),
+    sessions: parts.flatMap((part) => part.sessions),
+    corruptFiles: parts.flatMap((part) => part.corruptFiles),
+  };
+}
+
+function groupPartsByLeg(artifactNames) {
+  /** @type {Map<string, string[]>} */
+  const partsByLeg = new Map();
+  for (const artifactName of artifactNames) {
+    const legName = artifactName.replace(PART_SUFFIX_PATTERN, '');
+    partsByLeg.set(legName, [...(partsByLeg.get(legName) ?? []), artifactName]);
+  }
+  return partsByLeg;
 }
 
 /**
@@ -224,11 +255,13 @@ function readLegFromDirectory(legDirName, legDir) {
  * @param {number | null} [expectedExecutions]
  */
 export function readLegsFromDirectory(artifactsDir, expectedExecutions = null) {
-  const legs = readdirSync(artifactsDir, { withFileTypes: true })
+  const artifactNames = readdirSync(artifactsDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && entry.name.startsWith(LEG_ARTIFACT_PREFIX))
     .map((entry) => entry.name)
-    .sort()
-    .map((legDirName) => readLegFromDirectory(legDirName, join(artifactsDir, legDirName)));
+    .sort();
+  const legs = [...groupPartsByLeg(artifactNames)].map(([legName, parts]) =>
+    readLegFromDirectories(legName, parts.map((part) => join(artifactsDir, part))),
+  );
   if (expectedExecutions === null) return legs;
   const expected = new Set(
     Array.from({ length: expectedExecutions }, (_, index) => `${LEG_ARTIFACT_PREFIX}${index + 1}`),

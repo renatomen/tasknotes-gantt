@@ -52,13 +52,35 @@ describe('readLegsFromDirectory', () => {
     rmSync(artifactsDir, { recursive: true, force: true });
   });
 
-  const writeLegFixture = (legNumber: number, files: Record<string, string>) => {
-    const resultsDir = join(artifactsDir, `e2e-results-leg-${legNumber}`, '.wdio-results');
+  const writeArtifactFixture = (artifactName: string, files: Record<string, string>) => {
+    const resultsDir = join(artifactsDir, artifactName, '.wdio-results');
     mkdirSync(resultsDir, { recursive: true });
     for (const [name, content] of Object.entries(files)) {
       writeFileSync(join(resultsDir, name), content);
     }
   };
+
+  const writeLegFixture = (legNumber: number, files: Record<string, string>) =>
+    writeArtifactFixture(`e2e-results-leg-${legNumber}`, files);
+
+  const firstHalfOfSpecs = allSpecNames().slice(0, 20);
+  const secondHalfOfSpecs = allSpecNames().slice(20);
+
+  const writeLegPartFixture = (
+    legNumber: number,
+    part: number,
+    specNames: string[],
+    merged: unknown = { specs: specNames.map(specUrl) },
+  ) =>
+    writeArtifactFixture(`e2e-results-leg-${legNumber}-part-${part}`, {
+      'wdio-merged-results.json': JSON.stringify(merged),
+      ...Object.fromEntries(
+        specNames.map((name, index) => [`wdio-0-${index}-json-reporter.json`, JSON.stringify(makeSession(name))]),
+      ),
+    });
+
+  const aggregateOneExecution = () =>
+    aggregateLegs(readLegsFromDirectory(artifactsDir, 1), { expectedSpecCount: EXPECTED });
 
   it('routes the merged file and session files into the leg and records the values it read', () => {
     const session = JSON.stringify(makeSession('spec-01.e2e.ts'));
@@ -77,6 +99,58 @@ describe('readLegsFromDirectory', () => {
         corruptFiles: [],
       },
     ]);
+  });
+
+  it('should count an execution split into two parts as one valid leg', () => {
+    writeLegPartFixture(1, 1, firstHalfOfSpecs);
+    writeLegPartFixture(1, 2, secondHalfOfSpecs);
+
+    const { validLegs, excludedLegs } = aggregateOneExecution();
+
+    expect({ validLegs, excludedLegs }).toEqual({ validLegs: ['e2e-results-leg-1'], excludedLegs: [] });
+  });
+
+  it('should exclude an execution whose second part never uploaded', () => {
+    writeLegPartFixture(1, 1, firstHalfOfSpecs);
+
+    const { validLegs, excludedLegs } = aggregateOneExecution();
+
+    expect({ validLegs, excludedLegs }).toEqual({
+      validLegs: [],
+      excludedLegs: [
+        { leg: 'e2e-results-leg-1', reason: 'unexpected-spec-count', recordedSpecCount: firstHalfOfSpecs.length, expectedSpecCount: EXPECTED },
+      ],
+    });
+  });
+
+  it('should exclude an execution as malformed when one part merged its specs as plain text', () => {
+    const [lastSpec] = allSpecNames().slice(-1);
+    writeLegPartFixture(1, 1, allSpecNames().slice(0, -1));
+    writeLegPartFixture(1, 2, [lastSpec], { specs: specUrl(lastSpec) });
+
+    const { excludedLegs } = aggregateOneExecution();
+
+    expect(excludedLegs).toEqual([{ leg: 'e2e-results-leg-1', reason: 'malformed-merged-results' }]);
+  });
+
+  it('should exclude an execution when one part ran specs but merged nothing', () => {
+    writeLegPartFixture(1, 1, firstHalfOfSpecs);
+    writeArtifactFixture('e2e-results-leg-1-part-2', {
+      'wdio-0-0-json-reporter.json': JSON.stringify(makeSession(secondHalfOfSpecs[0])),
+    });
+
+    const { excludedLegs } = aggregateOneExecution();
+
+    expect(excludedLegs).toEqual([{ leg: 'e2e-results-leg-1', reason: 'missing-merged-results' }]);
+  });
+
+  it('should exclude an execution whose artifacts record the same spec twice', () => {
+    writeLegPartFixture(1, 1, firstHalfOfSpecs);
+    writeLegPartFixture(1, 2, [...secondHalfOfSpecs, firstHalfOfSpecs[0]]);
+
+    const { excludedLegs } = aggregateOneExecution();
+
+    expect(excludedLegs).toEqual([{ leg: 'e2e-results-leg-1', reason: 'spec-recorded-twice' }]);
   });
 
   it('captures an unparseable results file in corruptFiles instead of dropping it', () => {
