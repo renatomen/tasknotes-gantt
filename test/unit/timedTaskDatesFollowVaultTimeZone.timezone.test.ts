@@ -2,44 +2,18 @@ import { describe, expect, it } from '@jest/globals';
 import { deviceDayOf, taskBarsOnVault } from '../helpers/timedTaskDatesOnGanttDsl';
 
 describe("Task bars with a timed, offset-carrying date follow TaskNotes' vault time zone", () => {
-  it('should start a bar on the vault day when the vault clock is still on the day before', async () => {
-    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
+  it.each([
+    ['the vault clock is still on the day before', 'Pacific/Pago_Pago', '2026-03-08T10:30:00Z', '2026-03-07'],
+    ['the vault clock has already reached the next day', 'Pacific/Kiritimati', '2026-03-07T10:30:00Z', '2026-03-08'],
+    ['its offset time is midnight', 'Pacific/Pago_Pago', '2026-03-08T00:00:00Z', '2026-03-07'],
+    ['its offset time is written in lower case', 'Pacific/Pago_Pago', '2026-03-08t10:30:00z', '2026-03-07'],
+    ['a space separates its time from its offset', 'Pacific/Pago_Pago', '2026-03-08 10:30:00 +00:00', '2026-03-07'],
+  ])('should start a bar on the vault day when %s', async (_situation, taskNotesVaultTimeZone, scheduled, vaultDay) => {
+    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone });
 
-    gantt.addTask({ scheduled: '2026-03-08T10:30:00Z' });
+    gantt.addTask({ scheduled });
 
-    expect(await gantt.barStartDay()).toBe('2026-03-07');
-  });
-
-  it('should start a bar on the vault day when the vault clock has already reached the next day', async () => {
-    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Kiritimati' });
-
-    gantt.addTask({ scheduled: '2026-03-07T10:30:00Z' });
-
-    expect(await gantt.barStartDay()).toBe('2026-03-08');
-  });
-
-  it('should start a bar on the vault day when its offset time is midnight', async () => {
-    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
-
-    gantt.addTask({ scheduled: '2026-03-08T00:00:00Z' });
-
-    expect(await gantt.barStartDay()).toBe('2026-03-07');
-  });
-
-  it('should start a bar on the vault day when its offset time is written in lower case', async () => {
-    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
-
-    gantt.addTask({ scheduled: '2026-03-08t10:30:00z' });
-
-    expect(await gantt.barStartDay()).toBe('2026-03-07');
-  });
-
-  it('should start a bar on the vault day when a space separates its time from its offset', async () => {
-    const gantt = taskBarsOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
-
-    gantt.addTask({ scheduled: '2026-03-08 10:30:00 +00:00' });
-
-    expect(await gantt.barStartDay()).toBe('2026-03-07');
+    expect(await gantt.barStartDay()).toBe(vaultDay);
   });
 
   it('should end a bar on the vault day of its due time', async () => {

@@ -17,20 +17,12 @@ describe("The Gantt's today follows TaskNotes' vault time zone", () => {
     expect(gantt.todayAt('2026-12-09T10:30:00Z')).toBe('2026-12-08 23:30');
   });
 
-  it("should keep the device's today when TaskNotes' time zone setting names no zone", () => {
-    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'local' });
-
-    expect(gantt.todayAt('2026-12-09T10:30:00Z')).toBe(deviceClockAt('2026-12-09T10:30:00Z'));
-  });
-
-  it("should keep the device's today when the vault time zone is not a real zone", () => {
-    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Mars/Phobos' });
-
-    expect(gantt.todayAt('2026-12-09T10:30:00Z')).toBe(deviceClockAt('2026-12-09T10:30:00Z'));
-  });
-
-  it("should keep the device's today when the vault time zone is a bare UTC offset", () => {
-    const gantt = ganttOnVault({ taskNotesVaultTimeZone: '+14:00' });
+  it.each([
+    ["TaskNotes' time zone setting names no zone", 'local'],
+    ['the vault time zone is not a real zone', 'Mars/Phobos'],
+    ['the vault time zone is a bare UTC offset', '+14:00'],
+  ])("should keep the device's today when %s", (_situation, taskNotesVaultTimeZone) => {
+    const gantt = ganttOnVault({ taskNotesVaultTimeZone });
 
     expect(gantt.todayAt('2026-12-09T10:30:00Z')).toBe(deviceClockAt('2026-12-09T10:30:00Z'));
   });

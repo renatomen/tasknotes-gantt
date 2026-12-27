@@ -62,36 +62,17 @@ describe("Tracked time follows TaskNotes' vault time zone", () => {
 });
 
 describe("Property events follow TaskNotes' vault time zone", () => {
-  it('should put a property event written as a time with an offset on the vault day', async () => {
+  it.each([
+    ['a time with an offset on the vault day', '2026-03-08T04:30:00Z', '2026-03-07'],
+    ['a time without an offset on its written day', '2026-03-08T00:30:00', '2026-03-08'],
+    ['a spaced time without an offset on its written day', '2026-03-08 00:30', '2026-03-08'],
+    ['a date on that date', '2026-03-08', '2026-03-08'],
+  ])('should show a property event written as %s', async (_writtenAs, starts, day) => {
     const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
 
-    gantt.notePropertyEvent({ starts: '2026-03-08T04:30:00Z' });
+    gantt.notePropertyEvent({ starts });
 
-    expect(await gantt.propertyEventDay()).toBe('2026-03-07');
-  });
-
-  it('should keep a property event written as a time without an offset on its written day', async () => {
-    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
-
-    gantt.notePropertyEvent({ starts: '2026-03-08T00:30:00' });
-
-    expect(await gantt.propertyEventDay()).toBe('2026-03-08');
-  });
-
-  it('should keep a property event written as a spaced time without an offset on its written day', async () => {
-    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
-
-    gantt.notePropertyEvent({ starts: '2026-03-08 00:30' });
-
-    expect(await gantt.propertyEventDay()).toBe('2026-03-08');
-  });
-
-  it('should keep a property event written as a date on that date', async () => {
-    const gantt = ganttOnVault({ taskNotesVaultTimeZone: 'Pacific/Pago_Pago' });
-
-    gantt.notePropertyEvent({ starts: '2026-03-08' });
-
-    expect(await gantt.propertyEventDay()).toBe('2026-03-08');
+    expect(await gantt.propertyEventDay()).toBe(day);
   });
 
   it("should keep a property event on the device's day when TaskNotes' time zone setting names no zone", async () => {
