@@ -4,6 +4,7 @@ import type {
   DatedEntry,
   DatedList,
   List,
+  Mistake,
   Preview,
   WorkingDays,
 } from './calendarEditorDriver';
@@ -33,11 +34,27 @@ export interface DaysInEditor extends ListInEditor {
 
 /** DSL for specs about editing a calendar, or a set of calendars, and previewing it. */
 export interface CalendarEditor {
+  /** The views the editor offers, in order, with "(open)" after the one it shows. */
+  views(): string[];
   preview(preview: Preview): Promise<void>;
+  /** Leaves a preview for the form. */
+  returnToForm(): Promise<void>;
+  rename(name: string): Promise<void>;
+  /** What the editor tells the user to fix, from top to bottom, such as "Name: Name cannot be empty". */
+  toFix(): string[];
   readonly nonWorkingDays: DaysInEditor;
   readonly events: DaysInEditor;
   readonly workingHours: ListInEditor;
+  /** Whether the editor offers a save, by its button and to the view around it. */
+  canBeSaved(): Promise<boolean>;
   save(): Promise<void>;
+  /** Starts a save that lasts until `finishSaving`. */
+  startSaving(): Promise<void>;
+  finishSaving(): Promise<void>;
+  /** Asks for a save without the Save button, whether or not one is on offer. */
+  askForSave(): Promise<void>;
+  /** How often the calendar's note was written since the editor opened. */
+  timesSaved(): number;
   /** Moves the year preview on by one year. */
   showNextYear(): Promise<void>;
   /** Adds a calendar that is in the vault to the set. */
@@ -69,11 +86,20 @@ const daysInEditor = (list: DatedList): DaysInEditor => ({
 });
 
 const openEditor: CalendarEditor = {
+  rename: editor.rename,
+  toFix: editor.readMistakes,
   nonWorkingDays: daysInEditor('nonWorkingDays'),
   events: daysInEditor('events'),
   workingHours: listInEditor('workingHours'),
+  canBeSaved: editor.readCanBeSaved,
   save: editor.save,
+  startSaving: editor.startSaving,
+  finishSaving: editor.finishSaving,
+  askForSave: editor.askForSave,
+  timesSaved: editor.readTimesSaved,
+  views: editor.readViews,
   preview: editor.openPreview,
+  returnToForm: editor.openForm,
   showNextYear: editor.showNextYear,
   addMember: editor.addMember,
   guidance: editor.readGuidance,
@@ -89,6 +115,12 @@ export async function editCalendar({
   events = [],
 }: Partial<Record<DatedList, DatedEntry[]>> = {}): Promise<CalendarEditor> {
   await editor.openCalendar('Monday to Friday', { nonWorkingDays, events });
+  return openEditor;
+}
+
+/** Opens a calendar, or a set of calendars, whose note has one mistake. */
+export async function editCalendarWith(mistake: Mistake): Promise<CalendarEditor> {
+  await editor.openCalendarWith(mistake);
   return openEditor;
 }
 

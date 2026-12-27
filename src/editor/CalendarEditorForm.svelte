@@ -98,7 +98,7 @@
   /** Whether a save would go through right now — the close guard disables its
       Save button otherwise, so an errored or mid-save form can't offer it. */
   export function canSave(): boolean {
-    return dirty && !hasErrors && !saving;
+    return readyToSave;
   }
   /** Whether a save is in flight — the close guard disables Discard while it is,
       since the already-started write can still land after the leaf unmounts, so
@@ -112,12 +112,18 @@
   const nameDirty = $derived(name.trim() !== nameBaseline);
   const dirty = $derived(isDirty(baseline, form) || nameDirty);
   const hasErrors = $derived(Object.keys(errors).length > 0 || nameError !== null);
+  const readyToSave = $derived(dirty && !hasErrors && !saving);
 
   // Preview tabs render the LIVE definition — parsed exactly as the chart does —
   // so unsaved edits reflect without a save. The derived is lazy: it only
   // evaluates while a preview tab is showing.
-  type Tab = 'edit' | 'week' | 'strip' | 'year';
-  let activeTab = $state<Tab>('edit');
+  const TABS = [
+    { id: 'edit', label: 'Edit' },
+    { id: 'week', label: 'Week' },
+    { id: 'strip', label: 'Gantt strip' },
+    { id: 'year', label: 'Year' },
+  ] as const;
+  let activeTab = $state<(typeof TABS)[number]['id']>('edit');
   let previewYear = $state(new Date().getFullYear());
   const definition = $derived(parseCalendarFrontmatter(frontmatterFromForm(form)));
   function stepYear(delta: number): void {
@@ -163,7 +169,7 @@
   });
 
   export async function save(): Promise<void> {
-    if (!dirty || hasErrors || saving) return;
+    if (!readyToSave) return;
     saving = true;
     // Snapshot what is being written BEFORE awaiting: edits made during a slow
     // save must not advance the baseline past them, or they would read as clean
@@ -212,6 +218,10 @@
   }
 </script>
 
+{#snippet fieldError(message: string | null | undefined)}
+  {#if message}<span class="og-cal-error">{message}</span>{/if}
+{/snippet}
+
 <div class="og-cal-form">
   {#if externalChanged && dirty}
     <div class="og-cal-notice" role="alert">
@@ -226,46 +236,24 @@
        Save and an unsaved-changes cue, so both stay reachable however far the
        form scrolls. A set's tabs render the union of its member calendars. -->
   <div class="og-cal-header">
-      <div class="og-cal-tabs" role="tablist">
+    <div class="og-cal-tabs" role="tablist">
+      {#each TABS as { id, label } (id)}
         <button
           type="button"
           role="tab"
           class="og-cal-tab"
-          class:og-cal-tab-active={activeTab === 'edit'}
-          aria-selected={activeTab === 'edit'}
-          onclick={() => (activeTab = 'edit')}
-        >Edit</button>
-        <button
-          type="button"
-          role="tab"
-          class="og-cal-tab"
-          class:og-cal-tab-active={activeTab === 'week'}
-          aria-selected={activeTab === 'week'}
-          onclick={() => (activeTab = 'week')}
-        >Week</button>
-        <button
-          type="button"
-          role="tab"
-          class="og-cal-tab"
-          class:og-cal-tab-active={activeTab === 'strip'}
-          aria-selected={activeTab === 'strip'}
-          onclick={() => (activeTab = 'strip')}
-        >Gantt strip</button>
-        <button
-          type="button"
-          role="tab"
-          class="og-cal-tab"
-          class:og-cal-tab-active={activeTab === 'year'}
-          aria-selected={activeTab === 'year'}
-          onclick={() => (activeTab = 'year')}
-        >Year</button>
-      </div>
+          class:og-cal-tab-active={activeTab === id}
+          aria-selected={activeTab === id}
+          onclick={() => (activeTab = id)}
+        >{label}</button>
+      {/each}
+    </div>
     <div class="og-cal-header-actions">
       {#if dirty}<span class="og-cal-unsaved">Unsaved changes</span>{/if}
       <button
         type="button"
         class="mod-cta"
-        disabled={!dirty || hasErrors || saving}
+        disabled={!readyToSave}
         onclick={save}
       >{saving ? 'Saving…' : 'Save'}</button>
     </div>
@@ -316,7 +304,7 @@
         placeholder="Calendar name"
         aria-label="Calendar name"
       />
-      {#if nameError}<span class="og-cal-error">{nameError}</span>{/if}
+      {@render fieldError(nameError)}
     </label>
 
     <label class="og-cal-field">
@@ -333,7 +321,7 @@
     <div class="og-cal-field">
       <span class="og-cal-label">Colour</span>
       <ColorField bind:value={form.color} />
-      {#if errors.color}<span class="og-cal-error">{errors.color}</span>{/if}
+      {@render fieldError(errors.color)}
     </div>
   </section>
 
@@ -344,14 +332,14 @@
       <div class="og-cal-field">
         <span class="og-cal-label">Working pattern</span>
         <WorkingPatternEditor bind:value={form.pattern} />
-        {#if errors.pattern}<span class="og-cal-error">{errors.pattern}</span>{/if}
+        {@render fieldError(errors.pattern)}
       </div>
 
       <label class="og-cal-field">
         <span class="og-cal-label">Anchor date</span>
         <input class="og-cal-control og-cal-narrow" type="date" bind:value={form.patternStart} />
         <small class="og-cal-hint">Only needed when the pattern repeats by interval or count.</small>
-        {#if errors.patternStart}<span class="og-cal-error">{errors.patternStart}</span>{/if}
+        {@render fieldError(errors.patternStart)}
       </label>
 
       <fieldset class="og-cal-field">
@@ -377,7 +365,7 @@
           class="og-cal-add"
           onclick={() => form.workingHours.push('09:00-17:00')}
         >+ Add hours</button>
-        {#if errors.workingHours}<span class="og-cal-error">{errors.workingHours}</span>{/if}
+        {@render fieldError(errors.workingHours)}
       </fieldset>
 
       <label class="og-cal-field">
@@ -393,7 +381,7 @@
           {#if timezoneOffset}Currently {timezoneOffset} · {/if}Recorded now; honoured once hour-level
           scheduling ships.
         </small>
-        {#if errors.timezone}<span class="og-cal-error">{errors.timezone}</span>{/if}
+        {@render fieldError(errors.timezone)}
       </label>
     </section>
 
@@ -402,7 +390,7 @@
 
       <DatedEntryList bind:entries={form.nonWorking} label="Non-working days" entryName="non-working day" />
       <DatedEntryList bind:entries={form.events} label="Events" entryName="event" canBeMarker />
-      {#if errors.dates}<span class="og-cal-error">{errors.dates}</span>{/if}
+      {@render fieldError(errors.dates)}
 
       {#if form.availabilityRaw !== undefined}
         <div class="og-cal-readonly">
@@ -434,7 +422,7 @@
         <button type="button" class="og-cal-add" onclick={() => form.members.push('')}>
           + Add member
         </button>
-        {#if errors.members}<span class="og-cal-error">{errors.members}</span>{/if}
+        {@render fieldError(errors.members)}
       </fieldset>
     </section>
   {/if}

@@ -40,6 +40,7 @@ const THEME = {
   '--color-red': 'red',
   '--color-blue': 'blue',
   '--color-yellow': 'yellow',
+  '--interactive-accent': 'purple',
   '--text-normal': 'black',
   '--text-muted': 'dimgrey',
   '--text-faint': 'darkgrey',
@@ -49,6 +50,23 @@ const calendarNote = (workingDays: WorkingDays): Record<string, unknown> => ({
   tngantt: 'calendar',
   pattern: PATTERNS[workingDays],
 });
+
+/** What a note says when it has each mistake. */
+const MISTAKES = {
+  'an unknown colour': { tngantt: 'calendar', color: 'blurple' },
+  'a pattern that does not say how often it repeats': { tngantt: 'calendar', pattern: 'BYDAY=MO' },
+  'a pattern of every second week without its first week': {
+    tngantt: 'calendar',
+    pattern: 'FREQ=WEEKLY;INTERVAL=2',
+  },
+  'working hours that end before they start': {
+    tngantt: 'calendar',
+    working_hours: ['17:00-09:00'],
+  },
+  'an unknown timezone': { tngantt: 'calendar', timezone: 'Mars/Olympus' },
+  'a member that is not a link': { tngantt: 'calendar-set', calendars: ['Auckland'] },
+};
+export type Mistake = keyof typeof MISTAKES;
 
 /** An entry of a list of dates: one day, or a period that only the note itself can change. */
 export type DatedEntry =
@@ -84,6 +102,27 @@ let lookups: string[] = [];
 /** What the note of the open editor says. */
 let note: Record<string, unknown> = {};
 
+/** How often the vault finished writing the note of the open editor. */
+let timesSaved = 0;
+
+/** Settles once the vault can finish writing a note. */
+let vaultReady = Promise.resolve();
+let makeVaultReady = (): void => {};
+
+let isWriting = false;
+
+async function writeNote(changes: Record<string, unknown>): Promise<void> {
+  expect(isWriting, 'the note should not be written again during a write').toBe(false);
+  isWriting = true;
+  await vaultReady;
+  Object.assign(note, changes);
+  timesSaved += 1;
+  isWriting = false;
+}
+
+/** What the open editor offers the view around it, which asks a user who closes it what to do. */
+let form: Pick<ReturnType<typeof CalendarEditorForm>, 'canSave' | 'save'>;
+
 function addToVault(name: string, workingDays: WorkingDays): void {
   vault.set(linkTo(name), { name, workingDays });
 }
@@ -97,17 +136,18 @@ async function openNote(
   vault = new Map();
   lookups = [];
   note = { ...frontmatter };
+  timesSaved = 0;
+  vaultReady = Promise.resolve();
+  isWriting = false;
   for (const [name, colour] of Object.entries(THEME)) {
     document.documentElement.style.setProperty(name, colour);
   }
   for (const [name, workingDays] of Object.entries(calendars)) addToVault(name, workingDays);
-  await render(CalendarEditorForm, {
+  const { component } = await render(CalendarEditorForm, {
     props: {
       initial: formFromFrontmatter(frontmatter),
       initialName: 'Team',
-      onSave: async (changes) => {
-        Object.assign(note, changes);
-      },
+      onSave: writeNote,
       resolveMember: (link: string) =>
         classifyMember(link, (target) => {
           const calendar = vault.get(target);
@@ -117,6 +157,7 @@ async function openNote(
         }),
     },
   });
+  form = component;
   await expect.element(tabNamed('Edit')).toBeVisible();
 }
 
@@ -132,6 +173,8 @@ export async function openCalendar(
   });
 }
 
+export const openCalendarWith = (mistake: Mistake): Promise<void> => openNote(MISTAKES[mistake]);
+
 export async function openCalendarSet(
   members: Readonly<Record<string, WorkingDays>>,
   brokenLinks: readonly string[]
@@ -140,14 +183,64 @@ export async function openCalendarSet(
   await openNote({ tngantt: 'calendar-set', calendars: links }, members);
 }
 
+const nameField = (): Locator => page.getByPlaceholder('Calendar name');
+
+export const rename = (name: string): Promise<void> => fillIn(nameField(), name);
+
+async function openTab(name: string): Promise<void> {
+  const tab = tabNamed(name);
+  await tab.click();
+  await expect.element(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+export async function openForm(): Promise<void> {
+  await openTab('Edit');
+  await expect.element(nameField()).toBeVisible();
+}
+
 export async function openPreview(preview: Preview): Promise<void> {
   const { tab, drawing } = PREVIEWS[preview];
-  const tabButton = tabNamed(tab);
-  await tabButton.click();
-  await expect.element(tabButton).toHaveAttribute('aria-selected', 'true');
+  await openTab(tab);
   const shown = [drawing, GUIDANCE].filter((part) => document.querySelector(part) !== null);
   expect(shown, `the ${preview} preview should show either a drawing or guidance`).toHaveLength(1);
 }
+
+/** What only one view of a calendar shows, by the name of its tab. */
+const CONTENTS: Record<string, string> = {
+  Edit: '.og-cal-group',
+  ...Object.fromEntries(Object.values(PREVIEWS).map(({ tab, drawing }) => [tab, drawing])),
+};
+
+function isUnderlined(tab: Element): boolean {
+  const { borderBottomWidth, borderBottomColor } = getComputedStyle(tab);
+  const [, , , opacity] = pixelOf(borderBottomColor);
+  return parseFloat(borderBottomWidth) > 0 && opacity > 0;
+}
+
+const isAnnounced = (tab: Element): boolean => tab.getAttribute('aria-selected') === 'true';
+
+const shows = (content: string): boolean =>
+  Array.from(document.querySelectorAll(content)).some(isSeen);
+
+/**
+ * A view is open when its content shows, its tab is underlined and the tab is announced as selected.
+ * Every preview gives the same guidance, so guidance counts as the content of the announced one.
+ */
+export const readViews = (): string[] =>
+  page
+    .getByRole('tab')
+    .elements()
+    .map((tab) => {
+      const name = tab.textContent?.trim() ?? '';
+      const isGuiding = name !== 'Edit' && isAnnounced(tab) && shows(GUIDANCE);
+      const isShown = shows(CONTENTS[name]!) || isGuiding;
+      const signs = { underlined: isUnderlined(tab), announced: isAnnounced(tab) };
+      expect(signs, `the tab of ${name} should tell whether that view shows`).toEqual({
+        underlined: isShown,
+        announced: isShown,
+      });
+      return isShown ? `${name} (open)` : name;
+    });
 
 const shownYear = (): Locator => page.getByText(/^\d{4}$/);
 
@@ -283,17 +376,74 @@ export function readMarkerChoices(list: DatedList): number {
   return markerBoxesOf(list).elements().length;
 }
 
-export async function save(): Promise<void> {
-  const button = page.getByRole('button', { name: 'Save', exact: true });
-  await button.click();
+const saveButton = (): Locator => page.getByRole('button', { name: /^(Save|Saving…)$/ });
+
+async function expectNoSaveUnderWay(): Promise<void> {
+  await expect.element(saveButton()).toHaveTextContent(/^\s*Save\s*$/);
+}
+
+async function expectSaved(): Promise<void> {
+  await expectNoSaveUnderWay();
   await expect.element(page.getByText('Unsaved changes')).not.toBeInTheDocument();
 }
+
+export async function save(): Promise<void> {
+  await saveButton().click();
+  await expectSaved();
+}
+
+export async function startSaving(): Promise<void> {
+  await expectNoSaveUnderWay();
+  vaultReady = new Promise((resolve) => {
+    makeVaultReady = resolve;
+  });
+  await saveButton().click();
+  await expect.element(saveButton()).toHaveTextContent('Saving…');
+}
+
+export async function finishSaving(): Promise<void> {
+  makeVaultReady();
+  await expectSaved();
+}
+
+export const askForSave = (): Promise<void> => form.save();
+
+export async function readCanBeSaved(): Promise<boolean> {
+  const offeredToView = form.canSave();
+  await expect
+    .poll(() => saveButton().element().matches(':enabled'), {
+      message: 'the Save button should offer a save exactly when the view around it is offered one',
+    })
+    .toBe(offeredToView);
+  return offeredToView;
+}
+
+export const readTimesSaved = (): number => timesSaved;
 
 export const readNote = (list: DatedList): DatedEntry[] =>
   (note[LISTS[list].key] as Record<string, unknown>[]).map(fromNote);
 
 const isSeen = (part: Element): boolean =>
   part.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+
+const REQUEST_TO_FIX = '.og-cal-header-error';
+
+/** What the user sees flagged: the name of the field, or of the section when more fields share the message. */
+export function readMistakes(): string[] {
+  expect(isAnnounced(tabNamed('Edit').element()), 'only the form explains mistakes, so it should be open').toBe(true);
+  const messages = Array.from(document.querySelectorAll('.og-cal-error')).filter(isSeen);
+  const mistakes = messages.filter((message) => !message.matches(REQUEST_TO_FIX));
+  const asksForFixes = mistakes.length < messages.length;
+  expect(asksForFixes, 'the editor should ask for fixes exactly when it explains a mistake').toBe(
+    mistakes.length > 0
+  );
+  return mistakes.map((message) => {
+    const place =
+      message.closest('.og-cal-field')?.querySelector('.og-cal-label') ??
+      message.closest('.og-cal-group')?.querySelector('.og-cal-group-title');
+    return `${place?.textContent?.trim() ?? 'Outside every section'}: ${message.textContent?.trim()}`;
+  });
+}
 
 /** Each entry the user sees, in order: the date and name of a day, or what stands in for a period. */
 export const readEntries = (list: DatedList): string[] =>
