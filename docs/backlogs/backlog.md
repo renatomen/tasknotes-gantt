@@ -3183,3 +3183,18 @@ review of the pull request that made the list a component (a P2).
 
 To fix it, give the three components one shared source for these styles, which ends
 the drift. The Marker choice and the narrow-screen layout still need a spec then.
+
+### P3 — The calendar days specs see less than a user does (2026-12-28)
+
+`test/probe/calendarEditorDriver.ts` reads the editor for the specs in
+`test/probe/calendar-editor-days.probe.ts`. It has two known limits, both found by the
+cross-model review of the pull request that made the list a component (two P2s):
+
+- It names a day by its date, so a spec cannot act on one of two days that share a
+  date, which a calendar allows. The driver fails such a spec with a message; it
+  does not pick one of the days.
+- It measures the Marker choice by its label. A checkbox moved out of its label by
+  CSS alone would still count as in line.
+
+If a spec needs two days on one date, name a day by its date and name. If the Marker
+choice gets styles of its own, measure the checkbox as well as the label.
