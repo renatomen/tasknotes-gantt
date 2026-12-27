@@ -37,6 +37,17 @@ describe('Previews in the calendar editor', () => {
     expect(editor.guidance()).toEqual([]);
   });
 
+  test.each(['week', 'Gantt strip', 'year'] as const)(
+    'the %s preview of a single calendar should ask for no calendars',
+    async (preview) => {
+      const editor = editCalendar();
+
+      await editor.preview(preview);
+
+      expect(editor.guidance()).toEqual([]);
+    },
+  );
+
   test.each(['week', 'Gantt strip'] as const)(
     'the %s preview of a set should explain its colours, conflicts included',
     async (preview) => {
