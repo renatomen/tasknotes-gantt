@@ -378,7 +378,12 @@ export function readMarkerChoices(list: DatedList): number {
 
 const saveButton = (): Locator => page.getByRole('button', { name: /^(Save|Saving…)$/ });
 
+async function expectNoSaveUnderWay(): Promise<void> {
+  await expect.element(saveButton()).toHaveTextContent(/^\s*Save\s*$/);
+}
+
 async function expectSaved(): Promise<void> {
+  await expectNoSaveUnderWay();
   await expect.element(page.getByText('Unsaved changes')).not.toBeInTheDocument();
 }
 
@@ -388,6 +393,7 @@ export async function save(): Promise<void> {
 }
 
 export async function startSaving(): Promise<void> {
+  await expectNoSaveUnderWay();
   vaultReady = new Promise((resolve) => {
     makeVaultReady = resolve;
   });
