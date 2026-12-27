@@ -10,31 +10,30 @@ import { takeFirst } from './takeFirst.mjs';
 
 export const LIMIT = 15;
 
-const highestFirst = (code) => [...code].sort((one, other) => other.score - one.score);
-
-/** Pairs each piece of code with its earlier self, highest first, and returns what is left without one. */
-function pairUp(before, after, identityOf) {
-  const unpaired = highestFirst(before);
-  const earlierSelfOf = (code) => takeFirst(unpaired, (earlier) => identityOf(earlier) === identityOf(code));
-  const paired = highestFirst(after).map((code) => ({ ...code, was: earlierSelfOf(code)?.score }));
-  return {
-    known: paired.filter(({ was }) => was !== undefined),
-    unknown: paired.filter(({ was }) => was === undefined),
-    gone: unpaired,
-  };
-}
-
 /**
- * Gives each piece of code the score it had before. Its own file comes first,
- * and only what is left on both sides can have moved, so code made simpler in
- * one file never makes up for its namesake in another. Moved code has kept its
- * shape: every template has the same name, so the name alone would let a removed
- * one make room for any other.
+ * How to recognise a piece of code after a change, the surest way first.
+ * Unchanged code comes first, so namesakes in one file may change places, and
+ * the namesakes left over are taken in the order they are written. A piece has
+ * moved only when its decisions came along: every template has the same name, so
+ * by name alone a removed one would make room for any other.
  */
+const SAME_CODE = [
+  ({ file, name, decisions }) => [file, name, decisions].join('\0'),
+  ({ file, name }) => [file, name].join('\0'),
+  ({ name, decisions }) => [name, decisions].join('\0'),
+];
+
+/** Gives each piece of code the score it had before. Each earlier piece answers for one piece at most. */
 function withEarlierScore(before, after) {
-  const inItsFile = pairUp(before, after, ({ file, name }) => `${file}\0${name}`);
-  const moved = pairUp(inItsFile.gone, inItsFile.unknown, ({ name, shape }) => `${name}\0${shape}`);
-  return [...inItsFile.known, ...moved.known, ...moved.unknown];
+  const unclaimed = [...before];
+  const scoreBefore = new Map();
+  for (const identityOf of SAME_CODE) {
+    for (const code of after.filter((piece) => !scoreBefore.has(piece))) {
+      const earlier = takeFirst(unclaimed, (piece) => identityOf(piece) === identityOf(code));
+      if (earlier) scoreBefore.set(code, earlier.score);
+    }
+  }
+  return after.map((code) => ({ ...code, was: scoreBefore.get(code) }));
 }
 
 /**

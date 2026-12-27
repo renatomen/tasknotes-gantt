@@ -24,6 +24,8 @@ interface Code {
   file: string;
   name?: string;
   complexity: number;
+  /** What its decisions are about, so that code can differ and still be as complex. */
+  decidesOn: string;
   /** A function written inside this one. */
   inner?: Code;
 }
@@ -35,9 +37,11 @@ interface Change {
 
 type Details = Partial<Omit<Code, 'kind'>>;
 
-const aFunction = (details: Details = {}): Code => ({ kind: 'function', file: 'src/bars.ts', name: 'drawBars', complexity: 1, ...details });
-const aTemplate = (details: Details = {}): Code => ({ kind: 'template', file: 'src/Legend.svelte', complexity: 1, ...details });
-const topLevelCode = (details: Details = {}): Code => ({ kind: 'top-level code', file: 'scripts/measure.mjs', complexity: 1, ...details });
+const A_SIMPLE_DECISION = { complexity: 1, decidesOn: 'ready' };
+
+const aFunction = (details: Details = {}): Code => ({ kind: 'function', file: 'src/bars.ts', name: 'drawBars', ...A_SIMPLE_DECISION, ...details });
+const aTemplate = (details: Details = {}): Code => ({ kind: 'template', file: 'src/Legend.svelte', ...A_SIMPLE_DECISION, ...details });
+const topLevelCode = (details: Details = {}): Code => ({ kind: 'top-level code', file: 'scripts/measure.mjs', ...A_SIMPLE_DECISION, ...details });
 
 const codeOfEachKind = (details: Details) => [topLevelCode(details), aTemplate(details), aFunction(details)];
 const codeOfEachKindInOtherFiles = (details: Details) => [
@@ -91,6 +95,15 @@ describe('Complexity limit', () => {
     const lessTangled = aFunction({ name: 'draw', complexity: LIMIT + 1 });
 
     expect(verdictOn(taking([tangled, lessTangled], [lessTangled, tangled]))).toBe('accepted');
+  });
+
+  it('should not let one function made simpler make up for its namesake in the same file', () => {
+    const barAndLabelAt = (bar: number, label: number) => [
+      aFunction({ name: 'draw', complexity: bar, decidesOn: 'bar' }),
+      aFunction({ name: 'draw', complexity: label, decidesOn: 'label' }),
+    ];
+
+    expect(verdictOn(taking(barAndLabelAt(LIMIT + 5, 1), barAndLabelAt(1, LIMIT + 1)))).toBe('refused');
   });
 
   it('should refuse code over the limit that gets worse as it moves', () => {
@@ -193,8 +206,8 @@ describe('Complexity check of a pull request', () => {
   });
 
   it('should not let removed code make room for other code in another file', () => {
-    const removed = codeOfEachKind({ complexity: LIMIT + 5 });
-    const added = codeOfEachKindInOtherFiles({ complexity: LIMIT + 1 });
+    const removed = codeOfEachKind({ complexity: LIMIT + 1, decidesOn: 'drawn' });
+    const added = codeOfEachKindInOtherFiles({ complexity: LIMIT + 1, decidesOn: 'saved' });
 
     expect(reasonsAskedByTheCheckOn(aPullRequest(taking(removed, added)))).toEqual(added.map((code) => reasonFor(code, '')));
   });
@@ -244,23 +257,28 @@ function writtenReason(code: Code, because: string): string {
 const rule = {
   judge({ before, after }: Change, description: string): { verdict: Verdict; asksFor: string[] } {
     const scored = (codebase: Code[]) =>
-      codebase.map((code) => ({ file: code.file, name: labelOf(code), score: code.complexity, shape: 'if '.repeat(code.complexity) }));
+      codebase.map((code) => ({
+        file: code.file,
+        name: labelOf(code),
+        score: code.complexity,
+        decisions: decisions(code.complexity, code.decidesOn),
+      }));
     const unexplained = unexplainedRises({ before: scored(before), after: scored(after) }, description);
     return { verdict: unexplained.length > 0 ? 'refused' : 'accepted', asksFor: unexplained.map(reasonLineOf) };
   },
 };
 
 /** Each adds exactly one to a score. An `if` would add two in an inner function, so that one gets `&&`. */
-const decisions = (count: number) => 'if (ready) go();\n'.repeat(count);
-const innerDecisions = (count: number) => 'go(ready && steady);\n'.repeat(count);
+const decisions = (count: number, about: string) => `if (${about}) go();\n`.repeat(count);
+const innerDecisions = (count: number, about: string) => `go(${about} && steady);\n`.repeat(count);
 
-const functionOf = (name: string | undefined, body: string) => `function ${name}(ready, steady, go) {\n${body}}\n`;
-const innerFunctionOf = (inner?: Code) => (inner ? functionOf(inner.name, innerDecisions(inner.complexity)) : '');
+const functionOf = (name: string | undefined, body: string) => `function ${name}() {\n${body}}\n`;
+const innerFunctionOf = (inner?: Code) => (inner ? functionOf(inner.name, innerDecisions(inner.complexity, inner.decidesOn)) : '');
 
 const sourceOf: Record<Kind, (code: Code) => string> = {
-  function: ({ name, complexity, inner }) => functionOf(name, decisions(complexity) + innerFunctionOf(inner)),
-  'top-level code': ({ complexity }) => decisions(complexity),
-  template: ({ complexity }) => '{#if ready}<p>Ready</p>{/if}\n'.repeat(complexity),
+  function: ({ name, complexity, decidesOn, inner }) => functionOf(name, decisions(complexity, decidesOn) + innerFunctionOf(inner)),
+  'top-level code': ({ complexity, decidesOn }) => decisions(complexity, decidesOn),
+  template: ({ complexity, decidesOn }) => `{#if ${decidesOn}}<p>Ready</p>{/if}\n`.repeat(complexity),
 };
 
 /** Runs the check as CI does, on real code in a real repository, so it scores the code itself. */
@@ -282,9 +300,10 @@ const command = {
     const { status, output } = pullRequestRepository.runCheck('scripts/check-complexity.mjs', pullRequest, {
       PR_DESCRIPTION: description,
     });
-    const refused = output.includes('::error::');
-    if (refused !== (status !== 0)) throw new Error(`the check ended with ${status}, which is not what it says: ${output}`);
+    const refused = status !== 0;
     const asksFor = output.split('\n').filter((line) => line.startsWith('- `'));
+    const saysItRefuses = output.includes('::error::') || asksFor.length > 0;
+    if (refused !== saysItRefuses) throw new Error(`the check ended with ${status}, which is not what it says: ${output}`);
     const refusal = asksFor.length > 0 ? 'refused' : 'refused as unreadable';
     return { verdict: refused ? refusal : 'accepted', asksFor };
   },

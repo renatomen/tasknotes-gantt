@@ -15,9 +15,9 @@ import * as svelteParser from 'svelte-eslint-parser';
 
 /**
  * A function's name is in backticks, so no function is taken for a template. The
- * shape is what adds to the score, in order. It stays the same when code moves
- * and only its imports change.
- * @typedef {{file:string, name:string, score:number, shape:string}} ScoredCode
+ * decisions are the lines that add to the score, in order. They stay the same when
+ * code moves and only its imports or its indentation change.
+ * @typedef {{file:string, name:string, score:number, decisions:string}} ScoredCode
  */
 
 const PARSER_OPTIONS = { ecmaVersion: 2022, sourceType: 'module', range: true, loc: true };
@@ -29,7 +29,7 @@ function parse(path, content) {
     : tsParser.parseForESLint(content, options);
 }
 
-const shapeOf = ({ increments }) => increments.map(({ construct, amount }) => `${construct} ${amount}`).join(', ');
+const decisionsOf = ({ increments }, lines) => increments.map(({ loc }) => lines[loc.start.line - 1].trim()).join('\n');
 
 /** Tests are left out: their ATDD review judges how easy they are to follow. */
 const isTest = (path) => path.startsWith('test/') || path.endsWith('.test.ts');
@@ -45,7 +45,8 @@ export const isScored = (path) => /\.([cm]?[jt]sx?|svelte)$/.test(path) && !isTe
 export function scoredCodeOf({ path, content }) {
   const { ast, scopeManager } = parse(path, content);
   const { functions, topLevel, template } = score(ast, content, { scopeManager });
-  const scored = (name, entry) => ({ file: path, name, score: entry.score, shape: shapeOf(entry) });
+  const lines = content.split('\n');
+  const scored = (name, entry) => ({ file: path, name, score: entry.score, decisions: decisionsOf(entry, lines) });
   const outermost = functions.filter(({ parent }) => parent === null);
   return [
     ...outermost.map((root) => scored(`\`${root.name}\``, root)),
