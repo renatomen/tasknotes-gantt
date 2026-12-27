@@ -32,7 +32,7 @@ describe("moving a recurring task on the Gantt under TaskNotes' vault time zone"
       scheduledAt: "2026-03-11T11:00:00Z",
       vaultTimeZone: "Etc/GMT+12",
     });
-    await gantt.moveTheTaskByDays(-1);
+    await gantt.moveTheTaskOffItsOccurrenceByDays(-1);
 
     await gantt.moveTheTaskByDays(1);
 

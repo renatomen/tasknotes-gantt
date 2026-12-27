@@ -16,6 +16,8 @@ export interface GanttWithTimedRecurringTask {
    * shifted by `days`.
    */
   moveTheTaskByDays(days: number): Promise<void>;
+  /** Moves the task likewise, and fails unless TaskNotes recorded the occurrence it was moved from. */
+  moveTheTaskOffItsOccurrenceByDays(days: number): Promise<void>;
   /**
    * The occurrence TaskNotes held as moved when the last move landed (read
    * now when no move was made), or null when it recorded no move.
@@ -58,12 +60,20 @@ export async function openGanttWithTimedRecurringTask(task: TimedRecurringTask):
   let heldAt = task.scheduledAt;
   let vaultDay = vaultDayOf(task.scheduledAt, zone);
   let movedFromWhenLanded: string | null | undefined;
+  const moveTheTaskByDays = async (days: number): Promise<void> => {
+    const landsOn = dayShiftedBy(vaultDay, days);
+    movedFromWhenLanded = await driver.moveTaskByDays(days, { from: heldAt, landsOn });
+    heldAt = landsOn;
+    vaultDay = landsOn;
+  };
   return {
-    moveTheTaskByDays: async (days) => {
-      const landsOn = dayShiftedBy(vaultDay, days);
-      movedFromWhenLanded = await driver.moveTaskByDays(days, { from: heldAt, landsOn });
-      heldAt = landsOn;
-      vaultDay = landsOn;
+    moveTheTaskByDays,
+    moveTheTaskOffItsOccurrenceByDays: async (days) => {
+      const occurrence = vaultDay;
+      await moveTheTaskByDays(days);
+      if (movedFromWhenLanded !== occurrence) {
+        throw new Error(`TaskNotes recorded the task as moved from ${movedFromWhenLanded}, not from ${occurrence}`);
+      }
     },
     occurrenceRecordedAsMoved: async () =>
       movedFromWhenLanded === undefined ? driver.readOccurrenceRecordedAsMoved() : movedFromWhenLanded,
