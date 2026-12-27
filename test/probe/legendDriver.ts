@@ -115,6 +115,12 @@ export async function pressOnChosenSide(key: string): Promise<void> {
 export function readPlace(): LegendLayout {
   const view = gantt.getBoundingClientRect();
   const legend = panel().element().getBoundingClientRect();
+  const isInside =
+    legend.left >= view.left &&
+    legend.right <= view.right &&
+    legend.top >= view.top &&
+    legend.bottom <= view.bottom;
+  expect(isInside, 'the whole legend should be inside the chart').toBe(true);
   const places: Record<LegendLayout, boolean> = {
     right: legend.left > view.left + view.width / 2,
     bottom: legend.top > view.top + view.height / 2,
