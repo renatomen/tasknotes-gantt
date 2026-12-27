@@ -26,6 +26,7 @@ const OCCURRENCE_NOTE_MENU_ITEM = ".menu .menu-item:has(svg.lucide-file-plus)";
 const LOAD_TIMEOUT_MS = 90000;
 const SETTLE_TIMEOUT_MS = 15000;
 const MS_PER_DAY = 86_400_000;
+const MS_PER_MINUTE = 60_000;
 
 function occurrenceSelector(day: string): string {
   return `.og-bases-gantt .wx-bar[data-id$="${RECURRING_TASK}"] .og-instance[data-og-instance="${day}"]`;
@@ -215,4 +216,13 @@ export function isWestOfDevice(zone: string, day: string): boolean {
     return Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"));
   };
   return wallClockIn(zone) < wallClockIn(undefined);
+}
+
+/** Whether `day` has already started in `zone` in the last minute before it starts in UTC. */
+export function startsBeforeUtc(zone: string, day: string): boolean {
+  const utcMidnight = new Date(`${day}T00:00:00Z`);
+  const lastMinuteBefore = new Date(utcMidnight.getTime() - MS_PER_MINUTE);
+  const dayIn = (timeZone: string, instant: Date): string =>
+    new Intl.DateTimeFormat("en-CA", { timeZone }).format(instant);
+  return dayIn(zone, lastMinuteBefore) === dayIn("UTC", utcMidnight);
 }
