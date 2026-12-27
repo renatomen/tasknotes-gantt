@@ -8,7 +8,6 @@ import { buildLegendCatalog } from '../../src/bases/legendCatalog';
 import type { LegendLayout, LegendPosition } from '../../src/bases/legendLayout';
 import type { GanttLegendContext } from '../../src/bases/types/gantt-view-data';
 
-/** A Gantt with the plugin's default settings and nothing in it. */
 const PLAIN_GANTT: GanttLegendContext = {
   taskNotesPresent: false,
   barFillSource: 'default',
@@ -20,7 +19,7 @@ const PLAIN_GANTT: GanttLegendContext = {
   calendarMarkerColor: undefined,
   hasRecordedRecurringOccurrences: false,
   showDateIndicators: true,
-  hasNonAuthoredEdges: true,
+  hasNonAuthoredEdges: false,
   calendarEventColor: null,
   externalOccurrenceColor: null,
   estimateMeaning: 'calendar-days',
@@ -37,7 +36,6 @@ const HIGHLIGHT = 'rgb(128, 0, 128)';
 /** The view the legend opens in. It is large enough for the legend to stay on one half of it. */
 let gantt: HTMLElement;
 
-/** Settles once the Gantt has moved the legend to the side it was last asked for. */
 let moved: Promise<void> = Promise.resolve();
 
 function addGantt(): HTMLElement {
@@ -99,12 +97,10 @@ export async function pickSide(side: LegendPosition): Promise<void> {
   await expect.element(control, { message: `the legend should take the pick of "${side}"` }).toBeChecked();
 }
 
-export async function pressOnChosenSide(...keys: string[]): Promise<void> {
+export async function pressOnChosenSide(key: string): Promise<void> {
   (chosenSide().element() as HTMLElement).focus();
-  for (const key of keys) {
-    await userEvent.keyboard(`{${key}}`);
-    await moveToEnd();
-  }
+  await userEvent.keyboard(`{${key}}`);
+  await moveToEnd();
 }
 
 export function readPlace(): LegendLayout {

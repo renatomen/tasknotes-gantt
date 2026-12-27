@@ -6,8 +6,8 @@ export interface Legend {
   /** The sides the user can move the legend to, with "(chosen)" after the one in use. */
   sidesOffered(): string[];
   pick(side: LegendPosition): Promise<void>;
-  /** Presses keys one after the other, starting on the chosen side. */
-  pressOnChosenSide(...keys: string[]): Promise<void>;
+  /** Presses a key while the chosen side has the focus. */
+  pressOnChosenSide(key: string): Promise<void>;
   /** Where the user sees the legend. */
   place(): LegendLayout;
   /** The name of the control the next key goes to. */

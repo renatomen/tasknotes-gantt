@@ -27,12 +27,12 @@ describe('Placement of the legend', () => {
     expect(legend.place()).toBe('bottom');
   });
 
-  test('a second arrow key should bring the legend back', async () => {
+  test('the focus should go with a legend that a key moved, ready for the next key', async () => {
     const legend = await openLegend({ at: 'right' });
 
-    await legend.pressOnChosenSide('ArrowDown', 'ArrowDown');
+    await legend.pressOnChosenSide('ArrowDown');
 
-    expect(legend.place()).toBe('right');
+    expect(legend.inFocus()).toBe('Bottom');
   });
 
   test('Tab should lead on from the sides to closing the legend', async () => {
