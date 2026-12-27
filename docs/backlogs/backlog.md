@@ -2386,12 +2386,12 @@ breaks the everyday path.
 
 - **Layer-1 acknowledgements are recorded clean-shaped in practice.** The
   receipts script parses `--acknowledged <digest>` generically for any layer,
-  and the start-up text asks for it when a P2 stays open, but no wrapper
-  computes a layer-1 digest and the hook's printed remediation omits the flag —
-  so an accepted layer-1 finding can still be recorded as what
+  and the start-up text and the hook's refusal both give that form for a P2
+  left open, but no wrapper computes a layer-1 digest or checks that the flag
+  was used — so an accepted layer-1 finding can still be recorded as what
   `acknowledgedFindings()` reads as clean, and later pushes will not announce
-  it. In practice layer-1 findings have been fixed, not acknowledged. Fix belongs to any future scheduled gate work, not a side
-  quest.
+  it. In practice layer-1 findings have been fixed, not acknowledged. Fix
+  belongs to any future scheduled gate work, not a side quest.
 - **The peer wrapper's `[out-file]` accepts unprotected in-repo paths.** Only
   three root-level gitignore patterns guard review outputs; a legal path like
   `notes/codex.md` could be staged by a bulk add and then wedge later reviews

@@ -457,6 +457,12 @@ function reportAcceptedFindings(accepted) {
   }
 }
 
+/** Two commands, because the first one alone would record an open P2 as a clean review. */
+function ownReviewCommands(layer) {
+  const command = `node scripts/check-review-receipts.mjs record ${layer} <reviewed-sha>`;
+  return `  ${command}\n  with a P2 left open: ${command} --acknowledged <sha256 of the review>`;
+}
+
 function refuseMissingReceipts(verdict) {
   const missingLayers = new Set();
   for (const [sha, missing] of Object.entries(verdict.missingBySha)) {
@@ -467,7 +473,7 @@ function refuseMissingReceipts(verdict) {
   for (const layer of missingLayers) {
     // Never print a bare `record cross-model-peer`: that is the hand-stamp this
     // gate exists to prevent, and advertising it is how it kept happening.
-    console.error(layer === PEER_LAYER ? `  ${PEER_WRAPPER}` : `  node scripts/check-review-receipts.mjs record ${layer}`);
+    console.error(layer === PEER_LAYER ? `  ${PEER_WRAPPER}` : ownReviewCommands(layer));
   }
   process.exit(1);
 }
