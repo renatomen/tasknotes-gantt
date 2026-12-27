@@ -23,6 +23,8 @@ export interface DaysInEditor extends ListInEditor {
   canHaveMarkers(): boolean;
   /** What the editor shows for each entry: "2026-04-14 Release", or why it can't be edited here. */
   shown(): string[];
+  /** What breaks the table of days, such as "Remove of 2026-04-03 is on another line". */
+  outOfLine(): string[];
   /** The entries in the calendar's note, as of the last save. */
   saved(): DatedEntry[];
 }
@@ -59,6 +61,7 @@ const daysInEditor = (list: DatedList): DaysInEditor => ({
   makeMarker: (date) => editor.makeMarker(list, date),
   canHaveMarkers: () => editor.readMarkerChoices(list) > 0,
   shown: () => editor.readEntries(list),
+  outOfLine: () => editor.readOutOfLine(list),
   saved: () => editor.readNote(list),
 });
 

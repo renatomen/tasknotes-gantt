@@ -82,6 +82,17 @@ describe('Non-working days and events in the calendar editor', () => {
     }
   );
 
+  test.each(LISTS)('the %s should line up like the rows of a table', async (_, list) => {
+    const editor = await editCalendar({
+      [list]: [
+        { date: '2026-04-03', name: 'Good Friday' },
+        { date: '2026-12-25', name: 'Christmas' },
+      ],
+    });
+
+    expect(editor[list].outOfLine()).toEqual([]);
+  });
+
   test.each(LISTS)('the %s should look like the other lists of the form', async (_, list) => {
     const editor = await editCalendar({ [list]: [{ date: '2026-12-25', name: 'Christmas' }] });
 

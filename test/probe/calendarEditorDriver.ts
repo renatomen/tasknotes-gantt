@@ -284,9 +284,40 @@ export const readEntries = (list: DatedList): string[] =>
     return date && name ? `${date.value} ${name.value}` : (row.textContent?.trim() ?? '');
   });
 
+/** What the user sees of a day, from left to right. Only an event has a choice to be a marker. */
+function partsOf(list: DatedList, position: number): Record<string, Element> {
+  const remove = listNamed(list).getByRole('button', { name: `Remove ${LISTS[list].entry}` });
+  const marker = markerBoxesOf(list).elements()[position];
+  return {
+    Date: dateFieldsOf(list)[position]!,
+    Name: nameFieldsOf(list).nth(position).element(),
+    ...(marker && { Marker: marker }),
+    Remove: remove.nth(position).element(),
+  };
+}
+
+/** The parts of the days that are not beside the date, or not below the same part of the first day. */
+export function readOutOfLine(list: DatedList): string[] {
+  const days = dateFieldsOf(list);
+  expect(days.length, `${LISTS[list].title} should have days to compare`).toBeGreaterThan(1);
+  const firstDay = partsOf(list, 0);
+  return days.flatMap((day, position) => {
+    const line = day.getBoundingClientRect();
+    return Object.entries(partsOf(list, position)).flatMap(([name, part]) => {
+      const { top, bottom, left } = part.getBoundingClientRect();
+      if (top >= line.bottom || bottom <= line.top) {
+        return [`${name} of ${day.value} is on another line`];
+      }
+      const inColumn = left === firstDay[name]!.getBoundingClientRect().left;
+      return inColumn ? [] : [`${name} of ${day.value} is in another column`];
+    });
+  });
+}
+
 const LOOK = [
   'color',
   'fontSize',
+  'fontWeight',
   'backgroundColor',
   'border',
   'borderRadius',
@@ -300,12 +331,13 @@ function lookOf(part: Element): Look {
   return Object.fromEntries(LOOK.map((property) => [property, style[property]])) as Look;
 }
 
-/** How the parts that every list of the form has are painted, read from its first entry. */
-export function readLook(list: List): Record<'field' | 'add' | 'remove', Look> {
+/** How the parts that every list of the form has are painted. The field and Remove are the first entry's. */
+export function readLook(list: List): Record<'title' | 'field' | 'add' | 'remove', Look> {
   const group = listNamed(list);
   const buttonNamed = (name: string): Element =>
     group.getByRole('button', { name }).first().element();
   return {
+    title: lookOf(group.element().querySelector('legend')!),
     field: lookOf(group.element().querySelector('input[type="text"]')!),
     add: lookOf(buttonNamed(`+ Add ${LISTS[list].entry}`)),
     remove: lookOf(buttonNamed(`Remove ${LISTS[list].entry}`)),
