@@ -29,6 +29,7 @@ import type {
   DailyNoteTimeblocks,
   LocalDay,
 } from '../datasource/calendarItems';
+import { withoutTrailingSlashes } from './vaultFolder';
 
 /** The daily-notes core plugin options this accessor consumes. */
 export interface DailyNotesConfig {
@@ -45,12 +46,6 @@ const DAILY_NOTES_PLUGIN_ID = 'daily-notes';
 /** Stable fingerprint of the Daily Notes enablement and path dialect. */
 export function dailyNotesConfigTag(config: DailyNotesConfig | null): string {
   return JSON.stringify(config === null ? null : [config.folder, config.format]);
-}
-
-function withoutTrailingSlashes(folder: string): string {
-  let end = folder.length;
-  while (folder.endsWith('/', end)) end -= 1;
-  return folder.slice(0, end);
 }
 
 /**
