@@ -70,6 +70,7 @@ describe('Saving in the calendar editor', () => {
     await editor.askForSave();
     await editor.finishSaving();
 
+    expect(editor.events.saved()).toEqual([RELEASE]);
     expect(editor.timesSaved()).toBe(1);
   });
 
