@@ -49,6 +49,7 @@
     "@wdio/mocha-framework": "^9.19.2",
     "@wdio/types": "^9.19.2",
     "builtin-modules": "^5.0.0",
+    "cogplexity": "0.1.0",
     "dotenv": "^17.2.3",
     "eslint": "^9.36.0",
     "eslint-plugin-sonarjs": "^4.2.0",

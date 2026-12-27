@@ -6,8 +6,12 @@
  */
 import { execFileSync } from 'node:child_process';
 
-/** Reads what a push sends: `git replace` shows other content on one machine only. */
-const git = (...args) => execFileSync('git', ['--no-replace-objects', ...args], { encoding: 'utf8', stdio: 'pipe' });
+/**
+ * Reads what a push sends: `git replace` shows other content on one machine only.
+ * Without a limit of its own, Node stops at 1 MB, which a changed file may exceed.
+ */
+const git = (...args) =>
+  execFileSync('git', ['--no-replace-objects', ...args], { encoding: 'utf8', stdio: 'pipe', maxBuffer: Infinity });
 
 /**
  * Both sides of a rename are listed, so a file moved out of reach still counts.
@@ -26,6 +30,24 @@ function changedPaths({ base, head }, ...filter) {
  */
 export function pathsAddedOrChanged(range) {
   return changedPaths(range, '--diff-filter=d');
+}
+
+const contentsAt = (commit, paths) => paths.map((path) => ({ path, content: git('show', `${commit}:${path}`) }));
+
+/**
+ * The changed files that pass `rule`, as they were where the range branched off
+ * and as they are at its head. An added file is only in `after`, a removed one
+ * only in `before`. Throws when the changes cannot be read.
+ * @param {{base:string, head:string}} range
+ * @param {(path:string) => boolean} rule
+ * @returns {{before:{path:string, content:string}[], after:{path:string, content:string}[]}}
+ */
+export function changedContents(range, rule) {
+  const branchPoint = git('merge-base', range.base, range.head).trim();
+  return {
+    before: contentsAt(branchPoint, changedPaths(range, '--diff-filter=a').filter(rule)),
+    after: contentsAt(range.head, pathsAddedOrChanged(range).filter(rule)),
+  };
 }
 
 /**
