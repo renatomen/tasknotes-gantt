@@ -116,6 +116,21 @@ and deferred the repo-wide review to this entry. The 2026-12-06 ruling still set
 its shape: start with the three session-driver test files, then batches, and record
 each file with the revision reviewed and its outcome.
 
+### P2 — Five SonarCloud issues wait for the ATDD rework of the suites they touch (2026-12-28)
+The rest of the open SonarCloud issues are fixed. These five stay open there, not
+accepted, because each fix changes test files on main that have no ATDD review. A
+changed test file needs a clean review of the whole file, and that needs more than
+the fix. Clear each one when its suite is reworked under the entry above:
+- S5976, one scenario repeated with other values: `test/unit/checkReleaseNoteLinks.test.ts`
+  and `test/unit/sessionStartHook.test.ts`. Turn the repeats into `it.each` tables.
+- S5906, use `toHaveLength`: `test/specs/gantt-calendar-items-external.e2e.ts`.
+- S8782, a hook below its first test: `test/specs/gantt-date-handling.e2e.ts`. Move the
+  `after` hook that restores `Due Only.md` up beside its `before`, with its comment.
+- S6564, an alias that only renames `string`: `LocalDay` in
+  `src/datasource/calendarItems/types.ts`. A template-literal type was tried and
+  reverted: 23 type errors in `src/`, most of which should go once
+  `isRealCalendarDay` is a type guard, and 22 more in 11 test files.
+
 ### P1 — Driver sessions are still told they may leave the ATDD workflow (2026-12-06)
 `AGENTS.md` § The first rule says ATDD has no "it would harm the task" exit. The
 unattended driver still says otherwise:
