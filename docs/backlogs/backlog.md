@@ -2556,17 +2556,6 @@ direction for the hosted reviewer; the pre-push print stays for the human
 author. Until then the paste ritual stands. When picked up, promote to a
 GitHub issue and delete this entry.
 
-## Duplicated touch-rule group rides verbatim in the extracted GanttContainer stylesheet (2026-08-27)
-
-The `.wx-reorder-task` / `.wx-chart` / `.wx-bar` touch-action rules appear twice in
-`src/bases/GanttContainer.css` (formerly `GanttContainer.svelte` ~2784–2797 and ~2960–2969).
-The style-block extraction moved bytes exactly per its zero-rule-edit contract, so the
-duplicate was carried, not fixed. Dedupe as its own tiny slice; note the byte-identity
-receipt no longer applies once rules change — verify via the computed-style e2e quartet
-(`gantt-calendar-items-recurring`, `gantt-legend`, `gantt-collapse-chevron-contrast`,
-`gantt-resizer-arrow-contrast`) instead.
-Source: docs/plans/2026-08-27-001-refactor-ganttcontainer-style-extraction-plan.md (R3).
-
 ## Campaign method: add a testability-pressure input to the maintainability ranking (2026-08-27)
 
 From the Modern Software Engineering alignment audit (docs/reports/2026-08-27-001-farley-alignment-audit.md): the ranking
