@@ -1,35 +1,48 @@
 #!/usr/bin/env node
 /**
- * Fails a pull request whose description does not record, for every test file it
- * adds or changes, that the ATDD build skill was used and the ATDD review was clean.
- *
- *   PR_DESCRIPTION=<text> node scripts/check-atdd-record.mjs --base <sha> --head <sha>
- *
- * A record is exactly this line, one per file:
+ * Refuses a test file that is added or changed without an ATDD record, which is
+ * exactly this line, one per file:
  *
  *   - `test/unit/bars.test.ts`: atdd-build: used; atdd-review: clean
  *
- * It proves that the record exists, not that the review was good.
+ * On a pull request, the description has to hold the records:
+ *
+ *   PR_DESCRIPTION=<text> node scripts/check-atdd-record.mjs --base <sha> --head <sha>
+ *
+ * Before a push there is no description yet, so each test is recorded in the
+ * message of the commit that last changed it:
+ *
+ *   node scripts/check-atdd-record.mjs --pushed    # reads the refs git gives the pre-push hook
+ *
+ * With nothing on stdin, `--pushed` checks HEAD, for a run by hand.
  */
+import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { pathsAddedOrChanged } from './changedPaths.mjs';
+import { recordOf, testsLackingARecord } from './atddRecord.mjs';
+import { messageOfLastChange } from './changedPaths.mjs';
+import { parsePushedRefLines } from './check-review-receipts.mjs';
 
-const isTestData = (path) => path.startsWith('test/vaults/') || path.endsWith('.json');
+const MAIN = 'refs/remotes/origin/main';
 
-/** Everything under test/ but its data, so a new kind of test is covered, and the unit tests Jest also finds elsewhere. */
-const isTestFile = (path) => (path.startsWith('test/') && !isTestData(path)) || path.endsWith('.test.ts');
-
-const recordOf = (path) => `- \`${path}\`: atdd-build: used; atdd-review: clean`;
-
-/** Every line that records the file has to agree, so a clean one never hides a pending one. */
-function isRecorded(path, lines) {
-  const records = lines.filter((line) => line.startsWith(`- \`${path}\`: atdd-build:`));
-  return records.length > 0 && records.every((line) => line === recordOf(path));
+function pushedCommits() {
+  const refLines = process.stdin.isTTY ? '' : readFileSync(0, 'utf8');
+  if (refLines.trim() === '') return ['HEAD'];
+  const { shas, invalid } = parsePushedRefLines(refLines);
+  if (invalid.length > 0) throw new Error('git named a pushed ref in a form this script does not know');
+  return shas;
 }
 
-function testsLackingARecord(range, description) {
-  const lines = description.split('\n').map((line) => line.trim());
-  return pathsAddedOrChanged(range).filter((path) => isTestFile(path) && !isRecorded(path, lines));
+/** A record holds until the test is changed again, so an earlier commit's never covers a later change. */
+function lackingInPush() {
+  return pushedCommits().flatMap((head) => {
+    const range = { base: MAIN, head };
+    return testsLackingARecord(range, (path) => messageOfLastChange(range, path));
+  });
+}
+
+function lackingInPullRequest(range) {
+  const description = process.env.PR_DESCRIPTION ?? '';
+  return testsLackingARecord(range, () => description);
 }
 
 function refuse(reason, details = []) {
@@ -37,12 +50,15 @@ function refuse(reason, details = []) {
   process.exitCode = 1;
 }
 
-const { values } = parseArgs({ options: { base: { type: 'string' }, head: { type: 'string' } } });
+const { values } = parseArgs({
+  options: { base: { type: 'string' }, head: { type: 'string' }, pushed: { type: 'boolean' } },
+});
+const recordedIn = values.pushed ? 'the message of the commit that last changes it' : 'the pull request description';
 try {
-  const lacking = testsLackingARecord(values, process.env.PR_DESCRIPTION ?? '');
+  const lacking = values.pushed ? lackingInPush() : lackingInPullRequest(values);
   if (lacking.length > 0) {
-    refuse('The pull request description has no ATDD record for some of the tests it adds or changes.', [
-      'Once each test is written with the ATDD build skill and its ATDD review is clean, add these lines to the description:',
+    refuse(`Some of the tests added or changed have no ATDD record. Each needs one in ${recordedIn}.`, [
+      'Once a test is written with the ATDD build skill and its ATDD review is clean, add its line there:',
       ...lacking.map(recordOf),
     ]);
   }
