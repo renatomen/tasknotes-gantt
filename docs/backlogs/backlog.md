@@ -237,6 +237,13 @@ read today, and lint and typecheck keep it so; a parser update could change that
 treat an earlier version that cannot be read as having no score, with a scenario each for
 the repair and the removal.
 
+### P2 — A very long PR description stops the description checks (2026-12-28)
+`complexity.yml` and `atdd-record.yml` hand the whole description to Node in one
+environment variable. Linux allows about 131,000 bytes there, and GitHub about 65,000
+characters in a description, so one written mostly in characters of three bytes or more,
+such as Chinese or emoji, fails both checks before they start. Nothing wrong gets
+through. Next: write the description to a file and let both scripts read it from there.
+
 ### P2 — An unattended session's start-up text is longer than Claude Code shows (2026-12-27)
 Claude Code shows a session at most 10,000 characters of what the start-up hook prints,
 and only the beginning of a longer text. The interactive text fits, and a spec keeps it
