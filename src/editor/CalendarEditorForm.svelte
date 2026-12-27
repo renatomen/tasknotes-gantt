@@ -124,16 +124,14 @@
     previewYear += delta;
   }
 
-  // A calendar-set previews the UNION of its members. The members resolve live
-  // through the injected resolver, so adding/removing one updates every preview
-  // and the status line without a save. Null for a single calendar.
+  // Kept apart from the preview, so stepping the year reads no member note again.
+  const setMembers = $derived(
+    form.kind === 'calendar-set' && resolveMember
+      ? form.members.map((link) => resolveMember(link))
+      : [],
+  );
   const setPreview = $derived(
-    form.kind === 'calendar-set'
-      ? previewCalendarSet(
-          resolveMember ? form.members.map((link) => resolveMember(link)) : [],
-          previewYear,
-        )
-      : null,
+    form.kind === 'calendar-set' ? previewCalendarSet(setMembers, previewYear) : null,
   );
 
   const nothingToPreview = $derived(activeTab !== 'edit' && setPreview?.calendarCount === 0);

@@ -17,7 +17,7 @@ interface CombinedLayouts {
   year: YearGridLayout;
 }
 
-export interface CalendarSetStatus {
+interface CalendarSetStatus {
   /** The status line, or null when the set has nothing to say. */
   notice: string | null;
   needsAttention: boolean;
@@ -68,7 +68,6 @@ function describeStatus(
     notice: buildCalendarNotice({
       ...attention,
       conflictYear: year.year,
-      // How many calendars are combined only matters while nothing needs attention.
       displayedCount: needsAttention ? 0 : countOf('ok'),
     }),
   };
