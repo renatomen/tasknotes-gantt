@@ -190,11 +190,18 @@ describe('Complexity check of a pull request', () => {
     );
   });
 
-  it('should judge a function together with the function inside it', () => {
+  it('should judge a function that makes a decision together with the function inside it', () => {
     const inner = aFunction({ name: 'drawEdge', complexity: LIMIT + 1 });
     const outer = aFunction({ name: 'drawBars', complexity: 1, inner });
 
     expect(reasonsAskedByTheCheckOn(aPullRequest(adding(outer)))).toEqual([reasonFor({ ...outer, complexity: LIMIT + 2 }, '')]);
+  });
+
+  it('should judge a function on its own when the one around it makes no decision', () => {
+    const inner = aFunction({ name: 'drawEdge', complexity: LIMIT + 1 });
+    const outer = aFunction({ name: 'drawBars', complexity: 0, inner });
+
+    expect(reasonsAskedByTheCheckOn(aPullRequest(adding(outer)))).toEqual([reasonFor(inner, '')]);
   });
 
   it('should accept a change elsewhere in a file with code over the limit', () => {

@@ -2,7 +2,8 @@
 /**
  * Refuses a pull request that takes code over the complexity limit, or makes
  * code that was already over it worse, unless the description gives a reason.
- * Code over the limit that moves or gets another name needs one too:
+ * Code over the limit that moves or gets another name needs one too, and so does
+ * a function that is scored on its own only since the one around it got simpler:
  *
  *   - `src/bars.ts` `drawBars`: complexity 16; reason: each bar shape is one flat case
  *
@@ -30,7 +31,7 @@ try {
   if (unexplained.length > 0) {
     refuse(`Some code newly goes over the complexity limit of ${LIMIT}, or was over it and got worse.`, [
       ...unexplained.map((code) => `${code.file} ${code.name}: ${code.score}, ${earlierScore(code)}`),
-      'Make it simpler. If it is clearer as it is, or only moved or got another name, add its line to the pull request description, with the reason:',
+      'Make it simpler. If it is clearer as it is, or you only moved it, renamed it or simplified the code around it, add its line to the pull request description, with the reason:',
       ...unexplained.map(reasonLineOf),
     ]);
   }
