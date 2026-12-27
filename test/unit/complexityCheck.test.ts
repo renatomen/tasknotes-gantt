@@ -93,6 +93,12 @@ describe('Complexity limit', () => {
     expect(verdictOn(taking([aFunction({ complexity: LIMIT + 5 })], [aFunction({ complexity: LIMIT + 4 })]))).toBe('accepted');
   });
 
+  it('should accept a change to code over the limit that leaves it as complex', () => {
+    const tangled = aFunction({ complexity: LIMIT + 5 });
+
+    expect(verdictOn(taking([tangled], [{ ...tangled, decidesOn: 'visible' }]))).toBe('accepted');
+  });
+
   it('should accept an unchanged function over the limit when its namesake in the same file changes', () => {
     const tangled = drawingBars({ complexity: LIMIT + 5 });
 
