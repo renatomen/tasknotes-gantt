@@ -28,7 +28,7 @@ const MS_PER_DAY = 86_400_000;
 
 export type UtcInstant = `${string}Z`;
 /** What TaskNotes holds for the task; null stands for an absent value. */
-export type RecordedTask = { scheduled: string | null; recurrenceOriginalDate: string | null };
+export type RecordedTask = { scheduled: string | null; due: string | null; recurrenceOriginalDate: string | null };
 
 function compactDay(day: string): string {
   return day.replaceAll("-", "");
@@ -38,8 +38,13 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / MS_PER_DAY);
 }
 
-function dayAfter(day: string): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + MS_PER_DAY).toISOString().slice(0, 10);
+export function dayShiftedBy(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
+/** What TaskNotes holds for the task `taskRecurringDailyAt` writes, before any move. */
+export function recordAsWrittenAt(scheduledAt: UtcInstant): RecordedTask {
+  return { scheduled: scheduledAt, due: dayShiftedBy(scheduledAt.slice(0, 10), 1), recurrenceOriginalDate: null };
 }
 
 /**
@@ -55,7 +60,7 @@ export function taskRecurringDailyAt(from: string, to: string, scheduledAt: UtcI
     "---",
     "tags: [task]",
     `scheduled: ${scheduledAt}`,
-    `due: ${dayAfter(scheduledAt.slice(0, 10))}`,
+    `due: ${recordAsWrittenAt(scheduledAt).due}`,
     `recurrence: DTSTART:${compactDay(from)};FREQ=DAILY;COUNT=${count}`,
     "---",
     "",
@@ -141,36 +146,44 @@ async function readRecordedTask(): Promise<RecordedTask> {
       plugins: { getPlugin(id: string): { api?: { tasks?: { get?(path: string): unknown } } } | null };
     }).plugins.getPlugin("tasknotes")?.api?.tasks;
     const task = (await tasks?.get?.(taskPath)) as
-      | { scheduled?: unknown; recurrence_original_date?: unknown }
+      | { scheduled?: unknown; due?: unknown; recurrence_original_date?: unknown }
       | null
       | undefined;
     const text = (value: unknown): string | null => {
       if (value === undefined || value === null || value === "") return null;
       return typeof value === "string" ? value : `an unexpected ${JSON.stringify(value)}`;
     };
-    return { scheduled: text(task?.scheduled), recurrenceOriginalDate: text(task?.recurrence_original_date) };
+    return {
+      scheduled: text(task?.scheduled),
+      due: text(task?.due),
+      recurrenceOriginalDate: text(task?.recurrence_original_date),
+    };
   }, RECURRING_TASK);
 }
 
 /**
  * Drags the task's bar by whole days, starting once TaskNotes holds the task
- * exactly as `from`: a chart that rewrote the scheduled value or recorded a
- * move before the drag fails here. Passes only once TaskNotes holds a new
- * scheduled value, and only if that value is the day `landsOn` (the Gantt
- * writes a date-only value): a bar drawn on any other day, or a gesture that
- * moved it another distance, fails here. Returns the read that confirmed the
- * landing.
+ * exactly as `from`: a chart that rewrote its dates or recorded a move before
+ * the drag fails here. Passes only once TaskNotes holds a new scheduled value,
+ * and only if that value is the day `landsOn` (the Gantt writes a date-only
+ * value) and the due day shifted by as many days: a bar drawn on any other
+ * day, or a gesture that moved it another distance or moved one edge, fails
+ * here. Returns the read that confirmed the landing.
  */
 export async function moveTaskByDays(
   days: number,
   move: { from: RecordedTask; landsOn: string },
 ): Promise<RecordedTask> {
   const { from, landsOn } = move;
-  let before: RecordedTask = { scheduled: null, recurrenceOriginalDate: null };
+  let before: RecordedTask = { scheduled: null, due: null, recurrenceOriginalDate: null };
   await waitUntilOrExplain(
     async () => {
       before = await readRecordedTask();
-      return before.scheduled === from.scheduled && before.recurrenceOriginalDate === from.recurrenceOriginalDate;
+      return (
+        before.scheduled === from.scheduled &&
+        before.due === from.due &&
+        before.recurrenceOriginalDate === from.recurrenceOriginalDate
+      );
     },
     () => `before the move TaskNotes held ${RECURRING_TASK} as ${JSON.stringify(before)}, not as ${JSON.stringify(from)}`,
     { timeout: SETTLE_TIMEOUT_MS },
@@ -189,6 +202,10 @@ export async function moveTaskByDays(
   );
   if (after.scheduled !== landsOn) {
     throw new Error(`moving ${RECURRING_TASK} ${days} day(s) put it on ${after.scheduled}, not on ${landsOn}`);
+  }
+  const landsDue = from.due && dayShiftedBy(from.due, days);
+  if (after.due !== landsDue) {
+    throw new Error(`moving ${RECURRING_TASK} ${days} day(s) left it due on ${after.due}, not on ${landsDue}`);
   }
   return after;
 }

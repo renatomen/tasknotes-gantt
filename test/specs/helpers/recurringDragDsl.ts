@@ -13,7 +13,7 @@ export interface GanttWithTimedRecurringTask {
   /**
    * Fails unless TaskNotes holds the task as the scenario wrote it, or as the
    * last move left it, before the drag, and then holds it on its vault day
-   * shifted by `days`.
+   * and its due day, both shifted by `days`.
    */
   moveTheTaskByDays(days: number): Promise<void>;
   /** Moves the task likewise, and fails unless TaskNotes recorded the occurrence it was moved from. */
@@ -37,15 +37,9 @@ export interface TimedRecurringTask {
   vaultTimeZone: string;
 }
 
-const MS_PER_DAY = 86_400_000;
-
 function vaultDayOf(instantIso: string, zone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" })
     .format(new Date(instantIso));
-}
-
-function dayShiftedBy(day: string, days: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + days * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
 export async function openGanttWithTimedRecurringTask(task: TimedRecurringTask): Promise<GanttWithTimedRecurringTask> {
@@ -58,11 +52,11 @@ export async function openGanttWithTimedRecurringTask(task: TimedRecurringTask):
   await setVaultTimeZone(zone);
   await driver.openGantt();
   let vaultDay = vaultDayOf(task.scheduledAt, zone);
-  const asWritten: driver.RecordedTask = { scheduled: task.scheduledAt, recurrenceOriginalDate: null };
   let landed: driver.RecordedTask | undefined;
   const moveTheTaskByDays = async (days: number): Promise<void> => {
-    const landsOn = dayShiftedBy(vaultDay, days);
-    landed = await driver.moveTaskByDays(days, { from: landed ?? asWritten, landsOn });
+    const landsOn = driver.dayShiftedBy(vaultDay, days);
+    const from = landed ?? driver.recordAsWrittenAt(task.scheduledAt);
+    landed = await driver.moveTaskByDays(days, { from, landsOn });
     vaultDay = landsOn;
   };
   const occurrenceRecordedAsMoved = async (): Promise<string | null> => {
