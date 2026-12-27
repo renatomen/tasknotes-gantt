@@ -52,14 +52,17 @@ const calendarNote = (workingDays: WorkingDays): Record<string, unknown> => ({
 
 /** An entry of a list of dates: one day, or a period that only the note itself can change. */
 export type DatedEntry =
-  | { date: string; name: string; marker?: boolean }
+  | { date: string; name?: string; marker?: boolean }
   | { from: string; to: string; name: string };
 
 const toNote = (entry: DatedEntry): Record<string, unknown> =>
   'from' in entry ? { start: entry.from, end: entry.to, name: entry.name } : { ...entry };
 
-const fromNote = ({ start, end, ...rest }: Record<string, unknown>): DatedEntry =>
-  (start === undefined ? rest : { from: start, to: end, ...rest }) as DatedEntry;
+function fromNote(written: Record<string, unknown>): DatedEntry {
+  expect(written, 'a note should give a period a start and an end').not.toHaveProperty('from');
+  const { start, end, ...rest } = written;
+  return (start === undefined ? rest : { from: start, to: end, ...rest }) as DatedEntry;
+}
 
 const linkTo = (name: string): string => `[[${name}]]`;
 
@@ -277,12 +280,14 @@ export async function save(): Promise<void> {
 export const readNote = (list: DatedList): DatedEntry[] =>
   (note[LISTS[list].key] as Record<string, unknown>[]).map(fromNote);
 
-/** Each entry in the order shown: the date and name of a day, or what stands in for a period. */
+/** Each entry the user sees, in order: the date and name of a day, or what stands in for a period. */
 export const readEntries = (list: DatedList): string[] =>
-  Array.from(listNamed(list).element().querySelectorAll('legend ~ div'), (row) => {
-    const [date, name] = Array.from(row.querySelectorAll('input'));
-    return date && name ? `${date.value} ${name.value}` : (row.textContent?.trim() ?? '');
-  });
+  Array.from(listNamed(list).element().querySelectorAll('legend ~ div'))
+    .filter((row) => row.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+    .map((row) => {
+      const [date, name] = Array.from(row.querySelectorAll('input'));
+      return date && name ? `${date.value} ${name.value}` : (row.textContent?.trim() ?? '');
+    });
 
 /** What the user sees of a day, from left to right. Only an event has a choice to be a marker. */
 function partsOf(list: DatedList, position: number): Record<string, Element> {
@@ -296,13 +301,17 @@ function partsOf(list: DatedList, position: number): Record<string, Element> {
   };
 }
 
-/** The parts of the days that are not beside the date, or not below the same part of the first day. */
+/** The days not below the one before, and their parts not beside the date or not in their column. */
 export function readOutOfLine(list: DatedList): string[] {
   const days = dateFieldsOf(list);
   expect(days.length, `${LISTS[list].title} should have days to compare`).toBeGreaterThan(1);
   const firstDay = partsOf(list, 0);
   return days.flatMap((day, position) => {
     const line = day.getBoundingClientRect();
+    const dayAbove = days[position - 1];
+    if (dayAbove && line.top < dayAbove.getBoundingClientRect().bottom) {
+      return [`${day.value} is not below ${dayAbove.value}`];
+    }
     return Object.entries(partsOf(list, position)).flatMap(([name, part]) => {
       const { top, bottom, left } = part.getBoundingClientRect();
       if (top >= line.bottom || bottom <= line.top) {
