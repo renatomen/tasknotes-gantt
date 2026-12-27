@@ -19,7 +19,8 @@ const PREVIEWS = {
 export type Preview = keyof typeof PREVIEWS;
 
 const GUIDANCE = '.og-cal-empty';
-const CONFLICT_DAYS = '.og-week-conflict, .og-strip-conflict, .og-year-grid .og-year-conflict';
+const DAYS = '.og-week-col, .og-strip-cell, .og-year-cell';
+const IN_CONFLICT = '.og-week-conflict, .og-strip-conflict, .og-year-conflict';
 const COLOUR_KEYS = '.og-cal-legend-key, .og-year-key';
 
 const calendarNote = (workingDays: WorkingDays): Record<string, unknown> => ({
@@ -29,24 +30,36 @@ const calendarNote = (workingDays: WorkingDays): Record<string, unknown> => ({
 
 const linkTo = (name: string): string => `[[${name}]]`;
 
-/** Opens a note in the editor. Links lead to `calendars`, or else to a Monday to Friday calendar. */
+interface Calendar {
+  name: string;
+  workingDays: WorkingDays;
+}
+
+/** The calendars in the vault of the open editor, by the link that leads to each. */
+let vault = new Map<string, Calendar>();
+
+function addToVault(name: string, workingDays: WorkingDays): void {
+  vault.set(linkTo(name), { name, workingDays });
+}
+
 function openNote(
   frontmatter: Record<string, unknown>,
   calendars: Readonly<Record<string, WorkingDays>> = {},
 ): void {
-  const workingDaysOf = new Map(
-    Object.entries(calendars).map(([name, workingDays]) => [linkTo(name), workingDays]),
-  );
+  vault = new Map();
+  for (const [name, workingDays] of Object.entries(calendars)) addToVault(name, workingDays);
   render(CalendarEditorForm, {
     props: {
       initial: formFromFrontmatter(frontmatter),
       initialName: 'Team',
       onSave: async () => {},
       resolveMember: (link: string) =>
-        classifyMember(link, (name) => ({
-          name,
-          frontmatter: calendarNote(workingDaysOf.get(link) ?? 'Monday to Friday'),
-        })),
+        classifyMember(link, (target) => {
+          const calendar = vault.get(target);
+          return calendar === undefined
+            ? null
+            : { name: calendar.name, frontmatter: calendarNote(calendar.workingDays) };
+        }),
     },
   });
 }
@@ -68,7 +81,8 @@ export async function openPreview(preview: Preview): Promise<void> {
   expect(shown, `the ${preview} preview should show either a drawing or guidance`).toHaveLength(1);
 }
 
-export async function addMember(name: string): Promise<void> {
+export async function addMember(name: string, workingDays: WorkingDays): Promise<void> {
+  addToVault(name, workingDays);
   await page.getByRole('button', { name: '+ Add member' }).click();
   const field = page.getByPlaceholder('[[Calendar note]]').last();
   await field.fill(linkTo(name));
@@ -82,9 +96,21 @@ export const readGuidance = (): string[] => textsOf(GUIDANCE);
 
 export const readColourKey = (): string[] => textsOf(COLOUR_KEYS);
 
-/** The date of every day drawn as a conflict, as "YYYY-MM-DD": its tooltip starts with it. */
-export const readConflictDates = (): string[] =>
-  Array.from(
-    document.querySelectorAll<HTMLElement>(CONFLICT_DAYS),
-    (day) => day.title.split('\n')[0],
-  );
+export interface ShownDay {
+  /** "Mon" to "Sun". */
+  weekday: string;
+  inConflict: boolean;
+}
+
+const weekdayOf = (date: string): string =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en', { weekday: 'short', timeZone: 'UTC' });
+
+/** The week names its days; the other previews start a day's tooltip with its "YYYY-MM-DD" date. */
+const readWeekday = (day: HTMLElement): string =>
+  day.querySelector('.og-week-label')?.textContent ?? weekdayOf(day.title.slice(0, 10));
+
+export const readDays = (): ShownDay[] =>
+  Array.from(document.querySelectorAll<HTMLElement>(DAYS), (day) => ({
+    weekday: readWeekday(day),
+    inConflict: day.matches(IN_CONFLICT),
+  }));

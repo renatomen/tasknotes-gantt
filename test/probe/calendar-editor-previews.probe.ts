@@ -3,7 +3,7 @@ import { editCalendar, editCalendarSet } from './calendarEditorDsl';
 
 describe('Previews in the calendar editor', () => {
   test.each(['week', 'Gantt strip', 'year'] as const)(
-    'the %s preview of a set should mark the days its calendars disagree on',
+    'the %s preview of a set should mark every day its calendars disagree on, and no other',
     async (preview) => {
       const editor = editCalendarSet({
         members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
@@ -11,7 +11,7 @@ describe('Previews in the calendar editor', () => {
 
       await editor.preview(preview);
 
-      expect(editor.weekdaysInConflict()).toEqual(['Friday', 'Sunday']);
+      expect(editor.conflicts()).toEqual({ Fri: 'always', Sun: 'always' });
     },
   );
 
@@ -31,7 +31,7 @@ describe('Previews in the calendar editor', () => {
   test('a set without calendars should stop asking once it has its first one', async () => {
     const editor = editCalendarSet({ members: {} });
 
-    await editor.addMember('Auckland');
+    await editor.addMember('Auckland', 'Monday to Friday');
     await editor.preview('week');
 
     expect(editor.guidance()).toEqual([]);
