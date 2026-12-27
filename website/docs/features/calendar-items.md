@@ -207,7 +207,12 @@ the device's day. Without TaskNotes, or with no vault zone, they follow the
 device clock. TaskNotes' task menu, opened on an occurrence, opens the note
 of the occurrence drawn on that day, with or without a vault zone; on
 TaskNotes 5.2.0 a task that recurs from its completion is the exception, and
-Complete and Skip still use TaskNotes' own day.
+Complete and Skip still use TaskNotes' own day. For a task that recurs from
+its scheduled date, moving the bar so that its `scheduled` day moves off its
+rule day records a
+[moved occurrence](editing.md#rescheduling-a-recurring-task) with its
+original rule day, also when the vault zone puts its scheduled time on
+another day than the one it is written on.
 
 Recurring **placement** follows that release's rules on every TaskNotes, so a 4.x
 calendar may show different days than the Gantt. The usual gaps:
@@ -220,8 +225,8 @@ calendar may show different days than the Gantt. The usual gaps:
 - **TaskNotes 4.15 through 4.x** already record moved occurrences, but they ship
   an earlier model release, so small placement differences remain possible.
 
-[Editing a recurring task's dates](editing.md#rescheduling-a-recurring-task)
-records a moved occurrence on TaskNotes 4.15 and later. Status and priority
+[Rescheduling a recurring task](editing.md#rescheduling-a-recurring-task)
+can record a moved occurrence on TaskNotes 4.15 and later. Status and priority
 [icons](appearance.md#task-icons) follow TaskNotes 5's task list when TaskNotes
 5 is installed, and keep the older ring, disc, and dot on TaskNotes 4.
 

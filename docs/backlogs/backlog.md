@@ -1008,16 +1008,7 @@ The docs state this under
 `#verified-tasknotes-version`. The Gantt now hands TaskNotes' task menu the
 clicked occurrence's day as `targetDate`; what the menu still does with its
 own day has its own entry, "TaskNotes' public task menu takes no
-`occurrenceDate`". A Gantt drag can also go wrong under a vault zone: the Gantt
-writes a date-only value, but TaskNotes reads the task's previous timed
-`scheduled` value as its vault-zone day when it decides whether the drag
-moved the occurrence. When that day equals the new date, TaskNotes records no
-`recurrence_original_date`, so the Gantt shows the moved date and still
-projects the original occurrence. Peer review of the 5.1.1 baseline PR
-raised this as P1; the maintainer ruled on 2026-12-04 that it is a separate
-concern for its own PR. Source:
-`docs/plans/2026-12-03-1758-chore-tasknotes-5-1-1-baseline-plan.md`
-(Scope Boundaries, KTD1).
+`occurrenceDate`".
 A U1 test residual, acknowledged from its peer review: the acceptance
 test does not pin the clock, so a run that opens the chart slowly across the
 device's midnight cannot tell the vault clock from the device clock. The
@@ -1037,7 +1028,10 @@ differently from the Base's own sort. A task date the TaskNotes API hands
 over as a Date object (its type allows one; TaskNotes writes strings) keeps
 the device day. Offset spellings the host date parser reads but the
 offset check does not (a spaced "z", "UTC", "GMT+0100", a two-digit "+01")
-also keep the device day. From round 3: the sibling-order residual above also reverses two
+also keep the device day. A recurring bar that one of these cases leaves off
+the vault day can still be dragged without TaskNotes recording
+`recurrence_original_date` (the drag defect U5 pinned for the mainline path;
+from U5's layer-one review, 2026-12-11). From round 3: the sibling-order residual above also reverses two
 offset times inside a vault fall-back hour; date-policy day comparisons, like
 the existing day normalization, rebuild dates through the numeric Date
 constructor and so misread years 0 to 99; and the outside-the-Base subtask
@@ -1255,9 +1249,11 @@ places.
 
 U4 residuals, acknowledged from its peer review (round 1, 2026-12-11; both
 rare-trigger): the task-menu e2e prepares its scratch vault at a fixed
-`os.tmpdir()/og-task-menu-e2e`, so two worktrees running that spec at the
-same moment can delete each other's fixture (the same shape as the other
-fixed scratch vaults; the fix to evaluate is a per-run directory); and an
+`os.tmpdir()/og-task-menu-e2e`, and the U5 recurring-drag e2e at a fixed
+`os.tmpdir()/og-recurring-drag-e2e`, so two worktrees running one of those
+specs at the same moment can delete each other's fixture (the same shape as
+the other fixed scratch vaults; the fix to evaluate is a per-run directory,
+see "One scratch-vault boot for the e2e drivers"); and an
 occurrence day in years 0000 to 0099 reaches TaskNotes as 1900 to 1999,
 because `isoDayUtcMs` builds it through `Date.UTC`, which maps years 0 to 99
 that way (the same class as the date-policy residual above). From round 4,
@@ -1268,7 +1264,35 @@ TaskNotes 5.2.0 remaps to the moved occurrence's original day, so "open or
 create occurrence note" can open or create the original day's note instead
 (the fix to evaluate is opening the materialized note's own menu); and the
 west-of-device e2e scenario refuses to run on a device already at UTC-12
-(Etc/GMT+12), loudly rather than passing.
+(Etc/GMT+12), loudly rather than passing. The U5 recurring-drag e2e refuses
+the same way where its zones share the device's day: the Etc/GMT+12
+scenario on a device at UTC-12, the Pacific/Kiritimati scenario on devices
+at UTC+13:30 or later (from U5's reviews, 2026-12-11; its scheduled instant
+was moved so US Pacific devices run it; the fix to evaluate is letting the
+DSL pick the zone per run, as `todayLineDsl.ts` does).
+
+### P3 — One scratch-vault boot for the e2e drivers (2026-12-11)
+
+Four e2e protocol drivers boot real Obsidian on a scratch copy of a fixture
+vault with their own copy of the same code: `taskMenuDriver.ts`,
+`todayLineDriver.ts`, `taskNotesApiDriver.ts` and `recurringDragDriver.ts`
+each remove and copy a fixed `os.tmpdir()` directory and reload Obsidian on
+it; three of them enable the Bases core plugin (not `taskNotesApiDriver.ts`)
+and three wait for TaskNotes' API to be ready (not `todayLineDriver.ts`), so
+a shared helper takes those two steps as options. A fifth spec would copy it
+all again. Evaluate one shared scratch-vault helper beside `waitReady.ts`
+that takes the fixture folder and the plugin list, makes a per-run directory
+(`fs.mkdtempSync`), which also ends the fixed-path collision recorded in the
+U4 residuals and the save-attribution entry, and returns the vault path for
+the driver's own steps. The same pass can gather the other copies: the
+recurring-note day helpers and builder (`compactDay`, `daysBetween`, the
+`DTSTART`/`FREQ=DAILY`/`COUNT` note) in `taskMenuDriver.ts` and
+`recurringDragDriver.ts`; `setVaultTimeZone`, which lives in
+`todayLineDriver.ts` but serves three DSLs; the vault-day formatter
+`recurringDragDsl.ts` repeats from `todayLineDsl.ts` (`calendarDayIn`); and
+the starter-note heal that re-fronts the Gantt on every readiness poll,
+which each spec writes for itself. Found while building the U5
+recurring-drag spec, which added the fourth copy.
 
 ### P3 — One lookup for the running TaskNotes plugin (2026-12-10)
 
