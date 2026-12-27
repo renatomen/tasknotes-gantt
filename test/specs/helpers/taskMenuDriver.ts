@@ -219,8 +219,8 @@ export function isWestOfDevice(zone: string, day: string): boolean {
   return wallClockIn(noon, zone) < wallClockIn(noon);
 }
 
-/** Whether `zone` is ahead of UTC at noon UTC on `day`. */
-export function isEastOfUtc(zone: string, day: string): boolean {
-  const noon = new Date(`${day}T12:00:00Z`);
-  return wallClockIn(noon, zone) > noon.getTime();
+/** Whether `day` has already started in `zone` when it starts in UTC. */
+export function startsBeforeUtc(zone: string, day: string): boolean {
+  const utcMidnight = new Date(`${day}T00:00:00Z`);
+  return wallClockIn(utcMidnight, zone) > utcMidnight.getTime();
 }

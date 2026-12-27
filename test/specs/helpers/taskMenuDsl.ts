@@ -27,17 +27,19 @@ export interface RecurringDaily {
   /** TaskNotes' vault time zone (an IANA name), west of this device; none by default. */
   vaultTimeZoneWestOfDevice?: string;
   /**
-   * TaskNotes' vault time zone (an IANA name), east of UTC: its midnight is
-   * still the day before in UTC, the clock TaskNotes reads the menu's day on.
+   * TaskNotes' vault time zone (an IANA name), east of UTC on every day the
+   * menu is opened on: that day's midnight is still the day before in UTC, the
+   * clock TaskNotes reads the menu's day on.
    */
   vaultTimeZoneEastOfUtc?: string;
 }
 
 function requestedVaultTimeZone(days: RecurringDaily): string | undefined {
   const { vaultTimeZoneWestOfDevice: west, vaultTimeZoneEastOfUtc: east } = days;
-  if (west && east) throw new Error("a vault has one time zone");
-  if (west && !driver.isWestOfDevice(west, days.from)) throw new Error(`${west} is not west of this device's time zone`);
-  if (east && !driver.isEastOfUtc(east, days.from)) throw new Error(`${east} is not east of UTC`);
+  if (west !== undefined && east !== undefined) throw new Error("a vault has one time zone");
+  if (west !== undefined && !driver.isWestOfDevice(west, days.from)) {
+    throw new Error(`${west} is not west of this device's time zone`);
+  }
   return west ?? east;
 }
 
@@ -45,15 +47,20 @@ export async function openGanttWithTaskRecurringDaily(days: RecurringDaily): Pro
   const zone = requestedVaultTimeZone(days);
   driver.prepareScratchVault(driver.taskRecurringDaily(days.from, days.to, days.movingOccurrence));
   await driver.launchScratchVault();
-  if (zone) await setVaultTimeZone(zone);
+  if (zone !== undefined) await setVaultTimeZone(zone);
   await driver.openGantt(days.movingOccurrence?.to ?? days.from);
   await driver.recordTaskMenuRequests();
+  const east = days.vaultTimeZoneEastOfUtc;
+  const openTaskMenuOn = async (day: string): Promise<void> => {
+    if (east !== undefined && !driver.startsBeforeUtc(east, day)) throw new Error(`${east} is not east of UTC on ${day}`);
+    await driver.openTaskMenuOnOccurrence(day);
+  };
   return {
     openOccurrenceNoteFromTheTaskMenuOn: async (day) => {
-      await driver.openTaskMenuOnOccurrence(day);
+      await openTaskMenuOn(day);
       await driver.chooseOccurrenceNoteInTaskMenu();
     },
-    openTaskMenuOnOccurrenceDrawnOn: (day) => driver.openTaskMenuOnOccurrence(day),
+    openTaskMenuOnOccurrenceDrawnOn: openTaskMenuOn,
     occurrenceOfTheOpenNote: () => driver.readOccurrenceOfOpenNote(),
     openTaskMenuOnTaskThatDoesNotRecur: () => driver.openTaskMenuOnTaskThatDoesNotRecur(),
     dayHandedToTheTaskMenu: () => driver.readTaskMenuDay(),
