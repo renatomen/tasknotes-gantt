@@ -3157,3 +3157,15 @@ moved into `src/editor/calendarSetPreview.ts`.
 
 To fix it, collect the entries without spreading them into arguments, and add a
 spec for a large set without a conflict in the shown year or the week preview.
+
+### P3 — The calendar preview specs do not check that conflict stripes are painted (2026-12-28)
+
+The browser specs in `test/probe/calendar-editor-previews.probe.ts` find the days
+in conflict by their CSS class. If `.og-strip-conflict` lost its styling, those
+days would look like any other day off and the specs would still pass. The colour
+key has a similar gap: `nameColourOf` in `test/probe/calendarEditorDriver.ts`
+calls every background image striped, so a see-through gradient passes too. Found
+by the independent review of PR 600 (two P2s).
+
+To fix both, read the painted pixels of a drawn conflict day and of its colour
+key, and check that both show the same stripes.
