@@ -2556,17 +2556,6 @@ direction for the hosted reviewer; the pre-push print stays for the human
 author. Until then the paste ritual stands. When picked up, promote to a
 GitHub issue and delete this entry.
 
-## Duplicated touch-rule group rides verbatim in the extracted GanttContainer stylesheet (2026-08-27)
-
-The `.wx-reorder-task` / `.wx-chart` / `.wx-bar` touch-action rules appear twice in
-`src/bases/GanttContainer.css` (formerly `GanttContainer.svelte` ~2784–2797 and ~2960–2969).
-The style-block extraction moved bytes exactly per its zero-rule-edit contract, so the
-duplicate was carried, not fixed. Dedupe as its own tiny slice; note the byte-identity
-receipt no longer applies once rules change — verify via the computed-style e2e quartet
-(`gantt-calendar-items-recurring`, `gantt-legend`, `gantt-collapse-chevron-contrast`,
-`gantt-resizer-arrow-contrast`) instead.
-Source: docs/plans/2026-08-27-001-refactor-ganttcontainer-style-extraction-plan.md (R3).
-
 ## Campaign method: add a testability-pressure input to the maintainability ranking (2026-08-27)
 
 From the Modern Software Engineering alignment audit (docs/reports/2026-08-27-001-farley-alignment-audit.md): the ranking
@@ -3086,3 +3075,14 @@ with made-up artifacts or file names, and accepted as residuals under the
 To fix the first two, compare each part's sessions with its own merged file, and
 the leg's recorded paths, decoded from their file URLs, with the gate's paths.
 Keep the refusal of the same leg given twice.
+
+## An error while a view opens or closes would escape instead of rejecting (2026-12-28)
+
+`onOpen` and `onClose` in `src/editor/CalendarEditorView.ts`, and `onClose` in
+`src/release/ReleaseNotesView.ts`, return a settled promise and are no longer
+`async`, because they wait for nothing. An error thrown inside one is thrown at
+the caller instead of rejecting the promise it gets back. Obsidian 1.16.2 awaits
+both inside its own async functions, so it sees a rejection either way, and
+nothing in this plugin calls them. Found by the independent review of PR 591 (P2).
+
+If anything ever calls one of these without awaiting it, make them reject.
