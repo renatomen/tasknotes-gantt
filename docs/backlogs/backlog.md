@@ -107,16 +107,6 @@ Inputs for the reassessment:
   maintainer. `compound` and `route` restate repository practice, and the
   calibration probe tunes a threshold that a fixed number already serves.
 
-### P1 — No workflow runs the complexity check yet (2026-12-28)
-
-`scripts/check-complexity.mjs` refuses a pull request that takes a function, a
-Svelte template or top-level code over the complexity limit without a written
-reason, but nothing runs it on a real pull request. Its workflow has to use
-`main`'s copy of the check, so that a pull request cannot loosen its own, and
-that copy exists only once the check is on `main`. Next: add the workflow,
-modelled on `.github/workflows/atdd-record.yml`, write the limit for templates
-and top-level code into `docs/engineering/practices.md`, and delete this entry.
-
 ### P1 — The tests already on main have no ATDD review (2026-12-07)
 Under `AGENTS.md` § The first rule, a test on main without a clean `atdd-review`
 counts as failed, and no per-file review record exists yet: every Jest, WebdriverIO,
@@ -231,6 +221,28 @@ rounds found this same kind of gap, so more severity checks in
 - **P2:** the start-up text (`scripts/session-start-context.mjs`, step 7) does not say that
   the maintainer can also accept a P0 or P1 from the author's own review. That text is
   almost at its 10,000-character limit, so an addition needs a cut of the same length.
+
+### P2 — A rare change the complexity check does not see (2026-12-28)
+`sourceOf` in `scripts/complexityScores.mjs` joins a function's lines with a line feed.
+A Unicode line separator (U+2028) that becomes a line feed inside a template string
+therefore leaves the function looking unchanged. It matters only for a function over
+the limit that shares its name with another in the file, and its score is the same
+before and after, so no rise is hidden.
+
+### P3 — The complexity check refuses the repair of a file it cannot read (2026-12-28)
+`scripts/check-complexity.mjs` also scores the earlier version of each changed file. When
+that version cannot be parsed, a pull request that repairs or removes the file is refused
+as unreadable, and no written reason lets it through. Every code file on `main` can be
+read today, and lint and typecheck keep it so; a parser update could change that. Next:
+treat an earlier version that cannot be read as having no score, with a scenario each for
+the repair and the removal.
+
+### P2 — A very long PR description stops the description checks (2026-12-28)
+`complexity.yml` and `atdd-record.yml` hand the whole description to Node in one
+environment variable. Linux allows about 131,000 bytes there, and GitHub about 65,000
+characters in a description, so one written mostly in characters of three bytes or more,
+such as Chinese or emoji, fails both checks before they start. Nothing wrong gets
+through. Next: write the description to a file and let both scripts read it from there.
 
 ### P2 — An unattended session's start-up text is longer than Claude Code shows (2026-12-27)
 Claude Code shows a session at most 10,000 characters of what the start-up hook prints,

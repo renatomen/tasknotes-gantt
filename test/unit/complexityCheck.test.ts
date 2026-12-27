@@ -65,6 +65,8 @@ const reasonsAskedOf = (change: Change, description = WITHOUT_REASONS) => rule.j
 const aPullRequest = (change: Change) => command.pullRequestMaking(change);
 const afterMainMovesTo = (codebase: Code[], pullRequest: PullRequest) => command.moveMainTo(codebase, pullRequest);
 const aPullRequestWithBrokenCode = (file = 'src/bars.ts') => pullRequestRepository.rewriting({}, { [file]: 'function drawBars( {' });
+const aPullRequestChanging = pullRequestRepository.changing;
+const aPullRequestWithUnreadableChanges = pullRequestRepository.withUnreadableChanges;
 const aPullRequestWithALargeFile = () => pullRequestRepository.rewriting({}, { 'src/shapes.ts': `// ${'x'.repeat(2 * 1024 * 1024)}\n` });
 const resultOf = (pullRequest: PullRequest, description = WITHOUT_REASONS) => command.run(pullRequest, description).verdict;
 const explanationOf = (pullRequest: PullRequest) => command.run(pullRequest, WITHOUT_REASONS).explanation;
@@ -91,6 +93,12 @@ describe('Complexity limit', () => {
 
   it('should accept a fall that still leaves code over the limit', () => {
     expect(verdictOn(taking([aFunction({ complexity: LIMIT + 5 })], [aFunction({ complexity: LIMIT + 4 })]))).toBe('accepted');
+  });
+
+  it('should accept a change to code over the limit that leaves it as complex', () => {
+    const tangled = aFunction({ complexity: LIMIT + 5 });
+
+    expect(verdictOn(taking([tangled], [{ ...tangled, decidesOn: 'visible' }]))).toBe('accepted');
   });
 
   it('should accept an unchanged function over the limit when its namesake in the same file changes', () => {
@@ -121,7 +129,7 @@ describe('Complexity limit', () => {
 
   it('should not let a function over the limit make room for a new namesake in the same file', () => {
     const before = [drawingBars({ complexity: LIMIT + 5 })];
-    const after = [drawingBars({ complexity: LIMIT + 4 }), drawingLabels({ complexity: LIMIT + 1 })];
+    const after = [drawingBars({ complexity: LIMIT }), drawingLabels({ complexity: LIMIT + 1 })];
 
     expect(verdictOn(taking(before, after))).toBe('refused');
   });
@@ -294,7 +302,7 @@ describe('Complexity check of a pull request', () => {
   });
 
   it('should accept changes to files that are not code', () => {
-    expect(resultOf(pullRequestRepository.changing('docs/conventions/testing.md', 'styles.css', 'scripts/helper.sh'))).toBe('accepted');
+    expect(resultOf(aPullRequestChanging('docs/conventions/testing.md', 'styles.css', 'scripts/helper.sh'))).toBe('accepted');
   });
 
   it('should say how complex the code was before', () => {
@@ -312,7 +320,7 @@ describe('Complexity check of a pull request', () => {
   });
 
   it('should refuse a pull request whose changes cannot be read', () => {
-    expect(resultOf(pullRequestRepository.withUnreadableChanges())).toBe('refused as unreadable');
+    expect(resultOf(aPullRequestWithUnreadableChanges())).toBe('refused as unreadable');
   });
 });
 
