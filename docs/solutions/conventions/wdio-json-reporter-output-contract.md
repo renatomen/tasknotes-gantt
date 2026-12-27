@@ -47,6 +47,6 @@ The aggregation computes the flake-rate denominator for the reliability pillar. 
 
 ## Related
 
-- [wdio-config-reimport-wipes-cross-session-state.md](../test-failures/wdio-config-reimport-wipes-cross-session-state.md) — the incident that created the reporter pipeline; it deferred the absolute 39-spec assertion to this aggregation script, which now carries it (`EXPECTED_SPEC_COUNT` hard equality on both the merged receipt and session coverage). This doc closes that chain.
+- [wdio-config-reimport-wipes-cross-session-state.md](../test-failures/wdio-config-reimport-wipes-cross-session-state.md) — the incident that created the reporter pipeline; it deferred the absolute 39-spec assertion to this aggregation script, which now carries it (`listGateSpecs`, hard equality on both the merged receipt and session coverage). This doc closes that chain.
 - [wdio-runtime-behavior-needs-a-real-run.md](../developer-experience/wdio-runtime-behavior-needs-a-real-run.md) — the same read-the-real-thing principle for runtime behavior; this doc is its static-output twin.
 - PR #441 — the aggregation unit, including the review chain that hardened the shape guards.

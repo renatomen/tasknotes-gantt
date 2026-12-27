@@ -23,15 +23,18 @@
  * vanishing, and leg directories beyond the dispatched set fail loudly.
  *
  * A leg counts toward the product denominator only if its merged file exists,
- * records exactly the expected spec count, and every session ran at least one
- * test; anything less is infrastructure-class and lands in the exclusion
- * report instead of the rate.
+ * records every spec the gate runs, and every session ran at least one test;
+ * anything less is infrastructure-class and lands in the exclusion report
+ * instead of the rate. The number of specs is counted in this checkout, so run
+ * the script from the measured commit.
  */
 import { readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const EXPECTED_SPEC_COUNT = 39;
+const GATE_SPECS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../test/specs');
+const SPEC_PATTERN = /\.e2e\.ts$/;
+const SPEC_OUTSIDE_GATE_PATTERN = /^_local-|\.perf\.e2e\.ts$/;
 
 const LEG_ARTIFACT_PREFIX = 'e2e-results-leg-';
 const MERGED_RESULTS_FILENAME = 'wdio-merged-results.json';
@@ -188,6 +191,17 @@ function listFilesRecursively(dir) {
   return found;
 }
 
+/**
+ * Lists the file names `test/wdio/wdio.conf.mts` selects for the gate.
+ *
+ * @param {string} specsDir
+ */
+export function listGateSpecs(specsDir) {
+  return listFilesRecursively(specsDir)
+    .map(({ name }) => name)
+    .filter((name) => SPEC_PATTERN.test(name) && !SPEC_OUTSIDE_GATE_PATTERN.test(name));
+}
+
 function readLegFromDirectory(legDirName, legDir) {
   /** @type {LegResults} */
   const leg = { leg: legDirName, merged: null, sessions: [], corruptFiles: [] };
@@ -283,5 +297,5 @@ if (isDirectRun) {
     console.error(`no ${LEG_ARTIFACT_PREFIX}* directories found under the given directories`);
     process.exit(1);
   }
-  console.log(JSON.stringify(aggregateLegs(legs, { expectedSpecCount: EXPECTED_SPEC_COUNT }), null, 2));
+  console.log(JSON.stringify(aggregateLegs(legs, { expectedSpecCount: listGateSpecs(GATE_SPECS_DIR).length }), null, 2));
 }

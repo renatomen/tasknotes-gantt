@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import {
   aggregateLegs,
+  listGateSpecs,
   readLegsFromDirectory,
   readLegsFromDispatchDirectories,
 } from '../../scripts/aggregate-e2e-results.mjs';
@@ -168,6 +169,21 @@ describe('readLegsFromDirectory', () => {
       'e2e-results-leg-1',
       'e2e-results-leg-3',
     ]);
+  });
+});
+
+describe('listGateSpecs', () => {
+  it('should list every spec the gate runs, leaving out performance specs and local probes', () => {
+    const specsDir = mkdtempSync(join(tmpdir(), 'gate-specs-'));
+    try {
+      mkdirSync(join(specsDir, 'nested'));
+      const files = ['smoke.e2e.ts', 'nested/legend.e2e.ts', 'load.perf.e2e.ts', '_local-shots.e2e.ts', 'driver.ts'];
+      for (const file of files) writeFileSync(join(specsDir, file), '');
+
+      expect(listGateSpecs(specsDir).sort()).toEqual(['legend.e2e.ts', 'smoke.e2e.ts']);
+    } finally {
+      rmSync(specsDir, { recursive: true, force: true });
+    }
   });
 });
 
