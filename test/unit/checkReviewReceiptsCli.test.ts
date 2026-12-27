@@ -117,6 +117,14 @@ const runRecord = (layer: string, sha?: string): Run => {
   return runScript(sha ? ['record', layer, sha] : ['record', layer], '', attest);
 };
 
+/** Runs the command a refusal prints for one case, with its placeholders filled in as a reader would. */
+function followAdvice(refusal: Run, advisedFor: string, values: Record<string, string>): Run {
+  const command = refusal.stderr.split('\n').find((line) => line.includes(advisedFor))?.split('check-review-receipts.mjs ')[1];
+  if (command === undefined) throw new Error(`the refusal gives no command for "${advisedFor}":\n${refusal.stderr}`);
+  const filledIn = Object.entries(values).reduce((text, [placeholder, value]) => text.replace(placeholder, value), command);
+  return runScript(filledIn.trim().split(' '));
+}
+
 const refLine = (local: string, remote: string, ref = 'refs/heads/probe'): string =>
   `${ref} ${local} ${ref} ${remote}\n`;
 
@@ -523,6 +531,14 @@ describe('check-review-receipts check', () => {
       expect(run.status).toBe(0);
       expect(run.stdout).toContain('acknowledged');
       expect(storedReceipts()[sha]?.['cross-model-peer']).toBeDefined();
+    });
+
+    it('should tell the author of an unreviewed change how to record a review that leaves a P2 open', () => {
+      const refusal = runCheck(refLine(docsCommit, baseCommit));
+
+      followAdvice(refusal, 'with a P2 left open', { '<reviewed-sha>': docsCommit, '<sha256 of the review>': DIGEST });
+
+      expect(storedReceipts()[docsCommit]?.['ce-code-review']).toEqual({ at: expect.any(String), findings: DIGEST });
     });
 
     it('still refuses an acknowledgement the wrapper did not attest', () => {

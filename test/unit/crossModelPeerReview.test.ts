@@ -183,6 +183,25 @@ function receipts(): Record<string, Record<string, PeerReceipt>> {
 
 const CLEAN = 'SAW-DIFF: @@SENTINEL@@\n\nNothing found.\n\nVERDICT: CLEAN';
 
+type Severity = 'P0' | 'P1' | 'P2';
+
+/** How a reviewer closes a review whose most severe finding has this severity. */
+const verdictFor = (worst: Severity): string => `VERDICT: FINDINGS [${worst}]`;
+
+const reviewWithWorstFinding = (worst: Severity): string =>
+  `SAW-DIFF: @@SENTINEL@@\n\n[${worst}] save.ts - an edit made during a save is lost.\n\n${verdictFor(worst)}`;
+
+const NO_FINDINGS_VERDICT = 'VERDICT: CLEAN';
+
+/** A review that closes with this verdict, whatever it lists above that. */
+const reviewClosingWith = (verdict: string, ...findings: string[]): string =>
+  ['SAW-DIFF: @@SENTINEL@@', ...findings, verdict].join('\n\n');
+
+const REVIEW_WITH_UNRATED_FINDINGS = 'SAW-DIFF: @@SENTINEL@@\n\nsort.ts - equal dates swap places.\n\nVERDICT: FINDINGS';
+
+/** The wrapper's exit code for a completed review whose findings hold back the push. */
+const HELD_BACK_BY_FINDINGS = 5;
+
 /**
  * Overrides one command inside the wrapper's bash, as an exported function.
  * A shim on PATH is not enough: Git for Windows' bin\bash.exe, which is what
@@ -615,6 +634,46 @@ describe('cross-model peer review wrapper', () => {
 
     expect(run.status).toBe(5);
     expect(receipts()[git(['rev-parse', 'HEAD'])]?.['cross-model-peer']).toBeUndefined();
+  });
+
+  describe('deciding whether findings hold back a push', () => {
+    const reviewReceipt = (): PeerReceipt | undefined => receipts()[git(['rev-parse', 'HEAD'])]?.['cross-model-peer'];
+
+    it('should let a change go ahead when its worst finding is a P2, naming the review that reported it', () => {
+      runWrapper(reviewWithWorstFinding('P2'), { record: true });
+
+      const reviewText = readFileSync(join(repo, '..', 'peer-out.md'));
+      expect(reviewReceipt()?.findings).toBe(createHash('sha256').update(reviewText).digest('hex'));
+    });
+
+    it.each([
+      ['its worst finding is a P0', reviewWithWorstFinding('P0')],
+      ['its worst finding is a P1', reviewWithWorstFinding('P1')],
+      ['the reviewer gave its findings no severity', REVIEW_WITH_UNRATED_FINDINGS],
+      ['the review lists a P0 but closes with a P2', reviewClosingWith(verdictFor('P2'), '[P0] save.ts - the file is emptied.', '[P2] label.ts - a typo.')],
+      ['the review lists a P1 as a list item but closes with a P2', reviewClosingWith(verdictFor('P2'), '1. **[P1]** save.ts - an edit is lost.\n2. **[P2]** label.ts - a typo.')],
+      ['the review lists a P1 but closes without findings', reviewClosingWith(NO_FINDINGS_VERDICT, '[P1] save.ts - an edit is lost.')],
+    ])('should hold back a change when %s', (_reason, review) => {
+      const run = runExpectingRefusal(review, { record: true });
+
+      expect(run.status).toBe(HELD_BACK_BY_FINDINGS);
+      expect(reviewReceipt()).toBeUndefined();
+    });
+
+    it('should let a change go ahead when a P2 only mentions a more serious rating', () => {
+      runWrapper(reviewClosingWith(verdictFor('P2'), '[P2] guide.md - it calls a lost edit [P1] in one place and [P2] in another.'), { record: true });
+
+      expect(reviewReceipt()).toBeDefined();
+    });
+
+    it('should ask the reviewer to close with the severity of its worst finding', () => {
+      runWrapper(CLEAN);
+
+      const instructions = readFileSync(promptFile, 'utf8').replace(/\s+/g, ' ');
+      expect(instructions).toContain(
+        `names your most severe finding: '${verdictFor('P0')}', '${verdictFor('P1')}' or '${verdictFor('P2')}'`,
+      );
+    });
   });
 
   it('records findings the maintainer accepts, naming the review they came from', () => {
