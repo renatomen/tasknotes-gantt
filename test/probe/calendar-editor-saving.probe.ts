@@ -52,6 +52,16 @@ describe('Saving in the calendar editor', () => {
     expect(await editor.canBeSaved()).toBe(false);
   });
 
+  test('a saved calendar should be ready to be saved again once it is changed again', async () => {
+    const editor = await editCalendar();
+
+    await editor.events.add(RELEASE);
+    await editor.save();
+    await editor.events.add({ date: '2026-05-06', name: 'Offsite' });
+
+    expect(await editor.canBeSaved()).toBe(true);
+  });
+
   test('a change should be saved when the user saves on closing the editor', async () => {
     const editor = await editCalendar();
 
@@ -67,6 +77,7 @@ describe('Saving in the calendar editor', () => {
     await editor.events.add(RELEASE);
     await editor.startSaving();
     await editor.saveOnClosing();
+    await editor.finishSaving();
 
     expect(editor.timesSaved()).toBe(1);
   });

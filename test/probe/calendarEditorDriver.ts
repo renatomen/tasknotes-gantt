@@ -102,20 +102,21 @@ let lookups: string[] = [];
 /** What the note of the open editor says. */
 let note: Record<string, unknown> = {};
 
-/** How often the open editor wrote its note. */
+/** How often the vault finished writing the note of the open editor. */
 let timesSaved = 0;
 
-/** Whether the vault leaves a write of the note unfinished. */
-let vaultHangs = false;
+/** Settles once the vault can finish writing a note. */
+let vaultReady = Promise.resolve();
+let makeVaultReady = (): void => {};
 
 let isWriting = false;
 
 async function writeNote(changes: Record<string, unknown>): Promise<void> {
   expect(isWriting, 'the note should not be written again during a write').toBe(false);
-  timesSaved += 1;
   isWriting = true;
-  if (vaultHangs) await new Promise(() => {});
+  await vaultReady;
   Object.assign(note, changes);
+  timesSaved += 1;
   isWriting = false;
 }
 
@@ -136,7 +137,7 @@ async function openNote(
   lookups = [];
   note = { ...frontmatter };
   timesSaved = 0;
-  vaultHangs = false;
+  vaultReady = Promise.resolve();
   isWriting = false;
   for (const [name, colour] of Object.entries(THEME)) {
     document.documentElement.style.setProperty(name, colour);
@@ -204,17 +205,35 @@ export async function openPreview(preview: Preview): Promise<void> {
   expect(shown, `the ${preview} preview should show either a drawing or guidance`).toHaveLength(1);
 }
 
-/** The open view is underlined, and is announced as selected to a user who cannot see that. */
+/** What only one view of a calendar shows, by the name of its tab. */
+const CONTENTS: Record<string, string> = {
+  Edit: '.og-cal-group',
+  ...Object.fromEntries(Object.values(PREVIEWS).map(({ tab, drawing }) => [tab, drawing])),
+};
+
+function isUnderlined(tab: Element): boolean {
+  const { borderBottomWidth, borderBottomColor } = getComputedStyle(tab);
+  const [, , , opacity] = pixelOf(borderBottomColor);
+  return parseFloat(borderBottomWidth) > 0 && opacity > 0;
+}
+
+/** A view is open when its content shows, its tab is underlined and the tab is announced as selected. */
 export const readViews = (): string[] =>
   page
     .getByRole('tab')
     .elements()
     .map((tab) => {
       const name = tab.textContent?.trim() ?? '';
-      const isAnnounced = tab.getAttribute('aria-selected') === 'true';
-      const [, , , opacity] = pixelOf(getComputedStyle(tab).borderBottomColor);
-      expect(opacity > 0, `${name} should be underlined only when it is open`).toBe(isAnnounced);
-      return isAnnounced ? `${name} (open)` : name;
+      const isShown = Array.from(document.querySelectorAll(CONTENTS[name]!)).some(isSeen);
+      const signs = {
+        underlined: isUnderlined(tab),
+        announced: tab.getAttribute('aria-selected') === 'true',
+      };
+      expect(signs, `the tab of ${name} should tell whether that view shows`).toEqual({
+        underlined: isShown,
+        announced: isShown,
+      });
+      return isShown ? `${name} (open)` : name;
     });
 
 const shownYear = (): Locator => page.getByText(/^\d{4}$/);
@@ -353,15 +372,26 @@ export function readMarkerChoices(list: DatedList): number {
 
 const saveButton = (): Locator => page.getByRole('button', { name: /^(Save|Saving…)$/ });
 
-export async function save(): Promise<void> {
-  await saveButton().click();
+async function expectSaved(): Promise<void> {
   await expect.element(page.getByText('Unsaved changes')).not.toBeInTheDocument();
 }
 
+export async function save(): Promise<void> {
+  await saveButton().click();
+  await expectSaved();
+}
+
 export async function startSaving(): Promise<void> {
-  vaultHangs = true;
+  vaultReady = new Promise((resolve) => {
+    makeVaultReady = resolve;
+  });
   await saveButton().click();
   await expect.element(saveButton()).toHaveTextContent('Saving…');
+}
+
+export async function finishSaving(): Promise<void> {
+  makeVaultReady();
+  await expectSaved();
 }
 
 export const saveOnClosing = (): Promise<void> => form.save();
