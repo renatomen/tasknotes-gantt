@@ -116,8 +116,13 @@
   // Preview tabs render the LIVE definition — parsed exactly as the chart does —
   // so unsaved edits reflect without a save. The derived is lazy: it only
   // evaluates while a preview tab is showing.
-  type Tab = 'edit' | 'week' | 'strip' | 'year';
-  let activeTab = $state<Tab>('edit');
+  const TABS = [
+    { id: 'edit', label: 'Edit' },
+    { id: 'week', label: 'Week' },
+    { id: 'strip', label: 'Gantt strip' },
+    { id: 'year', label: 'Year' },
+  ] as const;
+  let activeTab = $state<(typeof TABS)[number]['id']>('edit');
   let previewYear = $state(new Date().getFullYear());
   const definition = $derived(parseCalendarFrontmatter(frontmatterFromForm(form)));
   function stepYear(delta: number): void {
@@ -226,40 +231,18 @@
        Save and an unsaved-changes cue, so both stay reachable however far the
        form scrolls. A set's tabs render the union of its member calendars. -->
   <div class="og-cal-header">
-      <div class="og-cal-tabs" role="tablist">
+    <div class="og-cal-tabs" role="tablist">
+      {#each TABS as { id, label } (id)}
         <button
           type="button"
           role="tab"
           class="og-cal-tab"
-          class:og-cal-tab-active={activeTab === 'edit'}
-          aria-selected={activeTab === 'edit'}
-          onclick={() => (activeTab = 'edit')}
-        >Edit</button>
-        <button
-          type="button"
-          role="tab"
-          class="og-cal-tab"
-          class:og-cal-tab-active={activeTab === 'week'}
-          aria-selected={activeTab === 'week'}
-          onclick={() => (activeTab = 'week')}
-        >Week</button>
-        <button
-          type="button"
-          role="tab"
-          class="og-cal-tab"
-          class:og-cal-tab-active={activeTab === 'strip'}
-          aria-selected={activeTab === 'strip'}
-          onclick={() => (activeTab = 'strip')}
-        >Gantt strip</button>
-        <button
-          type="button"
-          role="tab"
-          class="og-cal-tab"
-          class:og-cal-tab-active={activeTab === 'year'}
-          aria-selected={activeTab === 'year'}
-          onclick={() => (activeTab = 'year')}
-        >Year</button>
-      </div>
+          class:og-cal-tab-active={activeTab === id}
+          aria-selected={activeTab === id}
+          onclick={() => (activeTab = id)}
+        >{label}</button>
+      {/each}
+    </div>
     <div class="og-cal-header-actions">
       {#if dirty}<span class="og-cal-unsaved">Unsaved changes</span>{/if}
       <button
