@@ -3032,6 +3032,8 @@ with made-up artifacts or file names, and accepted as residuals under the
   in one part for a spec only the other part's merged file lists would be
   accepted. WDIO clears the results folder before a run and merges the same
   files it uploads, so a part's sessions and merged file agree.
+- A leg in which WDIO retried a spec would be excluded as `spec-recorded-twice`.
+  No retries are configured, and `wdio.conf.mts` already fails such a run.
 - `listGateSpecs` counts a spec file whose name, or a folder above it, starts with
   a dot, or whose `.perf.` is in capitals, and WDIO on Windows does not. It also
   counts one in an ignored local folder, which CI never has. Every leg would then

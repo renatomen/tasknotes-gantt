@@ -9,9 +9,9 @@
  * out only when every changed path is known not to reach it, so anything
  * unrecognised or unreadable runs it.
  */
-import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { everyChangedPath } from './changedPaths.mjs';
 
 const REVIEW_SUITE = 'test/unit/crossModelPeerReview.test.ts';
 
@@ -25,27 +25,11 @@ const LEAVE_SUITE_OUT = `--testPathIgnorePatterns ${REVIEW_SUITE}$`;
 
 const cannotReachTheSuite = (path) => path !== REVIEW_SUITE && CANNOT_REACH_THE_SUITE.some((rule) => rule.test(path));
 
-/** Both sides of a rename are listed, so a file moved out of reach still counts. */
-function changedPaths(base, head) {
-  const names = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', `${base}...${head}`], {
-    encoding: 'utf8',
-    stdio: 'pipe',
-  });
-  return names.split('\0').filter(Boolean);
-}
-
-function selectJestArgs(base, head) {
-  try {
-    const paths = changedPaths(base, head);
-    if (paths.length > 0 && paths.every(cannotReachTheSuite)) {
-      console.log(`::notice::Leaving ${REVIEW_SUITE} out on Windows: no changed path reaches it. The Linux coverage job runs it.`);
-      return LEAVE_SUITE_OUT;
-    }
-  } catch (error) {
-    console.log(`::warning::Could not read the changed files, so every test runs: ${error.message.split('\n')[0]}`);
-  }
-  return '';
+function selectJestArgs(range) {
+  if (!everyChangedPath(range, cannotReachTheSuite)) return '';
+  console.log(`::notice::Leaving ${REVIEW_SUITE} out on Windows: no changed path reaches it. The Linux coverage job runs it.`);
+  return LEAVE_SUITE_OUT;
 }
 
 const { values } = parseArgs({ options: { base: { type: 'string' }, head: { type: 'string' } } });
-appendFileSync(process.env.GITHUB_OUTPUT, `jest_args=${selectJestArgs(values.base, values.head)}\n`);
+appendFileSync(process.env.GITHUB_OUTPUT, `jest_args=${selectJestArgs(values)}\n`);

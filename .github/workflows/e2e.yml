@@ -18,6 +18,11 @@ on:
         required: false
         type: string
         default: e2e-artifacts
+      docs-only:
+        description: Report the check as passed without running the suite
+        required: false
+        type: boolean
+        default: false
 
 # Least privilege: the jobs only read the repo.
 permissions:
@@ -29,8 +34,11 @@ env:
 jobs:
   # Two jobs, not a matrix: GitHub can report a matrix as successful when one of
   # its jobs was cancelled before it got a runner.
+  # `!cancelled()`: without a status function, GitHub skips a job whose
+  # dependency chain has a failure, and the caller's decision job may fail.
   part-1:
     name: part 1
+    if: ${{ !cancelled() && !inputs.docs-only }}
     runs-on: windows-latest
     env:
       PART: 1
@@ -84,6 +92,7 @@ jobs:
 
   part-2:
     name: part 2
+    if: ${{ !cancelled() && !inputs.docs-only }}
     runs-on: windows-latest
     env:
       PART: 2
@@ -96,10 +105,11 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Require every part to have passed
+      - name: Require every part to have passed, or to be skipped for a docs-only change
         # Compares with PARTS, so a part missing from `needs` fails the gate.
         env:
+          EXPECTED: ${{ inputs.docs-only && 'skipped' || 'success' }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "parts: $RESULTS"
-          [ "$RESULTS " = "$(printf 'success %.0s' $(seq "$PARTS"))" ]
+          echo "parts: $RESULTS (expected: $EXPECTED)"
+          [ "$RESULTS " = "$(printf "$EXPECTED %.0s" $(seq "$PARTS"))" ]
