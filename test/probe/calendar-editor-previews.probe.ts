@@ -1,0 +1,79 @@
+import { describe, expect, test } from 'vitest';
+import { editCalendar, editCalendarSet } from './calendarEditorDsl';
+
+describe('Previews in the calendar editor', () => {
+  test.each(['week', 'Gantt strip', 'year'] as const)(
+    'the %s preview of a set should mark the days its calendars disagree on',
+    async (preview) => {
+      const editor = editCalendarSet({
+        members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
+      });
+
+      await editor.preview(preview);
+
+      expect(editor.weekdaysInConflict()).toEqual(['Friday', 'Sunday']);
+    },
+  );
+
+  test.each(['week', 'Gantt strip', 'year'] as const)(
+    'the %s preview of a set without calendars should ask for some',
+    async (preview) => {
+      const editor = editCalendarSet({ members: {} });
+
+      await editor.preview(preview);
+
+      expect(editor.guidance()).toEqual([
+        'Add member calendars to preview the set’s combined working time.',
+      ]);
+    },
+  );
+
+  test('a set without calendars should stop asking once it has its first one', async () => {
+    const editor = editCalendarSet({ members: {} });
+
+    await editor.addMember('Auckland');
+    await editor.preview('week');
+
+    expect(editor.guidance()).toEqual([]);
+  });
+
+  test.each(['week', 'Gantt strip'] as const)(
+    'the %s preview of a set should explain its colours, conflicts included',
+    async (preview) => {
+      const editor = editCalendarSet({
+        members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
+      });
+
+      await editor.preview(preview);
+
+      expect(editor.explainedColours()).toEqual(['Working', 'Non-working', 'Conflict']);
+    },
+  );
+
+  test('the year preview of a set should explain each of its colours once', async () => {
+    const editor = editCalendarSet({
+      members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
+    });
+
+    await editor.preview('year');
+
+    expect(editor.explainedColours()).toEqual([
+      'Working',
+      'Non-working',
+      'Event',
+      'Marker',
+      'Conflict',
+    ]);
+  });
+
+  test.each(['week', 'Gantt strip'] as const)(
+    'the %s preview of a single calendar should explain no colours, because nothing can conflict',
+    async (preview) => {
+      const editor = editCalendar();
+
+      await editor.preview(preview);
+
+      expect(editor.explainedColours()).toEqual([]);
+    },
+  );
+});
