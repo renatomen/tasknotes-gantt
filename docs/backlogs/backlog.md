@@ -3239,7 +3239,7 @@ cross-model review of the pull request that added the spec (a P2).
 To fix it, load the chart's stylesheet in the legend's specs and compare the dot's place
 with the corner of the bar, or check it once in real Obsidian.
 
-### P3 — Two details of the legend that no test measures (2026-12-28)
+### P3 — Three details of the legend that no test measures (2026-12-28)
 
 - **Where the estimate's sample bar ends.** Tests read only the variable
   `--og-legend-estimate-end-inset`. If the style rule in `src/bases/LegendSample.svelte`
@@ -3250,3 +3250,9 @@ with the corner of the bar, or check it once in real Obsidian.
   reads the text that is laid out, so words made transparent would pass. Found by the
   cross-model review of the same pull request (a P2). To fix it, also check that the
   words are visible.
+- **Where the pieces of a split bar are drawn.** `test/unit/legendSampleDetails.test.ts`
+  checks the start and width that `legendCatalog.ts` gives each piece, not what is drawn.
+  Without `left:` in the pieces' style in `src/bases/LegendSample.svelte`, the pieces
+  would lie on top of each other and every test would pass. Found by the final review of
+  the same pull request (a P2). To fix it, compare in a browser spec where each piece
+  starts and ends within its bar.
