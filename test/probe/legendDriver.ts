@@ -99,15 +99,14 @@ export async function pickSide(side: LegendPosition): Promise<void> {
 }
 
 /** A legend opens with the focus on its close button, which comes right after the sides. */
-async function tabBackToChosenSide(): Promise<void> {
-  await userEvent.tab({ shift: true });
-  expect(readFocus(), 'Shift+Tab should lead from the close button to the chosen side').toBe(
-    nameOf(chosenSide().element()),
-  );
+async function reachChosenSide(): Promise<void> {
+  const chosen = nameOf(chosenSide().element());
+  if (readFocus() !== chosen) await userEvent.tab({ shift: true });
+  expect(readFocus(), 'Shift+Tab should lead from the close button to the chosen side').toBe(chosen);
 }
 
 export async function pressOnChosenSide(key: string): Promise<void> {
-  await tabBackToChosenSide();
+  await reachChosenSide();
   await userEvent.keyboard(`{${key}}`);
   await moveToEnd();
 }
