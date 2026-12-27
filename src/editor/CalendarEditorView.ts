@@ -85,7 +85,7 @@ export class CalendarEditorView extends ItemView {
     return { ...(super.getState() as Record<string, unknown>), file: this.filePath };
   }
 
-  async onOpen(): Promise<void> {
+  onOpen(): Promise<void> {
     // ItemView is not a FileView, so nothing updates the tab title on rename.
     this.registerEvent(
       this.app.vault.on('rename', (file, oldPath) => {
@@ -125,6 +125,7 @@ export class CalendarEditorView extends ItemView {
       }),
     );
     this.render();
+    return Promise.resolve();
   }
 
   onPaneMenu(menu: { addItem: (cb: (item: MenuItemLike) => void) => void }): void {
@@ -203,8 +204,9 @@ export class CalendarEditorView extends ItemView {
     proceed();
   }
 
-  async onClose(): Promise<void> {
+  onClose(): Promise<void> {
     this.destroyForm();
+    return Promise.resolve();
   }
 
   private destroyForm(): void {
