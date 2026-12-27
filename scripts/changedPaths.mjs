@@ -29,6 +29,16 @@ export function pathsAddedOrChanged(range) {
 }
 
 /**
+ * The files the range adds or changes, as they are at its head.
+ * Throws when the changes cannot be read.
+ * @param {{base:string, head:string}} range
+ * @returns {{path:string, content:string}[]}
+ */
+export function contentsAfter(range) {
+  return pathsAddedOrChanged(range).map((path) => ({ path, content: git('show', `${range.head}:${path}`) }));
+}
+
+/**
  * The message of the range's last commit that changed `path`. A merge counts only
  * when it was edited beyond what git merges by itself: `--remerge-diff` shows that
  * edit alone, and the filter drops a commit with nothing to show.

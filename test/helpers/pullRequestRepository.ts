@@ -52,6 +52,14 @@ export const pullRequestRepository = (() => {
       write(path, 'about to go\n');
       return pullRequestWith(() => rmSync(pathTo(path)));
     },
+    /** Takes the files from the contents in `before` to those in `after`; a file only in `before` is removed. */
+    rewriting(before: Record<string, string>, after: Record<string, string>): PullRequest {
+      Object.entries(before).forEach(([path, content]) => write(path, content));
+      return pullRequestWith(() => {
+        Object.keys(before).forEach((path) => rmSync(pathTo(path)));
+        Object.entries(after).forEach(([path, content]) => write(path, content));
+      });
+    },
     withUnreadableChanges: (): PullRequest => ({ base: 'f'.repeat(40), head: 'HEAD' }),
     /** The value a CI decision script hands to the workflow under `name`. */
     decisionOf(script: string, name: string, pullRequest: PullRequest): string {
