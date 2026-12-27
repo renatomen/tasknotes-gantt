@@ -19,6 +19,8 @@ export interface DaysInEditor extends ListInEditor {
   remove(date: string): Promise<void>;
   /** Shows the day on the chart as a marker. */
   makeMarker(date: string): Promise<void>;
+  /** Shows a day that is a marker as an ordinary day again. */
+  stopBeingMarker(date: string): Promise<void>;
   /** Whether the editor lets the user make any of the days a marker. */
   canHaveMarkers(): boolean;
   /** What the editor shows for each entry: "2026-04-14 Release", or why it can't be edited here. */
@@ -59,6 +61,7 @@ const daysInEditor = (list: DatedList): DaysInEditor => ({
   add: ({ date, name }) => editor.addDay(list, date, name),
   remove: (date) => editor.removeDay(list, date),
   makeMarker: (date) => editor.makeMarker(list, date),
+  stopBeingMarker: (date) => editor.stopBeingMarker(list, date),
   canHaveMarkers: () => editor.readMarkerChoices(list) > 0,
   shown: () => editor.readEntries(list),
   outOfLine: () => editor.readOutOfLine(list),

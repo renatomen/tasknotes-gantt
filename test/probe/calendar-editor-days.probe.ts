@@ -57,6 +57,23 @@ describe('Non-working days and events in the calendar editor', () => {
     ]);
   });
 
+  test('an event that stops being a marker should be saved as an ordinary event', async () => {
+    const editor = await editCalendar({
+      events: [
+        { date: '2026-04-14', name: 'Release', marker: true },
+        { date: '2026-05-06', name: 'Offsite', marker: true },
+      ],
+    });
+
+    await editor.events.stopBeingMarker('2026-05-06');
+    await editor.save();
+
+    expect(editor.events.saved()).toEqual([
+      { date: '2026-04-14', name: 'Release', marker: true },
+      { date: '2026-05-06', name: 'Offsite' },
+    ]);
+  });
+
   test('a non-working day should not be able to become a marker', async () => {
     const editor = await editCalendar({
       nonWorkingDays: [{ date: '2026-12-25', name: 'Christmas' }],

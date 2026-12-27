@@ -268,6 +268,13 @@ export async function makeMarker(list: DatedList, date: string): Promise<void> {
   await expect.element(box).toBeChecked();
 }
 
+export async function stopBeingMarker(list: DatedList, date: string): Promise<void> {
+  const box = markerBoxesOf(list).nth(positionOf(list, date));
+  await expect.element(box).toBeChecked();
+  await box.click();
+  await expect.element(box).not.toBeChecked();
+}
+
 /** How many of the days in a list have a choice to become a marker. */
 export function readMarkerChoices(list: DatedList): number {
   expect(dateFieldsOf(list), `${LISTS[list].title} should have a day to look at`).not.toEqual([]);
