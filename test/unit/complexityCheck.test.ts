@@ -4,7 +4,8 @@ import { pullRequestRepository, type PullRequest } from '../helpers/pullRequestR
  * Code that is hard to follow has to earn its place, in a function, in a Svelte
  * template or at the top level of a file. A pull request that takes code over the
  * complexity limit is refused. Code that was already over it may
- * stay, as long as it gets no worse.
+ * stay, as long as it gets no worse. A written reason in the pull request
+ * description lets the rest through, for a reviewer to judge.
  */
 
 jest.setTimeout(60_000);
@@ -33,7 +34,15 @@ const pullRequestAdding = (...added: Code[]) => pullRequestTaking([], added);
 const pullRequestTaking = (before: Code[], after: Code[]) =>
   pullRequestRepository.rewriting(driver.sourcesOf(before), driver.sourcesOf(after));
 
-const verdictOn = (pullRequest: PullRequest) => (driver.check(pullRequest).accepted ? 'accepted' : 'refused');
+const describedAs = (...lines: string[]) => ['## Why', 'Bars overlap.', ...lines, 'Closes nothing.'].join('\r\n');
+const WITHOUT_REASONS = describedAs();
+
+const reasonFor = (code: Code, because = 'Each bar shape is one flat case.') => driver.reason(code, because);
+
+const verdictOn = (pullRequest: PullRequest, description = WITHOUT_REASONS) =>
+  driver.check(pullRequest, description).accepted ? 'accepted' : 'refused';
+
+const reasonsAskedOf = (pullRequest: PullRequest, description = WITHOUT_REASONS) => driver.check(pullRequest, description).asksFor;
 
 // ---- Specifications ----
 
@@ -72,6 +81,38 @@ describe('Complexity check', () => {
 
       expect(verdictOn(pullRequestTaking([tangled], [tangled, simple]))).toBe('accepted');
     });
+
+    it('should accept code over the limit that has a written reason', () => {
+      const tangled = code({ complexity: LIMIT + 1 });
+
+      expect(verdictOn(pullRequestAdding(tangled), describedAs(reasonFor(tangled)))).toBe('accepted');
+    });
+  });
+
+  it('should refuse a reason left blank', () => {
+    const tangled = aFunction({ complexity: LIMIT + 1 });
+
+    expect(verdictOn(pullRequestAdding(tangled), describedAs(reasonFor(tangled, '  ')))).toBe('refused');
+  });
+
+  it.each([
+    ['a lower complexity', { complexity: LIMIT + 1 }],
+    ['another function', { name: 'drawLabels' }],
+    ['another file', { file: 'src/labels.ts' }],
+  ])('should not take the reason given for %s', (_other, difference) => {
+    const tangled = aFunction({ complexity: LIMIT + 2 });
+
+    expect(verdictOn(pullRequestAdding(tangled), describedAs(reasonFor({ ...tangled, ...difference })))).toBe('refused');
+  });
+
+  it('should ask for a reason only where one is still missing', () => {
+    const explained = aFunction({ name: 'drawBars', complexity: LIMIT + 1 });
+    const unexplained = aFunction({ name: 'drawLabels', complexity: LIMIT + 2 });
+    const simple = aFunction({ name: 'drawGrid' });
+
+    expect(reasonsAskedOf(pullRequestAdding(explained, unexplained, simple), describedAs(reasonFor(explained)))).toEqual([
+      reasonFor(unexplained, ''),
+    ]);
   });
 });
 
@@ -96,9 +137,15 @@ const driver = {
     const script = contents.filter(({ kind }) => kind !== 'template').map((code) => sourceOf[code.kind](code));
     return file.endsWith('.svelte') ? ['<script lang="ts">', ...script, '</script>', ...markup].join('\n') : script.join('\n');
   },
-  check(pullRequest: PullRequest): { accepted: boolean } {
-    const { status, output } = pullRequestRepository.runCheck('scripts/check-complexity.mjs', pullRequest, {});
+  reason({ kind, file, name, complexity }: Code, because: string): string {
+    const code = kind === 'function' ? `\`${name}\`` : kind;
+    return `- \`${file}\` ${code}: complexity ${complexity}; reason: ${because}`;
+  },
+  check(pullRequest: PullRequest, description: string): { accepted: boolean; asksFor: string[] } {
+    const { status, output } = pullRequestRepository.runCheck('scripts/check-complexity.mjs', pullRequest, {
+      PR_DESCRIPTION: description,
+    });
     if (status !== 0 && !output.includes('::error::')) throw new Error(`the check crashed: ${output}`);
-    return { accepted: status === 0 };
+    return { accepted: status === 0, asksFor: output.split('\n').filter((line) => line.startsWith('- `')) };
   },
 };
