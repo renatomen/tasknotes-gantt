@@ -3198,3 +3198,18 @@ cross-model review of the pull request that made the list a component (two P2s):
 
 If a spec needs two days on one date, name a day by its date and name. If the Marker
 choice gets styles of its own, measure the checkbox as well as the label.
+
+### P3 — The calendar editor's test driver misses a stretched name field and ties a period to one element (2026-12-28)
+
+`test/probe/calendarEditorDriver.ts` has two more known limits, both found by the
+cross-model review of the pull request that made the list a component (two P2s):
+
+- `readOutOfLine` compares two days from top to bottom by their date fields only. A
+  name field that is stretched over the next day would still count as in line.
+- `readEntries` finds the entries of a list as the `div` elements after its title. If
+  the message for a period became another element with the same text, the specs would
+  fail although the user sees no difference.
+
+To fix the first, compare every part of a day with the day above it. To fix the
+second, find the entries in a way that does not name an element, once a change to the
+list gives a reason to touch it.
