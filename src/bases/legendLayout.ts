@@ -30,6 +30,26 @@ export function reduceLegendSession(
   return { open: true, position: action.position };
 }
 
+/** The position a key asks for while one is in focus, or null for a key that asks for none. */
+export function legendPositionForKey(key: string, focused: LegendPosition): LegendPosition | null {
+  switch (key) {
+    case 'Enter':
+    case ' ':
+      return focused;
+    case 'Home':
+      return 'right';
+    case 'End':
+      return 'bottom';
+    case 'ArrowRight':
+    case 'ArrowDown':
+    case 'ArrowLeft':
+    case 'ArrowUp':
+      return focused === 'right' ? 'bottom' : 'right';
+    default:
+      return null;
+  }
+}
+
 interface LegendLayoutInput {
   position: LegendPosition;
   width: number;

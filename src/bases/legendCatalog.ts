@@ -71,6 +71,12 @@ export interface LegendSampleDescriptor {
   };
   icons?: LegendIconSample[];
   pieces?: LegendSamplePiece[];
+  /** Drawn as a strip of days with only some shaded, because a tint shows only next to days without it. */
+  dayCells?: boolean;
+  /** The dot a bar carries in its corner when its task overrides the view. */
+  cornerDot?: boolean;
+  /** Part of the time behind the bar is shaded. */
+  shadedBehind?: boolean;
   cssVariables?: Record<string, string>;
 }
 
@@ -359,6 +365,7 @@ function sampleFor(
     return {
       kind,
       classTokens: [...treatment.classTokens, ...classTokens],
+      cornerDot: semanticId === 'estimate-override',
       paints: treatment.paints,
       cssVariables: treatment.cssVariables,
     };
@@ -475,9 +482,10 @@ function nonWorkingRenderingSample(
   splitKind: LegendSampleKind,
 ): LegendSampleDescriptor {
   if (context.nonWorkingRendering === 'shaded') {
-    return treatedBarSample(context, {
-      '--og-legend-shading-background': CALENDAR_SHADE_BACKGROUND,
-    });
+    return {
+      ...treatedBarSample(context, { '--og-legend-shading-background': CALENDAR_SHADE_BACKGROUND }),
+      shadedBehind: true,
+    };
   }
   const treatment = representativeTreatment(context);
   const representativeStrip = treatment.paints?.strip;
@@ -514,19 +522,24 @@ function baseSample(
   kind: LegendSampleKind,
   classTokens: string[],
 ): LegendSampleDescriptor {
-  let shadingBackground: string | null = null;
-  if (semanticId === 'weekend-shading' || semanticId === 'calendar-shading') {
-    shadingBackground = CALENDAR_SHADE_BACKGROUND;
-  } else if (semanticId === 'calendar-conflict') {
-    shadingBackground = CALENDAR_CONFLICT_BACKGROUND;
+  switch (semanticId) {
+    case 'weekend-shading':
+    case 'calendar-shading':
+      return {
+        kind,
+        classTokens,
+        dayCells: true,
+        cssVariables: { '--og-legend-shading-background': CALENDAR_SHADE_BACKGROUND },
+      };
+    case 'calendar-conflict':
+      return {
+        kind,
+        classTokens,
+        cssVariables: { '--og-legend-shading-background': CALENDAR_CONFLICT_BACKGROUND },
+      };
+    default:
+      return { kind, classTokens };
   }
-  return {
-    kind,
-    classTokens,
-    ...(shadingBackground
-      ? { cssVariables: { '--og-legend-shading-background': shadingBackground } }
-      : {}),
-  };
 }
 
 function palettesOf(context: GanttLegendContext): Palettes {

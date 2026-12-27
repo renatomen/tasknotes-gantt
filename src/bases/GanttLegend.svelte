@@ -2,11 +2,25 @@
   /* global HTMLElement, HTMLButtonElement, KeyboardEvent */
   import { tick } from 'svelte';
   import type { LegendGroup, LegendIconSample, LegendSampleDescriptor } from './legendCatalog';
-  import type { LegendLayout, LegendPosition } from './legendLayout';
+  import { legendPositionForKey, type LegendLayout, type LegendPosition } from './legendLayout';
   import { lucideIcon } from './lucideIconAction';
   import PaletteMark from './PaletteMark.svelte';
   import { drawnIcon } from './paletteIcon';
   import { GANTT_VISUAL_CLASS_TOKENS as classes } from './visualSemantics';
+
+  const POSITIONS: { position: LegendPosition; name: string }[] = [
+    { position: 'right', name: 'Right' },
+    { position: 'bottom', name: 'Bottom' },
+  ];
+
+  const CLOSE = { icon: 'x', text: 'Close', name: 'Close legend' };
+  const RETURN = { icon: 'arrow-left', text: 'Return', name: 'Return to Gantt' };
+
+  const LAYOUT_WORDS: Record<LegendLayout, { dismiss: typeof CLOSE; entries: string }> = {
+    right: { dismiss: CLOSE, entries: 'Legend entries, vertical scrolling' },
+    bottom: { dismiss: CLOSE, entries: 'Legend entries, horizontal and vertical scrolling' },
+    full: { dismiss: RETURN, entries: 'Legend entries' },
+  };
 
   interface Props {
     groups: LegendGroup[];
@@ -17,6 +31,7 @@
   }
 
   let { groups, layout, position, onPositionChange, onDismiss }: Props = $props();
+  const words = $derived(LAYOUT_WORDS[layout]);
   let positionControls: HTMLElement | undefined = $state();
   let dismissButton: HTMLButtonElement | undefined = $state();
   let legendOverlay: HTMLElement | undefined = $state();
@@ -40,40 +55,16 @@
     void tick().then(() => node.focus({ preventScroll: true }));
   }
 
-  function choosePosition(choice: LegendPosition, focus = false): void {
-    onPositionChange(choice);
-    if (!focus) return;
+  function handlePositionKeydown(event: KeyboardEvent, focused: LegendPosition): void {
+    const asked = legendPositionForKey(event.key, focused);
+    if (!asked) return;
+    event.preventDefault();
+    onPositionChange(asked);
     void tick().then(() => {
       positionControls
-        ?.querySelector<HTMLButtonElement>(`button[data-position="${choice}"]`)
+        ?.querySelector<HTMLButtonElement>(`button[data-position="${asked}"]`)
         ?.focus({ preventScroll: true });
     });
-  }
-
-  function handlePositionKeydown(event: KeyboardEvent, index: number): void {
-    const choices: LegendPosition[] = ['right', 'bottom'];
-    const current = choices[index];
-    if (!current) return;
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      choosePosition(current);
-      return;
-    }
-    const offset =
-      event.key === 'ArrowRight' || event.key === 'ArrowDown'
-        ? 1
-        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
-          ? -1
-          : 0;
-    if (event.key === 'Home' || event.key === 'End') {
-      event.preventDefault();
-      choosePosition(event.key === 'Home' ? 'right' : 'bottom', true);
-      return;
-    }
-    if (offset === 0) return;
-    event.preventDefault();
-    const next = choices[(index + offset + choices.length) % choices.length];
-    if (next) choosePosition(next, true);
   }
 
   function descriptorStyle(descriptor: LegendSampleDescriptor): string {
@@ -121,19 +112,19 @@
           bind:this={positionControls}
         >
           <span class="og-legend-control-label">Position</span>
-          {#each ['right', 'bottom'] as choice, index (choice)}
+          {#each POSITIONS as { position: choice, name } (choice)}
             <button
               type="button"
               role="radio"
               aria-checked={position === choice}
-              aria-label={choice === 'right' ? 'Right' : 'Bottom'}
+              aria-label={name}
               data-position={choice}
               tabindex={position === choice ? 0 : -1}
               class:is-active={position === choice}
-              onclick={() => choosePosition(choice as LegendPosition)}
-              onkeydown={(event) => handlePositionKeydown(event, index)}
+              onclick={() => onPositionChange(choice)}
+              onkeydown={(event) => handlePositionKeydown(event, choice)}
             >
-              {choice === 'right' ? 'Right' : 'Bottom'}
+              {name}
             </button>
           {/each}
         </div>
@@ -142,13 +133,13 @@
       <button
         type="button"
         class="og-legend-dismiss"
-        aria-label={layout === 'full' ? 'Return to Gantt' : 'Close legend'}
+        aria-label={words.dismiss.name}
         onclick={onDismiss}
         bind:this={dismissButton}
         use:focusOnMount
       >
-        <span aria-hidden="true" use:lucideIcon={layout === 'full' ? 'arrow-left' : 'x'}></span>
-        <span>{layout === 'full' ? 'Return' : 'Close'}</span>
+        <span aria-hidden="true" use:lucideIcon={words.dismiss.icon}></span>
+        <span>{words.dismiss.text}</span>
       </button>
     </header>
 
@@ -156,11 +147,7 @@
       class="og-legend-scroll"
       role="region"
       use:focusableScroll
-      aria-label={layout === 'right'
-        ? 'Legend entries, vertical scrolling'
-        : layout === 'bottom'
-          ? 'Legend entries, horizontal and vertical scrolling'
-          : 'Legend entries'}
+      aria-label={words.entries}
     >
       <div class="og-legend-groups">
         {#each groups as group (group.id)}
@@ -172,12 +159,11 @@
                   <div
                     class="og-legend-sample"
                     class:og-legend-icon-sample={entry.sample.kind === 'icon-set'}
-                    class:og-legend-non-working-shaded={entry.sample.kind === 'bar'
-                      && entry.sample.cssVariables?.['--og-legend-shading-background'] !== undefined}
+                    class:og-legend-non-working-shaded={entry.sample.shadedBehind}
                     style={descriptorStyle(entry.sample)}
                     aria-hidden="true"
                   >
-                    {@render sample(entry.sample, entry.semanticId)}
+                    {@render sample(entry.sample)}
                   </div>
                   <div class="og-legend-copy">
                     <h3>{entry.name}</h3>
@@ -199,11 +185,11 @@
   </span>
 {/snippet}
 
-{#snippet sample(descriptor: LegendSampleDescriptor, semanticId: string)}
+{#snippet sample(descriptor: LegendSampleDescriptor)}
   {#if descriptor.kind === 'bar' || descriptor.kind === 'decoration'}
     <div class={`og-legend-bar ${className(descriptor.classTokens)}`} style={descriptorStyle(descriptor)}>
       {#if descriptor.icons?.[0]}{@render icon(descriptor.icons[0])}{/if}
-      {#if semanticId === 'estimate-override'}<span class={classes.overrideDot}></span>{/if}
+      {#if descriptor.cornerDot}<span class={classes.overrideDot}></span>{/if}
     </div>
   {:else if descriptor.kind === 'icon-set'}
     <div class="og-legend-icons">
@@ -221,9 +207,8 @@
     </div>
   {:else if descriptor.kind === 'shading'}
     <div
-      class={`og-legend-shading og-legend-${semanticId} ${className(descriptor.classTokens)}`}
-      class:og-legend-shading-cells={semanticId === 'weekend-shading' ||
-        semanticId === 'calendar-shading'}
+      class={`og-legend-shading ${className(descriptor.classTokens)}`}
+      class:og-legend-shading-cells={descriptor.dayCells}
       style={descriptorStyle(descriptor)}
     ></div>
   {:else if descriptor.kind === 'marker'}
