@@ -17,7 +17,7 @@ import { takeFirst } from './takeFirst.mjs';
  * space, because the reason has to be one line.
  * @param {ScoredCode} code
  */
-export const reasonLineOf = ({ file, name, score }) => `- \`${file}\` ${name}: complexity ${score}; reason: `.replace(/\s+/g, ' ');
+export const reasonLineOf = ({ file, name, score }) => `- \`${file}\` ${name}: complexity ${score}; reason: `.replace(/[\r\n]+/g, ' ');
 
 /**
  * The code that breaks the limit and whose line is not in the description. Each

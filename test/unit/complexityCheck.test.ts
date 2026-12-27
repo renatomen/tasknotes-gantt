@@ -170,6 +170,12 @@ describe('Written reason for complexity', () => {
     expect(verdictOn(adding(tangled), describedAs(reasonFor({ ...tangled, ...difference })))).toBe('refused');
   });
 
+  it('should not count when it was given for a file whose name differs only in its spaces', () => {
+    const tangled = aFunction({ file: 'src/my  bars.ts', complexity: LIMIT + 1 });
+
+    expect(verdictOn(adding(tangled), describedAs(reasonFor({ ...tangled, file: 'src/my bars.ts' })))).toBe('refused');
+  });
+
   it.each([
     ['a function', { name: 'draw\nbars' }, { name: 'draw bars' }],
     ['a file', { file: 'src/my\nbars.ts' }, { file: 'src/my bars.ts' }],
