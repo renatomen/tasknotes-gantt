@@ -233,7 +233,8 @@ const nameFieldsOf = (list: DatedList): Locator =>
 /** The position of a day among the days of a list that the form can change. */
 function positionOf(list: DatedList, date: string): number {
   const dates = dateFieldsOf(list).map((field) => field.value);
-  expect(dates, `${LISTS[list].title} should have an entry for ${date}`).toContain(date);
+  const matches = dates.filter((shown) => shown === date);
+  expect(matches, `${LISTS[list].title} should have one entry for ${date}`).toEqual([date]);
   return dates.indexOf(date);
 }
 
@@ -296,11 +297,11 @@ const isSeen = (part: Element): boolean =>
 
 /** Each entry the user sees, in order: the date and name of a day, or what stands in for a period. */
 export const readEntries = (list: DatedList): string[] =>
-  Array.from(listNamed(list).element().querySelectorAll('legend ~ div'))
+  Array.from(listNamed(list).element().querySelectorAll<HTMLElement>('legend ~ div'))
     .filter(isSeen)
     .map((row) => {
       const [date, name] = Array.from(row.querySelectorAll('input')).filter(isSeen);
-      return date && name ? `${date.value} ${name.value}` : (row.textContent?.trim() ?? '');
+      return date && name ? `${date.value} ${name.value}` : row.innerText.trim();
     });
 
 /** What the user sees of a day, from left to right. Only an event has a choice to be a marker. */
