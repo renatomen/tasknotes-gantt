@@ -4,6 +4,8 @@
  *
  * @module scripts/complexityRises
  */
+import { takeFirst } from './takeFirst.mjs';
+
 /** @typedef {import('./complexityScores.mjs').ScoredCode} ScoredCode */
 
 export const LIMIT = 15;
@@ -12,23 +14,26 @@ const highestFirst = (code) => [...code].sort((one, other) => other.score - one.
 
 /** Pairs each piece of code with its earlier self, highest first, and returns what is left without one. */
 function pairUp(before, after, identityOf) {
-  const earlier = Map.groupBy(highestFirst(before), identityOf);
-  const paired = highestFirst(after).map((code) => ({ ...code, was: earlier.get(identityOf(code))?.shift()?.score }));
+  const unpaired = highestFirst(before);
+  const earlierSelfOf = (code) => takeFirst(unpaired, (earlier) => identityOf(earlier) === identityOf(code));
+  const paired = highestFirst(after).map((code) => ({ ...code, was: earlierSelfOf(code)?.score }));
   return {
     known: paired.filter(({ was }) => was !== undefined),
     unknown: paired.filter(({ was }) => was === undefined),
-    gone: [...earlier.values()].flat(),
+    gone: unpaired,
   };
 }
 
 /**
  * Gives each piece of code the score it had before. Its own file comes first,
- * and only what is left on both sides counts as moved, so code made simpler in
- * one file never makes up for its namesake in another.
+ * and only what is left on both sides can have moved, so code made simpler in
+ * one file never makes up for its namesake in another. Moved code has kept its
+ * shape: every template has the same name, so the name alone would let a removed
+ * one make room for any other.
  */
 function withEarlierScore(before, after) {
   const inItsFile = pairUp(before, after, ({ file, name }) => `${file}\0${name}`);
-  const moved = pairUp(inItsFile.gone, inItsFile.unknown, ({ name }) => name);
+  const moved = pairUp(inItsFile.gone, inItsFile.unknown, ({ name, shape }) => `${name}\0${shape}`);
   return [...inItsFile.known, ...moved.known, ...moved.unknown];
 }
 

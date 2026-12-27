@@ -39,6 +39,13 @@ const aFunction = (details: Details = {}): Code => ({ kind: 'function', file: 's
 const aTemplate = (details: Details = {}): Code => ({ kind: 'template', file: 'src/Legend.svelte', complexity: 1, ...details });
 const topLevelCode = (details: Details = {}): Code => ({ kind: 'top-level code', file: 'scripts/measure.mjs', complexity: 1, ...details });
 
+const codeOfEachKind = (details: Details) => [topLevelCode(details), aTemplate(details), aFunction(details)];
+const codeOfEachKindInOtherFiles = (details: Details) => [
+  topLevelCode({ ...details, file: 'scripts/weigh.mjs' }),
+  aTemplate({ ...details, file: 'src/Key.svelte' }),
+  aFunction({ ...details, file: 'src/shapes.ts' }),
+];
+
 const taking = (before: Code[], after: Code[]): Change => ({ before, after });
 const adding = (...added: Code[]): Change => taking([], added);
 
@@ -150,10 +157,10 @@ describe('Complexity check of a pull request', () => {
   afterEach(() => pullRequestRepository.remove());
 
   it('should hold functions, Svelte templates and top-level code to the limit', () => {
-    const codeAt = (complexity: number) => [topLevelCode({ complexity }), aTemplate({ complexity }), aFunction({ complexity })];
-    const overTheLimit = codeAt(LIMIT + 1);
+    const atTheLimit = codeOfEachKind({ complexity: LIMIT });
+    const overTheLimit = codeOfEachKind({ complexity: LIMIT + 1 });
 
-    expect(reasonsAskedByTheCheckOn(aPullRequest(taking(codeAt(LIMIT), overTheLimit)))).toEqual(
+    expect(reasonsAskedByTheCheckOn(aPullRequest(taking(atTheLimit, overTheLimit)))).toEqual(
       overTheLimit.map((code) => reasonFor(code, '')),
     );
   });
@@ -180,9 +187,16 @@ describe('Complexity check of a pull request', () => {
   });
 
   it('should accept code over the limit that moves to another file as it is', () => {
-    const tangled = aFunction({ file: 'src/bars.ts', complexity: LIMIT + 5 });
+    const complexity = LIMIT + 5;
 
-    expect(resultOf(aPullRequest(taking([tangled], [{ ...tangled, file: 'src/shapes.ts' }])))).toBe('accepted');
+    expect(resultOf(aPullRequest(taking(codeOfEachKind({ complexity }), codeOfEachKindInOtherFiles({ complexity }))))).toBe('accepted');
+  });
+
+  it('should not let removed code make room for other code in another file', () => {
+    const removed = codeOfEachKind({ complexity: LIMIT + 5 });
+    const added = codeOfEachKindInOtherFiles({ complexity: LIMIT + 1 });
+
+    expect(reasonsAskedByTheCheckOn(aPullRequest(taking(removed, added)))).toEqual(added.map((code) => reasonFor(code, '')));
   });
 
   it('should accept code over the limit whose reason is in the description', () => {
@@ -229,7 +243,8 @@ function writtenReason(code: Code, because: string): string {
 /** Asks the rule itself, with the complexity given, so a spec takes no time. */
 const rule = {
   judge({ before, after }: Change, description: string): { verdict: Verdict; asksFor: string[] } {
-    const scored = (codebase: Code[]) => codebase.map((code) => ({ file: code.file, name: labelOf(code), score: code.complexity }));
+    const scored = (codebase: Code[]) =>
+      codebase.map((code) => ({ file: code.file, name: labelOf(code), score: code.complexity, shape: 'if '.repeat(code.complexity) }));
     const unexplained = unexplainedRises({ before: scored(before), after: scored(after) }, description);
     return { verdict: unexplained.length > 0 ? 'refused' : 'accepted', asksFor: unexplained.map(reasonLineOf) };
   },
@@ -267,9 +282,10 @@ const command = {
     const { status, output } = pullRequestRepository.runCheck('scripts/check-complexity.mjs', pullRequest, {
       PR_DESCRIPTION: description,
     });
-    if (status !== 0 && !output.includes('::error::')) throw new Error(`the check crashed: ${output}`);
+    const refused = output.includes('::error::');
+    if (refused !== (status !== 0)) throw new Error(`the check ended with ${status}, which is not what it says: ${output}`);
     const asksFor = output.split('\n').filter((line) => line.startsWith('- `'));
     const refusal = asksFor.length > 0 ? 'refused' : 'refused as unreadable';
-    return { verdict: status === 0 ? 'accepted' : refusal, asksFor };
+    return { verdict: refused ? refusal : 'accepted', asksFor };
   },
 };
