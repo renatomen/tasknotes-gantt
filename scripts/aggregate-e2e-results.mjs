@@ -26,14 +26,15 @@
  * A leg counts toward the product denominator only if its merged results exist,
  * its parts together record every spec the gate runs, each once, and every
  * session ran at least one test; anything less is infrastructure-class and lands
- * in the exclusion report instead of the rate. The number of specs is counted in
- * this checkout, so run the script from the measured commit.
+ * in the exclusion report instead of the rate. The specs are counted in the
+ * directory the command is started from, so start it from the root of a clean
+ * checkout of the measured commit. The script itself can come from a newer one.
  */
 import { readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-const GATE_SPECS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../test/specs');
+const GATE_SPECS_DIR = resolve('test/specs');
 const SPEC_PATTERN = /\.e2e\.ts$/;
 const SPEC_OUTSIDE_GATE_PATTERN = /^_local-|\.perf\.e2e\.ts$/;
 

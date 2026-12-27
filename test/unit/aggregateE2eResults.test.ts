@@ -1,6 +1,7 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import {
   aggregateLegs,
@@ -41,6 +42,27 @@ const makeLegs = (count: number, failures: Record<string, Record<string, number>
     return makeLeg(leg, failures[leg] ?? {});
   });
 
+const writeArtifact = (artifactsDir: string, artifactName: string, files: Record<string, string>) => {
+  const resultsDir = join(artifactsDir, artifactName, '.wdio-results');
+  mkdirSync(resultsDir, { recursive: true });
+  for (const [name, content] of Object.entries(files)) {
+    writeFileSync(join(resultsDir, name), content);
+  }
+};
+
+const writeRunResults = (
+  artifactsDir: string,
+  artifactName: string,
+  specNames: string[],
+  merged: unknown = { specs: specNames.map(specUrl) },
+) =>
+  writeArtifact(artifactsDir, artifactName, {
+    'wdio-merged-results.json': JSON.stringify(merged),
+    ...Object.fromEntries(
+      specNames.map((name, index) => [`wdio-0-${index}-json-reporter.json`, JSON.stringify(makeSession(name))]),
+    ),
+  });
+
 describe('readLegsFromDirectory', () => {
   let artifactsDir: string;
 
@@ -52,13 +74,8 @@ describe('readLegsFromDirectory', () => {
     rmSync(artifactsDir, { recursive: true, force: true });
   });
 
-  const writeArtifactFixture = (artifactName: string, files: Record<string, string>) => {
-    const resultsDir = join(artifactsDir, artifactName, '.wdio-results');
-    mkdirSync(resultsDir, { recursive: true });
-    for (const [name, content] of Object.entries(files)) {
-      writeFileSync(join(resultsDir, name), content);
-    }
-  };
+  const writeArtifactFixture = (artifactName: string, files: Record<string, string>) =>
+    writeArtifact(artifactsDir, artifactName, files);
 
   const writeLegFixture = (legNumber: number, files: Record<string, string>) =>
     writeArtifactFixture(`e2e-results-leg-${legNumber}`, files);
@@ -66,18 +83,8 @@ describe('readLegsFromDirectory', () => {
   const firstHalfOfSpecs = allSpecNames().slice(0, 20);
   const secondHalfOfSpecs = allSpecNames().slice(20);
 
-  const writeLegPartFixture = (
-    legNumber: number,
-    part: number,
-    specNames: string[],
-    merged: unknown = { specs: specNames.map(specUrl) },
-  ) =>
-    writeArtifactFixture(`e2e-results-leg-${legNumber}-part-${part}`, {
-      'wdio-merged-results.json': JSON.stringify(merged),
-      ...Object.fromEntries(
-        specNames.map((name, index) => [`wdio-0-${index}-json-reporter.json`, JSON.stringify(makeSession(name))]),
-      ),
-    });
+  const writeLegPartFixture = (legNumber: number, part: number, specNames: string[], merged?: unknown) =>
+    writeRunResults(artifactsDir, `e2e-results-leg-${legNumber}-part-${part}`, specNames, merged);
 
   const aggregateOneExecution = () =>
     aggregateLegs(readLegsFromDirectory(artifactsDir, 1), { expectedSpecCount: EXPECTED });
@@ -258,6 +265,51 @@ describe('listGateSpecs', () => {
     } finally {
       rmSync(specsDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the aggregation command', () => {
+  const COMMAND = resolve('scripts/aggregate-e2e-results.mjs');
+  let checkout: string;
+
+  beforeEach(() => {
+    checkout = mkdtempSync(join(tmpdir(), 'measured-checkout-'));
+  });
+
+  afterEach(() => {
+    rmSync(checkout, { recursive: true, force: true });
+  });
+
+  const writeCheckoutSpecs = (...specNames: string[]) => {
+    const specsDir = join(checkout, 'test', 'specs');
+    mkdirSync(specsDir, { recursive: true });
+    for (const name of specNames) writeFileSync(join(specsDir, name), '');
+  };
+
+  const aggregateRunThatRecorded = (...specNames: string[]) => {
+    const artifactsDir = join(checkout, 'artifacts');
+    writeRunResults(artifactsDir, 'e2e-results-leg-1', specNames);
+    return JSON.parse(
+      execFileSync(process.execPath, [COMMAND, artifactsDir, '1'], { cwd: checkout, encoding: 'utf8' }),
+    );
+  };
+
+  it('should count a complete run of an older commit, which had fewer specs, from a checkout of that commit', () => {
+    writeCheckoutSpecs('smoke.e2e.ts');
+
+    const { validLegs } = aggregateRunThatRecorded('smoke.e2e.ts');
+
+    expect(validLegs).toEqual(['e2e-results-leg-1']);
+  });
+
+  it('should exclude a run that recorded only some of the specs in the checkout it is added up from', () => {
+    writeCheckoutSpecs('smoke.e2e.ts', 'legend.e2e.ts');
+
+    const { excludedLegs } = aggregateRunThatRecorded('smoke.e2e.ts');
+
+    expect(excludedLegs).toEqual([
+      { leg: 'e2e-results-leg-1', reason: 'unexpected-spec-count', recordedSpecCount: 1, expectedSpecCount: 2 },
+    ]);
   });
 });
 
