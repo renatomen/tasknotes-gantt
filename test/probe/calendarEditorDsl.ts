@@ -43,8 +43,8 @@ const openEditor: CalendarEditor = {
 };
 
 /** Opens a calendar that works Monday to Friday. */
-export function editCalendar(): CalendarEditor {
-  editor.openCalendar('Monday to Friday');
+export async function editCalendar(): Promise<CalendarEditor> {
+  await editor.openCalendar('Monday to Friday');
   return openEditor;
 }
 
@@ -52,13 +52,13 @@ export function editCalendar(): CalendarEditor {
  * `members` names the calendars in the set and the days each one works.
  * `brokenLinks` names members of the set that the vault has no calendar for.
  */
-export function editCalendarSet({
+export async function editCalendarSet({
   members,
   brokenLinks = [],
 }: {
   members: Record<string, WorkingDays>;
   brokenLinks?: string[];
-}): CalendarEditor {
-  editor.openCalendarSet(members, brokenLinks);
+}): Promise<CalendarEditor> {
+  await editor.openCalendarSet(members, brokenLinks);
   return openEditor;
 }

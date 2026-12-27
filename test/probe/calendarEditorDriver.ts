@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { page } from 'vitest/browser';
+import { page, type Locator } from 'vitest/browser';
 import CalendarEditorForm from '../../src/editor/CalendarEditorForm.svelte';
 import { formFromFrontmatter } from '../../src/editor/calendarEditorState';
 import { classifyMember } from '../../src/editor/unionPreview';
@@ -45,14 +45,16 @@ function addToVault(name: string, workingDays: WorkingDays): void {
   vault.set(linkTo(name), { name, workingDays });
 }
 
-function openNote(
+const tabNamed = (name: string): Locator => page.getByRole('tab', { name, exact: true });
+
+async function openNote(
   frontmatter: Record<string, unknown>,
   calendars: Readonly<Record<string, WorkingDays>> = {},
-): void {
+): Promise<void> {
   vault = new Map();
   lookups = [];
   for (const [name, workingDays] of Object.entries(calendars)) addToVault(name, workingDays);
-  render(CalendarEditorForm, {
+  await render(CalendarEditorForm, {
     props: {
       initial: formFromFrontmatter(frontmatter),
       initialName: 'Team',
@@ -66,23 +68,24 @@ function openNote(
         }),
     },
   });
+  await expect.element(tabNamed('Edit')).toBeVisible();
 }
 
-export function openCalendar(workingDays: WorkingDays): void {
-  openNote(calendarNote(workingDays));
+export async function openCalendar(workingDays: WorkingDays): Promise<void> {
+  await openNote(calendarNote(workingDays));
 }
 
-export function openCalendarSet(
+export async function openCalendarSet(
   members: Readonly<Record<string, WorkingDays>>,
   brokenLinks: readonly string[],
-): void {
+): Promise<void> {
   const links = [...Object.keys(members), ...brokenLinks].map(linkTo);
-  openNote({ tngantt: 'calendar-set', calendars: links }, members);
+  await openNote({ tngantt: 'calendar-set', calendars: links }, members);
 }
 
 export async function openPreview(preview: Preview): Promise<void> {
   const { tab, drawing } = PREVIEWS[preview];
-  const tabButton = page.getByRole('tab', { name: tab, exact: true });
+  const tabButton = tabNamed(tab);
   await tabButton.click();
   await expect.element(tabButton).toHaveAttribute('aria-selected', 'true');
   const shown = [drawing, GUIDANCE].filter((part) => document.querySelector(part) !== null);

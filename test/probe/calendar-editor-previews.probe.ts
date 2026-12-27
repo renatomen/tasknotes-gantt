@@ -5,7 +5,7 @@ describe('Previews in the calendar editor', () => {
   test.each(['week', 'Gantt strip', 'year'] as const)(
     'the %s preview of a set should mark every day its calendars disagree on, and no other',
     async (preview) => {
-      const editor = editCalendarSet({
+      const editor = await editCalendarSet({
         members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
       });
 
@@ -18,7 +18,7 @@ describe('Previews in the calendar editor', () => {
   test.each(['week', 'Gantt strip', 'year'] as const)(
     'the %s preview of a set without calendars should ask for some',
     async (preview) => {
-      const editor = editCalendarSet({ members: {} });
+      const editor = await editCalendarSet({ members: {} });
 
       await editor.preview(preview);
 
@@ -29,7 +29,7 @@ describe('Previews in the calendar editor', () => {
   );
 
   test('a set whose only link leads to no calendar should ask for some', async () => {
-    const editor = editCalendarSet({ members: {}, brokenLinks: ['Lisbon'] });
+    const editor = await editCalendarSet({ members: {}, brokenLinks: ['Lisbon'] });
 
     await editor.preview('week');
 
@@ -39,7 +39,7 @@ describe('Previews in the calendar editor', () => {
   });
 
   test('a set without calendars should stop asking once it has its first one', async () => {
-    const editor = editCalendarSet({ members: {} });
+    const editor = await editCalendarSet({ members: {} });
 
     await editor.addMember('Auckland', 'Monday to Friday');
     await editor.preview('week');
@@ -50,7 +50,7 @@ describe('Previews in the calendar editor', () => {
   test.each(['week', 'Gantt strip', 'year'] as const)(
     'the %s preview of a single calendar should ask for no calendars',
     async (preview) => {
-      const editor = editCalendar();
+      const editor = await editCalendar();
 
       await editor.preview(preview);
 
@@ -61,7 +61,7 @@ describe('Previews in the calendar editor', () => {
   test.each(['week', 'Gantt strip'] as const)(
     'the %s preview of a set should explain its colours, conflicts included',
     async (preview) => {
-      const editor = editCalendarSet({
+      const editor = await editCalendarSet({
         members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
       });
 
@@ -72,7 +72,7 @@ describe('Previews in the calendar editor', () => {
   );
 
   test('the year preview of a set should explain each of its colours once', async () => {
-    const editor = editCalendarSet({
+    const editor = await editCalendarSet({
       members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
     });
 
@@ -88,7 +88,7 @@ describe('Previews in the calendar editor', () => {
   });
 
   test('the editor should look up each calendar of a set once, also when it shows another year', async () => {
-    const editor = editCalendarSet({
+    const editor = await editCalendarSet({
       members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
     });
 
@@ -101,7 +101,7 @@ describe('Previews in the calendar editor', () => {
   test.each(['week', 'Gantt strip'] as const)(
     'the %s preview of a single calendar should explain no colours, because nothing can conflict',
     async (preview) => {
-      const editor = editCalendar();
+      const editor = await editCalendar();
 
       await editor.preview(preview);
 
