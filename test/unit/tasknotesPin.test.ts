@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertPinnedModelMatchesTaskNotesRelease, readTaskNotesPin } from '../wdio/tasknotesPin';
+import { assertPinnedModelMatchesTaskNotesRelease, readTaskNotesPin, type TaskNotesPin } from '../wdio/tasknotesPin';
 
 /**
  * The plugin, the e2e pin and the pinned TaskNotes release all use the same version of
@@ -11,7 +11,9 @@ import { assertPinnedModelMatchesTaskNotesRelease, readTaskNotesPin } from '../w
 
 // ---- DSL ----
 
+const PINNED_RELEASE = '5.1.1';
 const PINNED_MODEL = '0.3.1';
+const ONE_EXACT_VERSION = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
 
 type Answer = 'unavailable' | 'no connection' | { model: string };
 
@@ -19,13 +21,17 @@ type Verdict = 'passed' | 'failed because GitHub is unavailable' | 'failed becau
 
 const releaseWith = (model: string): Answer => ({ model });
 const gitHubAnswers = (...answers: Answer[]) => gitHub.willAnswer(answers);
-const checkOfTheRelease = () => setup.checkRelease(PINNED_MODEL);
+const checkOfTheRelease = () => setup.checkRelease({ tasknotesVersion: PINNED_RELEASE, modelVersion: PINNED_MODEL });
 
 // ---- Specifications ----
 
 describe('TaskNotes model pin', () => {
-  it('should name the exact version the plugin depends on', () => {
+  it('should name the version the plugin depends on', () => {
     expect(project.pinnedModel()).toBe(project.modelThePluginDependsOn());
+  });
+
+  it('should name one exact version, not a range', () => {
+    expect(project.pinnedModel()).toMatch(ONE_EXACT_VERSION);
   });
 });
 
@@ -42,8 +48,11 @@ describe('Check of the pinned TaskNotes release', () => {
     expect(await checkOfTheRelease()).toBe('passed');
   });
 
-  it('should fail when GitHub stays unavailable', async () => {
-    gitHubAnswers('unavailable');
+  it.each<[string, Answer]>([
+    ['stays unavailable', 'unavailable'],
+    ['keeps dropping the connection', 'no connection'],
+  ])('should fail when GitHub %s', async (_trouble, trouble) => {
+    gitHubAnswers(trouble);
 
     expect(await checkOfTheRelease()).toBe('failed because GitHub is unavailable');
   });
@@ -58,7 +67,6 @@ describe('Check of the pinned TaskNotes release', () => {
 // ---- Protocol drivers ----
 
 const project = {
-  /** Throws when the pin is a range instead of an exact version. */
   pinnedModel: () => readTaskNotesPin('test/wdio').modelVersion,
   modelThePluginDependsOn(): string | undefined {
     const { dependencies } = JSON.parse(readFileSync('package.json', 'utf8')) as { dependencies: Record<string, string> };
@@ -66,11 +74,14 @@ const project = {
   },
 };
 
-/** Stands in for GitHub. The last answer is repeated for as long as it is asked. */
+/** Stands in for GitHub, for the pinned release only. The last answer is repeated for as long as it is asked. */
 const gitHub = {
   willAnswer(answers: Answer[]): void {
     const waiting = [...answers];
-    jest.spyOn(globalThis, 'fetch').mockImplementation(() => gitHub.respond((waiting.length > 1 ? waiting.shift() : waiting[0]) as Answer));
+    jest.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      if (!String(url).endsWith(`/tasknotes/${PINNED_RELEASE}/package.json`)) throw new Error(`the check asked for ${String(url)}, not for the pinned release`);
+      return gitHub.respond((waiting.length > 1 ? waiting.shift() : waiting[0]) as Answer);
+    });
   },
   async respond(answer: Answer) {
     if (answer === 'no connection') throw new TypeError('fetch failed');
@@ -89,8 +100,8 @@ const setup = {
     jest.restoreAllMocks();
     rmSync(setup.folder, { recursive: true });
   },
-  async checkRelease(modelVersion: string): Promise<Verdict> {
-    writeFileSync(join(setup.folder, 'tasknotes-pin.json'), JSON.stringify({ tasknotesVersion: '5.1.1', modelVersion }));
+  async checkRelease(pin: TaskNotesPin): Promise<Verdict> {
+    writeFileSync(join(setup.folder, 'tasknotes-pin.json'), JSON.stringify(pin));
     try {
       await assertPinnedModelMatchesTaskNotesRelease(setup.folder, { pauseMs: 0 });
       return 'passed';
@@ -99,7 +110,7 @@ const setup = {
     }
   },
   verdictOf(error: Error): Verdict {
-    if (error.message.includes('returned 503')) return 'failed because GitHub is unavailable';
+    if (/returned 503|fetch failed/.test(error.message)) return 'failed because GitHub is unavailable';
     if (error.message.includes('does not match')) return 'failed because the release ships another model';
     throw error;
   },
