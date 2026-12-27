@@ -3227,3 +3227,14 @@ cross-model review of PR 602 (two P2s). No spec meets them today:
 
 To fix the first, count the message as something the week preview shows. To fix the
 second, let the spec say whether a change is still unsaved after the save.
+
+### P3 — No browser spec sees where the legend draws the corner dot, or how large (2026-12-28)
+
+`test/probe/legend-samples.probe.ts` checks that the estimate override's sample has the
+dot's element inside its bar. The dot gets its size and its corner from
+`src/bases/GanttContainer.css`, which the browser specs of the legend do not load. So the
+spec would still pass if that rule went or if the dot were hidden. Found by the
+cross-model review of the pull request that added the spec (a P2).
+
+To fix it, load the chart's stylesheet in the legend's specs and compare the dot's place
+with the corner of the bar, or check it once in real Obsidian.
