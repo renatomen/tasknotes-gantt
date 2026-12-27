@@ -72,6 +72,12 @@ describe('Details of the legend samples', () => {
     expect(shaded).toEqual(['Shaded non-working time']);
   });
 
+  it('should shade nothing behind any bar when bars are split at non-working time', () => {
+    const shaded = entriesWith('shading behind the bar', { nonWorkingRendering: 'split' });
+
+    expect(shaded).toEqual([]);
+  });
+
   it('should draw a bar split at non-working time in pieces, with nothing shaded behind it', () => {
     const details = detailsOf('Split non-working time', { nonWorkingRendering: 'split' });
 
