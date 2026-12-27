@@ -3151,9 +3151,9 @@ If anything ever calls one of these without awaiting it, make them reject.
 of a member to one `points.push(...)` call. With one member that lists 50,000
 events the strip builds; with 80,000 it throws a `RangeError` (measured in
 Node). The Gantt strip tab of such a set then fails. So does opening the set
-when the shown year has no conflict, because the status line then reads the
-strip too. It did this before the preview decisions moved into
-`src/editor/calendarSetPreview.ts`.
+when neither the shown year nor the week preview has a conflict, because the
+status line then reads the strip too. It did this before the preview decisions
+moved into `src/editor/calendarSetPreview.ts`.
 
 To fix it, collect the entries without spreading them into arguments, and add a
-spec for a large set without a conflict in the shown year.
+spec for a large set without a conflict in the shown year or the week preview.
