@@ -33,7 +33,11 @@ export interface DaysInEditor extends ListInEditor {
 
 /** DSL for specs about editing a calendar, or a set of calendars, and previewing it. */
 export interface CalendarEditor {
+  /** The views the editor offers, in order, with "(open)" after the one it shows. */
+  views(): string[];
   preview(preview: Preview): Promise<void>;
+  /** Leaves a preview for the form. */
+  returnToForm(): Promise<void>;
   readonly nonWorkingDays: DaysInEditor;
   readonly events: DaysInEditor;
   readonly workingHours: ListInEditor;
@@ -73,7 +77,9 @@ const openEditor: CalendarEditor = {
   events: daysInEditor('events'),
   workingHours: listInEditor('workingHours'),
   save: editor.save,
+  views: editor.readViews,
   preview: editor.openPreview,
+  returnToForm: editor.openForm,
   showNextYear: editor.showNextYear,
   addMember: editor.addMember,
   guidance: editor.readGuidance,

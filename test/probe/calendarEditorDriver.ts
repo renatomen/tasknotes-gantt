@@ -40,6 +40,7 @@ const THEME = {
   '--color-red': 'red',
   '--color-blue': 'blue',
   '--color-yellow': 'yellow',
+  '--interactive-accent': 'purple',
   '--text-normal': 'black',
   '--text-muted': 'dimgrey',
   '--text-faint': 'darkgrey',
@@ -140,14 +141,36 @@ export async function openCalendarSet(
   await openNote({ tngantt: 'calendar-set', calendars: links }, members);
 }
 
+async function openTab(name: string): Promise<void> {
+  const tab = tabNamed(name);
+  await tab.click();
+  await expect.element(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+export async function openForm(): Promise<void> {
+  await openTab('Edit');
+  await expect.element(page.getByPlaceholder('Calendar name')).toBeVisible();
+}
+
 export async function openPreview(preview: Preview): Promise<void> {
   const { tab, drawing } = PREVIEWS[preview];
-  const tabButton = tabNamed(tab);
-  await tabButton.click();
-  await expect.element(tabButton).toHaveAttribute('aria-selected', 'true');
+  await openTab(tab);
   const shown = [drawing, GUIDANCE].filter((part) => document.querySelector(part) !== null);
   expect(shown, `the ${preview} preview should show either a drawing or guidance`).toHaveLength(1);
 }
+
+/** The open view is underlined, and is announced as selected to a user who cannot see that. */
+export const readViews = (): string[] =>
+  page
+    .getByRole('tab')
+    .elements()
+    .map((tab) => {
+      const name = tab.textContent?.trim() ?? '';
+      const isAnnounced = tab.getAttribute('aria-selected') === 'true';
+      const [, , , opacity] = pixelOf(getComputedStyle(tab).borderBottomColor);
+      expect(opacity > 0, `${name} should be underlined only when it is open`).toBe(isAnnounced);
+      return isAnnounced ? `${name} (open)` : name;
+    });
 
 const shownYear = (): Locator => page.getByText(/^\d{4}$/);
 
