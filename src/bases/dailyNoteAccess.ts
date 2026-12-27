@@ -47,6 +47,12 @@ export function dailyNotesConfigTag(config: DailyNotesConfig | null): string {
   return JSON.stringify(config === null ? null : [config.folder, config.format]);
 }
 
+function withoutTrailingSlashes(folder: string): string {
+  let end = folder.length;
+  while (folder.endsWith('/', end)) end -= 1;
+  return folder.slice(0, end);
+}
+
 /**
  * The enabled daily-notes core plugin's folder/format, or `null` when the
  * plugin is absent or disabled (→ no daily notes exist for this vault).
@@ -62,9 +68,9 @@ export function readDailyNotesConfig(app: unknown): DailyNotesConfig | null {
   } catch {
     return null;
   }
-  if (!plugin || plugin.enabled !== true) return null;
+  if (plugin?.enabled !== true) return null;
   const options = asRecord(asRecord(plugin.instance)?.options);
-  const folder = typeof options?.folder === 'string' ? options.folder.replace(/\/+$/, '') : '';
+  const folder = typeof options?.folder === 'string' ? withoutTrailingSlashes(options.folder) : '';
   const format =
     typeof options?.format === 'string' && options.format.trim() !== ''
       ? options.format
@@ -76,12 +82,10 @@ export function readDailyNotesConfig(app: unknown): DailyNotesConfig | null {
 export type DayParser = (candidate: string) => LocalDay | null;
 
 /** The moment slice the parser needs (Obsidian bundles the real thing on `window`). */
-export interface MomentDayFactory {
-  (input: string, format: string, strict: boolean): {
-    isValid(): boolean;
-    format(outputFormat: string): string;
-  };
-}
+export type MomentDayFactory = (input: string, format: string, strict: boolean) => {
+  isValid(): boolean;
+  format(outputFormat: string): string;
+};
 
 const ISO_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
