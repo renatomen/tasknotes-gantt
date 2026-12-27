@@ -65,6 +65,8 @@ const reasonsAskedOf = (change: Change, description = WITHOUT_REASONS) => rule.j
 const aPullRequest = (change: Change) => command.pullRequestMaking(change);
 const afterMainMovesTo = (codebase: Code[], pullRequest: PullRequest) => command.moveMainTo(codebase, pullRequest);
 const aPullRequestWithBrokenCode = (file = 'src/bars.ts') => pullRequestRepository.rewriting({}, { [file]: 'function drawBars( {' });
+const aPullRequestChanging = pullRequestRepository.changing;
+const aPullRequestWithUnreadableChanges = pullRequestRepository.withUnreadableChanges;
 const aPullRequestWithALargeFile = () => pullRequestRepository.rewriting({}, { 'src/shapes.ts': `// ${'x'.repeat(2 * 1024 * 1024)}\n` });
 const resultOf = (pullRequest: PullRequest, description = WITHOUT_REASONS) => command.run(pullRequest, description).verdict;
 const explanationOf = (pullRequest: PullRequest) => command.run(pullRequest, WITHOUT_REASONS).explanation;
@@ -300,7 +302,7 @@ describe('Complexity check of a pull request', () => {
   });
 
   it('should accept changes to files that are not code', () => {
-    expect(resultOf(pullRequestRepository.changing('docs/conventions/testing.md', 'styles.css', 'scripts/helper.sh'))).toBe('accepted');
+    expect(resultOf(aPullRequestChanging('docs/conventions/testing.md', 'styles.css', 'scripts/helper.sh'))).toBe('accepted');
   });
 
   it('should say how complex the code was before', () => {
@@ -318,7 +320,7 @@ describe('Complexity check of a pull request', () => {
   });
 
   it('should refuse a pull request whose changes cannot be read', () => {
-    expect(resultOf(pullRequestRepository.withUnreadableChanges())).toBe('refused as unreadable');
+    expect(resultOf(aPullRequestWithUnreadableChanges())).toBe('refused as unreadable');
   });
 });
 
