@@ -10,6 +10,8 @@ export interface CalendarSet {
   addWorkWeek(name: string): void;
   /** A calendar that only lists days off, as "YYYY-MM-DD". */
   addHolidays(...holidays: string[]): void;
+  /** A calendar that only lists events, one on each of `days` days in a row. */
+  addDailyEvents(days: number): void;
   addLinkToMissingNote(): void;
   addNoteThatIsNoCalendar(): void;
   statusLine(shown: { year: number }): StatusLine;
@@ -35,6 +37,9 @@ export function calendarSet(): CalendarSet {
     },
     addHolidays: (...holidays) => {
       notes.set(linkTo('Holidays'), editor.holidayCalendar(holidays));
+    },
+    addDailyEvents: (days) => {
+      notes.set(linkTo('Events'), editor.eventCalendar(days));
     },
     addLinkToMissingNote: () => {
       linkTo('Missing note');

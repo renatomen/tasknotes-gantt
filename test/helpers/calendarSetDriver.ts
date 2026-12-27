@@ -12,6 +12,16 @@ export function holidayCalendar(holidays: readonly string[]): Record<string, unk
   return { tngantt: 'calendar', non_working: [...holidays] };
 }
 
+/** A calendar that only lists events, one on each of `days` days from 2000 on. */
+export function eventCalendar(days: number): Record<string, unknown> {
+  const firstDay = Date.UTC(2000, 0, 1);
+  const events = Array.from({ length: days }, (_, day) => ({
+    date: new Date(firstDay + day * 86_400_000).toISOString().slice(0, 10),
+    name: 'Event',
+  }));
+  return { tngantt: 'calendar', events };
+}
+
 export function noteThatIsNoCalendar(): Record<string, unknown> {
   return { title: 'Meeting notes' };
 }

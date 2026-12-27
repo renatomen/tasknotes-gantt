@@ -135,9 +135,9 @@
   );
 
   const nothingToPreview = $derived(activeTab !== 'edit' && setPreview?.calendarCount === 0);
-  const weekLayout = $derived(setPreview?.week ?? weekLayoutFor(definition));
-  const stripLayout = $derived(setPreview?.strip ?? ganttStripLayoutFor(definition));
-  const yearLayout = $derived(setPreview?.year ?? yearLayoutFor(definition, previewYear));
+  const weekLayout = $derived(setPreview?.layouts.week ?? weekLayoutFor(definition));
+  const stripLayout = $derived(setPreview?.layouts.strip ?? ganttStripLayoutFor(definition));
+  const yearLayout = $derived(setPreview?.layouts.year ?? yearLayoutFor(definition, previewYear));
 
   // Live, DST-aware offset for the chosen zone — computed offline via Intl, a
   // hint only; the note always persists the IANA name, never the offset.

@@ -41,6 +41,15 @@ describe('What the calendar editor says about a calendar set', () => {
     expect(set.statusLine({ year: 2026 })).toEqual({ text: 'conflicts exist in other years', warns: true });
   });
 
+  it('should warn about conflicts in a set with a hundred thousand events', () => {
+    const set = calendarSet();
+    set.addWorkWeek('Office');
+    set.addHolidays('2026-07-10', '2026-07-13');
+    set.addDailyEvents(100_000);
+
+    expect(set.statusLine({ year: 2026 })).toEqual({ text: '2 days in conflict in 2026', warns: true });
+  });
+
   it('should warn about a member link that leads to no note', () => {
     const set = calendarSet();
     set.addWorkWeek('Office');
