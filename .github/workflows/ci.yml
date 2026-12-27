@@ -55,8 +55,15 @@ jobs:
         run: npm run lint --if-present
       - name: Typecheck
         run: npm run typecheck --if-present
+      - name: Choose unit tests
+        # The peer-review wrapper's suite takes minutes on Windows. It is left out
+        # only when no changed file can reach it; the Linux coverage job
+        # (sonar.yml) runs it on every pull request.
+        id: unit-tests
+        run: node scripts/select-windows-tests.mjs --base ${{ github.event.pull_request.base.sha }} --head ${{ github.event.pull_request.head.sha }}
       - name: Unit tests
-        run: npm test --if-present
+        shell: bash
+        run: npm test --if-present -- ${{ steps.unit-tests.outputs.jest_args }}
       - name: Timezone contracts
         run: npm run test:timezones
       - name: Maintainability trend
