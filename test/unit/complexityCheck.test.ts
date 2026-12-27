@@ -130,6 +130,12 @@ describe('Written reason for complexity', () => {
     expect(verdictOn(adding(tangled), describedAs(reasonFor({ ...tangled, ...difference })))).toBe('refused');
   });
 
+  it('should be asked for once for each function, when two share a name and a complexity', () => {
+    const tangled = aFunction({ name: 'draw', complexity: LIMIT + 1 });
+
+    expect(reasonsAskedOf(adding(tangled, tangled), describedAs(reasonFor(tangled)))).toEqual([reasonFor(tangled, '')]);
+  });
+
   it('should be asked for only where one is still missing', () => {
     const explained = aFunction({ name: 'drawBars', complexity: LIMIT + 1 });
     const unexplained = aFunction({ name: 'drawLabels', complexity: LIMIT + 2 });
