@@ -25,14 +25,15 @@ function scoredChange() {
   return { before: before.flatMap(scoredCodeOf), after: after.flatMap(scoredCodeOf) };
 }
 
-const earlierScore = ({ was }) => (was === undefined ? 'no earlier score to compare it with (new, moved, renamed, not the only one of its name in the file, or scored inside another function before)' : `was ${was}`);
+const earlierScore = ({ was }) => (was === undefined ? 'no earlier score' : `was ${was}`);
 
 try {
   const unexplained = unexplainedRises(scoredChange(), description);
   if (unexplained.length > 0) {
     refuse(`Some code newly goes over the complexity limit of ${LIMIT}, or was over it and got worse.`, [
       ...unexplained.map((code) => `${code.file} ${code.name}: ${code.score}, ${earlierScore(code)}`),
-      'Make it simpler. If it is clearer as it is, or it only has no earlier score, add its line to the pull request description, with the reason:',
+      'Code has no earlier score when it is new, moved or renamed, when it changed and shares its name with other code in the file, or when it was scored as part of another function before.',
+      'Make it simpler, or say why it should stay as it is, by adding its line to the pull request description with the reason:',
       ...unexplained.map(reasonLineOf),
     ]);
   }
