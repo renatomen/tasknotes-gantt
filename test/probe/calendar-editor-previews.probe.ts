@@ -77,6 +77,17 @@ describe('Previews in the calendar editor', () => {
     ]);
   });
 
+  test('the editor should look up each calendar of a set once, also when it shows another year', async () => {
+    const editor = editCalendarSet({
+      members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
+    });
+
+    await editor.preview('year');
+    await editor.showNextYear();
+
+    expect(editor.calendarsLookedUp()).toEqual(['Auckland', 'Cairo']);
+  });
+
   test.each(['week', 'Gantt strip'] as const)(
     'the %s preview of a single calendar should explain no colours, because nothing can conflict',
     async (preview) => {

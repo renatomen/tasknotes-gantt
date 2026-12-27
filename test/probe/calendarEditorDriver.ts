@@ -38,6 +38,9 @@ interface Calendar {
 /** The calendars in the vault of the open editor, by the link that leads to each. */
 let vault = new Map<string, Calendar>();
 
+/** The name of the calendar found by each lookup the open editor made. */
+let lookups: string[] = [];
+
 function addToVault(name: string, workingDays: WorkingDays): void {
   vault.set(linkTo(name), { name, workingDays });
 }
@@ -47,6 +50,7 @@ function openNote(
   calendars: Readonly<Record<string, WorkingDays>> = {},
 ): void {
   vault = new Map();
+  lookups = [];
   for (const [name, workingDays] of Object.entries(calendars)) addToVault(name, workingDays);
   render(CalendarEditorForm, {
     props: {
@@ -56,9 +60,9 @@ function openNote(
       resolveMember: (link: string) =>
         classifyMember(link, (target) => {
           const calendar = vault.get(target);
-          return calendar === undefined
-            ? null
-            : { name: calendar.name, frontmatter: calendarNote(calendar.workingDays) };
+          if (calendar === undefined) return null;
+          lookups.push(calendar.name);
+          return { name: calendar.name, frontmatter: calendarNote(calendar.workingDays) };
         }),
     },
   });
@@ -81,6 +85,13 @@ export async function openPreview(preview: Preview): Promise<void> {
   expect(shown, `the ${preview} preview should show either a drawing or guidance`).toHaveLength(1);
 }
 
+export async function showNextYear(): Promise<void> {
+  const shownYear = page.getByText(/^\d{4}$/);
+  const year = Number(shownYear.element().textContent);
+  await page.getByRole('button', { name: 'Next year' }).click();
+  await expect.element(shownYear).toHaveTextContent(String(year + 1));
+}
+
 export async function addMember(name: string, workingDays: WorkingDays): Promise<void> {
   addToVault(name, workingDays);
   await page.getByRole('button', { name: '+ Add member' }).click();
@@ -93,6 +104,8 @@ const textsOf = (selector: string): string[] =>
   Array.from(document.querySelectorAll(selector), (element) => element.textContent?.trim() ?? '');
 
 export const readGuidance = (): string[] => textsOf(GUIDANCE);
+
+export const readLookups = (): string[] => [...lookups];
 
 export const readColourKey = (): string[] => textsOf(COLOUR_KEYS);
 
