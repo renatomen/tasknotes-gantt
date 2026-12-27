@@ -191,6 +191,10 @@ const verdictFor = (worst: Severity): string => `VERDICT: FINDINGS [${worst}]`;
 const reviewWithWorstFinding = (worst: Severity): string =>
   `SAW-DIFF: @@SENTINEL@@\n\n[${worst}] save.ts - an edit made during a save is lost.\n\n${verdictFor(worst)}`;
 
+/** A review whose closing verdict rates its worst finding a P2, whatever it lists above that. */
+const reviewClosingWithP2 = (...findings: string[]): string =>
+  ['SAW-DIFF: @@SENTINEL@@', ...findings, verdictFor('P2')].join('\n\n');
+
 const REVIEW_WITH_UNRATED_FINDINGS = 'SAW-DIFF: @@SENTINEL@@\n\nsort.ts - equal dates swap places.\n\nVERDICT: FINDINGS';
 
 /** The wrapper's exit code for a completed review whose findings hold back the push. */
@@ -644,6 +648,8 @@ describe('cross-model peer review wrapper', () => {
       ['its worst finding is a P0', reviewWithWorstFinding('P0')],
       ['its worst finding is a P1', reviewWithWorstFinding('P1')],
       ['the reviewer gave its findings no severity', REVIEW_WITH_UNRATED_FINDINGS],
+      ['the review lists a P0 but closes with a P2', reviewClosingWithP2('[P0] save.ts - the file is emptied.', '[P2] label.ts - a typo.')],
+      ['the review lists a P1 as a list item but closes with a P2', reviewClosingWithP2('1. **[P1]** save.ts - an edit is lost.\n2. **[P2]** label.ts - a typo.')],
     ])('should hold back a change when %s', (_reason, review) => {
       const run = runExpectingRefusal(review, { record: true });
 
@@ -651,10 +657,19 @@ describe('cross-model peer review wrapper', () => {
       expect(reviewReceipt()).toBeUndefined();
     });
 
-    it.each(['P0', 'P1', 'P2'] as const)('should ask the reviewer to say when its worst finding is a %s', (worst) => {
+    it('should let a change go ahead when a P2 only mentions a more serious rating', () => {
+      runWrapper(reviewClosingWithP2('[P2] guide.md - it calls a lost edit [P1] in one place and [P2] in another.'), { record: true });
+
+      expect(reviewReceipt()).toBeDefined();
+    });
+
+    it('should ask the reviewer to close with the severity of its worst finding', () => {
       runWrapper(CLEAN);
 
-      expect(readFileSync(promptFile, 'utf8')).toContain(`'${verdictFor(worst)}'`);
+      const instructions = readFileSync(promptFile, 'utf8').replace(/\s+/g, ' ');
+      expect(instructions).toContain(
+        `names your most severe finding: '${verdictFor('P0')}', '${verdictFor('P1')}' or '${verdictFor('P2')}'`,
+      );
     });
   });
 
