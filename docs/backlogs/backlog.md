@@ -229,6 +229,14 @@ therefore leaves the function looking unchanged. It matters only for a function 
 the limit that shares its name with another in the file, and its score is the same
 before and after, so no rise is hidden.
 
+### P3 — The complexity check refuses the repair of a file it cannot read (2026-12-28)
+`scripts/check-complexity.mjs` also scores the earlier version of each changed file. When
+that version cannot be parsed, a pull request that repairs or removes the file is refused
+as unreadable, and no written reason lets it through. Every code file on `main` can be
+read today, and lint and typecheck keep it so; a parser update could change that. Next:
+treat an earlier version that cannot be read as having no score, with a scenario each for
+the repair and the removal.
+
 ### P2 — An unattended session's start-up text is longer than Claude Code shows (2026-12-27)
 Claude Code shows a session at most 10,000 characters of what the start-up hook prints,
 and only the beginning of a longer text. The interactive text fits, and a spec keeps it
