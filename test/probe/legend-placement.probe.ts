@@ -53,6 +53,16 @@ describe('Placement of the legend', () => {
   });
 
   test.each([
+    ['right', ['Right', 'Bottom', 'Close']],
+    ['bottom', ['Right', 'Bottom', 'Close']],
+    ['full', ['Return']],
+  ] as const)('a legend at "%s" should show on each control what it does', async (place, captions) => {
+    const legend = await openLegend({ at: place });
+
+    expect(legend.captions()).toEqual(captions);
+  });
+
+  test.each([
     ['right', 'Legend entries, vertical scrolling'],
     ['bottom', 'Legend entries, horizontal and vertical scrolling'],
     ['full', 'Legend entries'],
