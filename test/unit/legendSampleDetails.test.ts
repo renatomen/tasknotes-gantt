@@ -1,14 +1,27 @@
 import { describe, expect, it } from '@jest/globals';
-import { buildLegendCatalog, type LegendEntry, type LegendSampleDescriptor } from '../../src/bases/legendCatalog';
+import {
+  buildLegendCatalog,
+  type LegendEntry,
+  type LegendSampleDescriptor,
+  type LegendSampleKind,
+} from '../../src/bases/legendCatalog';
 import type { GanttLegendContext } from '../../src/bases/types/gantt-view-data';
 
+interface Detail {
+  flag: keyof LegendSampleDescriptor;
+  /** The kinds of sample that can show the detail; without it, every kind can. */
+  shownOn?: LegendSampleKind[];
+}
+
+const BARS: LegendSampleKind[] = ['bar', 'decoration'];
+
 const DETAILS = {
-  'day cells': (sample: LegendSampleDescriptor) => sample.dayCells,
-  'a corner dot': (sample: LegendSampleDescriptor) => sample.cornerDot,
-  'shading behind the bar': (sample: LegendSampleDescriptor) => sample.shadedBehind,
-  'torn edges': (sample: LegendSampleDescriptor) => sample.kind === 'bar' && sample.tornEdges,
-  'the fill for dates in the wrong order': (sample: LegendSampleDescriptor) => sample.kind === 'bar' && sample.wrongOrderFill,
-};
+  'day cells': { flag: 'dayCells', shownOn: ['shading'] },
+  'a corner dot': { flag: 'cornerDot', shownOn: BARS },
+  'shading behind the bar': { flag: 'shadedBehind' },
+  'torn edges': { flag: 'tornEdges', shownOn: BARS },
+  'the fill for dates in the wrong order': { flag: 'wrongOrderFill', shownOn: BARS },
+} satisfies Record<string, Detail>;
 
 /** The entries in the legend of a Gantt that draws every cue. */
 function legendEntries(settings: Partial<GanttLegendContext>): LegendEntry[] {
@@ -35,9 +48,15 @@ function legendEntries(settings: Partial<GanttLegendContext>): LegendEntry[] {
 }
 
 function entriesWith(detail: keyof typeof DETAILS, settings: Partial<GanttLegendContext> = {}): string[] {
+  const { flag, shownOn }: Detail = DETAILS[detail];
   return legendEntries(settings)
-    .filter((entry) => DETAILS[detail](entry.sample))
-    .map((entry) => entry.name);
+    .filter(({ sample }) => sample[flag])
+    .map(({ name, sample }) => {
+      if (shownOn && !shownOn.includes(sample.kind)) {
+        throw new Error(`"${name}" should show ${detail}, but a sample of kind "${sample.kind}" is not known to show that`);
+      }
+      return name;
+    });
 }
 
 /** How each piece of the entry's bar is drawn, from its left end to its right end. */
