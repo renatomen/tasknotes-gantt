@@ -7,7 +7,8 @@ import { pullRequestRepository, type PullRequest } from '../helpers/pullRequestR
  * complex is refused, and so is one that adds code over the complexity limit. Code
  * that was already over it may stay, as long as it gets no worse and keeps its file
  * and its name. A written reason in the pull request description lets the rest
- * through, for a reviewer to judge.
+ * through, for a reviewer to judge. The check also reports what rose, and which files
+ * rose as a whole; a file's total needs no reason.
  */
 
 jest.setTimeout(60_000);
@@ -36,6 +37,13 @@ interface Code {
 interface Change {
   before: Code[];
   after: Code[];
+}
+
+/** What the check reports about a file, or a piece of code in it, that got more complex. */
+interface Rise {
+  of: string;
+  from: number;
+  to: number;
 }
 
 type Details = Partial<Omit<Code, 'kind'>>;
@@ -71,6 +79,9 @@ const aPullRequestWithUnreadableChanges = pullRequestRepository.withUnreadableCh
 const aPullRequestWithALargeFile = () => pullRequestRepository.rewriting({}, { 'src/shapes.ts': `// ${'x'.repeat(2 * 1024 * 1024)}\n` });
 const resultOf = (pullRequest: PullRequest, description = WITHOUT_REASONS) => command.run(pullRequest, description).verdict;
 const explanationOf = (pullRequest: PullRequest) => command.run(pullRequest, WITHOUT_REASONS).explanation;
+const filesReportedAsRisenIn = (pullRequest: PullRequest) => command.run(pullRequest, WITHOUT_REASONS).risenFiles;
+const codeReportedAsRisenIn = (pullRequest: PullRequest, description = WITHOUT_REASONS) => command.run(pullRequest, description).risenCode;
+const riseOf = (code: Code, { from }: { from: number }): Rise => ({ of: `${code.file} ${labelOf(code)}`, from, to: code.complexity });
 const reasonsAskedByTheCheckOn = (pullRequest: PullRequest) => command.run(pullRequest, WITHOUT_REASONS).asksFor.sort();
 
 // ---- Specifications ----
@@ -337,6 +348,49 @@ describe('Complexity check of a pull request', () => {
   });
 });
 
+describe('Complexity report of a pull request', () => {
+  beforeEach(() => pullRequestRepository.start());
+  afterEach(() => pullRequestRepository.remove());
+
+  it('should name each file that rose, whatever kind of code rose in it', () => {
+    const before = codeOfEachKind({ complexity: 1 });
+    const after = codeOfEachKind({ complexity: 3 });
+
+    expect(filesReportedAsRisenIn(aPullRequest(taking(before, after)))).toEqual(after.map(({ file }) => ({ of: file, from: 1, to: 3 })));
+  });
+
+  it('should add up all the code in a file', () => {
+    const before = [aFunction({ name: 'drawBars', complexity: 2 })];
+    const after = [aFunction({ name: 'drawBars', complexity: 1 }), aFunction({ name: 'drawLabels', complexity: 3 })];
+
+    expect(filesReportedAsRisenIn(aPullRequest(taking(before, after)))).toEqual([{ of: 'src/bars.ts', from: 2, to: 4 }]);
+  });
+
+  it.each([
+    ['is as complex as before', 2],
+    ['got simpler', 1],
+  ])('should not name a file that %s', (_change, complexity) => {
+    const pullRequest = aPullRequest(taking([aFunction({ complexity: 2 })], [aFunction({ complexity, decidesOn: 'visible' })]));
+
+    expect(filesReportedAsRisenIn(pullRequest)).toEqual([]);
+  });
+
+  it('should not name a new file', () => {
+    expect(filesReportedAsRisenIn(aPullRequest(adding(aFunction())))).toEqual([]);
+  });
+
+  it('should name the code that rose, also when its reason is in the description', () => {
+    const risen = aFunction({ complexity: 3 });
+    const pullRequest = aPullRequest(taking([aFunction({ complexity: 1 })], [risen]));
+
+    expect(codeReportedAsRisenIn(pullRequest, describedAs(reasonFor(risen)))).toEqual([riseOf(risen, { from: 1 })]);
+  });
+
+  it('should not name new code as risen, even over the limit', () => {
+    expect(codeReportedAsRisenIn(aPullRequest(adding(aFunction({ complexity: LIMIT + 1 }))))).toEqual([]);
+  });
+});
+
 // ---- Protocol drivers ----
 
 const labelOf = ({ kind, name }: Code) => (kind === 'function' ? `\`${name}\`` : kind);
@@ -372,6 +426,21 @@ const sourceOf: Record<Kind, (code: Code) => string> = {
 const sharingItsLines = (source: string, besideIt?: string) =>
   besideIt ? `const fill = '${besideIt}'; ${source} const edge = '${besideIt}';` : source;
 
+const riseIn = (line: string): Rise | undefined => {
+  const [, of, to, from] = /^(.+): (\d+), was (\d+)$/.exec(line) ?? [];
+  return of === undefined ? undefined : { of, from: Number(from), to: Number(to) };
+};
+
+/** The rises listed under a heading that counts them, as in `Files that rose: 2`. */
+function risesUnder(heading: string, output: string): Rise[] {
+  const [, report = ''] = output.split(`${heading}: `);
+  const [count, ...linesBelow] = report.split('\n');
+  const rises = linesBelow.map(riseIn);
+  const listed = rises.slice(0, rises.indexOf(undefined)).filter((rise) => rise !== undefined);
+  if (String(listed.length) !== count) throw new Error(`the check does not list what it counts under "${heading}": ${output}`);
+  return listed;
+}
+
 /** Runs the check as CI does, on real code in a real repository, so it scores the code itself. */
 const command = {
   pullRequestMaking: ({ before, after }: Change): PullRequest =>
@@ -387,7 +456,7 @@ const command = {
     const script = contents.filter(({ kind }) => kind !== 'template').map((code) => sharingItsLines(sourceOf[code.kind](code), code.besideIt));
     return file.endsWith('.svelte') ? ['<script lang="ts">', ...script, '</script>', ...markup].join('\n') : script.join('\n');
   },
-  run(pullRequest: PullRequest, description: string): { verdict: Verdict; asksFor: string[]; explanation: string } {
+  run(pullRequest: PullRequest, description: string) {
     const { status, output } = pullRequestRepository.runCheck('scripts/check-complexity.mjs', pullRequest, {
       PR_DESCRIPTION: description,
     });
@@ -396,6 +465,13 @@ const command = {
     const saysItRefuses = output.includes('::error::') || asksFor.length > 0;
     if (refused !== saysItRefuses) throw new Error(`the check ended with ${status}, which is not what it says: ${output}`);
     const refusal = asksFor.length > 0 ? 'refused' : 'refused as unreadable';
-    return { verdict: refused ? refusal : 'accepted', asksFor, explanation: output };
+    const verdict: Verdict = refused ? refusal : 'accepted';
+    return {
+      verdict,
+      asksFor,
+      explanation: output,
+      get risenFiles() { return risesUnder('Files that rose in complexity', output); },
+      get risenCode() { return risesUnder('Code that rose in complexity', output); },
+    };
   },
 };

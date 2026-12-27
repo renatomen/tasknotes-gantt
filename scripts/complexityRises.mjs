@@ -26,6 +26,12 @@ function earlierScoreOf(code, before, after) {
   return isTheOnlyOne ? earlier[0].score : undefined;
 }
 
+function totalByFile(scoredCode) {
+  const totals = new Map();
+  scoredCode.forEach(({ file, score }) => totals.set(file, (totals.get(file) ?? 0) + score));
+  return totals;
+}
+
 /**
  * The code that rose, even below the limit, and the code over the limit that has no
  * earlier score to compare with.
@@ -40,4 +46,19 @@ export function codeOwingAReason(before, after) {
   return changed
     .map((code) => ({ ...code, was: earlierScoreOf(code, before, after) }))
     .filter(({ score, was = LIMIT }) => score > was);
+}
+
+/**
+ * The files whose code adds up to more than before. A new or moved file has no
+ * earlier total, so it is left out.
+ * @param {ScoredCode[]} before
+ * @param {ScoredCode[]} after
+ * @returns {{file:string, score:number, was:number}[]}
+ */
+export function filesThatRose(before, after) {
+  const totalsBefore = totalByFile(before);
+  return [...totalByFile(after)]
+    .filter(([file]) => totalsBefore.has(file))
+    .map(([file, score]) => ({ file, score, was: totalsBefore.get(file) }))
+    .filter(({ score, was }) => score > was);
 }
