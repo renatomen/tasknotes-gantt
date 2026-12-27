@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -39,6 +39,9 @@ export const pullRequestRepository = (() => {
     return git('rev-parse', 'HEAD');
   };
 
+  /** How CI starts a script on a pull request. */
+  const invocation = (script: string, { base, head }: PullRequest): string[] => [resolve(script), '--base', base, '--head', head];
+
   const pullRequestWith = (change: () => void): PullRequest => {
     const base = commit();
     change();
@@ -69,12 +72,21 @@ export const pullRequestRepository = (() => {
         mkdirSync(dirname(join(root, to)), { recursive: true });
         git('mv', from, to);
       }),
+    /** Changes a file that the base already has. */
+    editing(path: string): PullRequest {
+      write(path, 'as it was\n');
+      return pullRequestWith(() => write(path, `changed ${path}\n`));
+    },
+    removing(path: string): PullRequest {
+      write(path, 'about to go\n');
+      return pullRequestWith(() => rmSync(join(root, path)));
+    },
     withUnreadableChanges: (): PullRequest => ({ base: 'f'.repeat(40), head: 'HEAD' }),
     /** The value a CI decision script hands to the workflow under `name`. */
-    decisionOf(script: string, name: string, { base, head }: PullRequest): string {
+    decisionOf(script: string, name: string, pullRequest: PullRequest): string {
       const output = join(root, '.git', 'step-output');
       writeFileSync(output, '');
-      execFileSync(process.execPath, [resolve(script), '--base', base, '--head', head], {
+      execFileSync(process.execPath, invocation(script, pullRequest), {
         cwd: root,
         env: { ...isolatedEnv(), GITHUB_OUTPUT: output },
         stdio: 'pipe',
@@ -83,6 +95,15 @@ export const pullRequestRepository = (() => {
       const line = readFileSync(output, 'utf8').split('\n').find((written) => written.startsWith(prefix));
       if (line === undefined) throw new Error(`${script} wrote no ${name} output`);
       return line.slice(prefix.length);
+    },
+    /** How a CI check that passes or fails the pull request ended, and everything it printed. */
+    runCheck(script: string, pullRequest: PullRequest, env: Record<string, string>): { status: number | null; output: string } {
+      const { status, stdout, stderr } = spawnSync(process.execPath, invocation(script, pullRequest), {
+        cwd: root,
+        env: { ...isolatedEnv(), ...env },
+        encoding: 'utf8',
+      });
+      return { status, output: stdout + stderr };
     },
   };
 })();
