@@ -75,6 +75,10 @@ export interface LegendSampleDescriptor {
   dayCells?: boolean;
   /** The dot a bar carries in its corner when its task overrides the view. */
   cornerDot?: boolean;
+  /** Both ends of the bar are cut to teeth, as on a task with an empty date. */
+  tornEdges?: boolean;
+  /** The bar has the colour of a task that starts after its due date. */
+  wrongOrderFill?: boolean;
   /** Part of the time behind the bar is shaded. */
   shadedBehind?: boolean;
   cssVariables?: Record<string, string>;
@@ -383,12 +387,14 @@ function dateStatusSample(
     return {
       kind,
       classTokens: [classes.bar],
+      wrongOrderFill: true,
     };
   }
   const treatment = representativeTreatment(context);
   return {
     kind,
     classTokens: treatment.classTokens,
+    tornEdges: true,
     paints: treatment.paints,
     cssVariables: treatment.cssVariables,
   };

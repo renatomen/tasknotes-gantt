@@ -14,6 +14,8 @@ export interface Legend {
   inFocus(): string;
   /** The names of all controls the legend offers. */
   controls(): string[];
+  /** The words the user sees on those controls. */
+  captions(): string[];
   /** What a screen reader calls the list of entries. */
   entriesAnnouncedAs(): string;
   /** The names of the entries whose sample bar carries a dot in its corner. */
@@ -27,6 +29,7 @@ const openedLegend: Legend = {
   place: legend.readPlace,
   inFocus: legend.readFocus,
   controls: legend.readControls,
+  captions: legend.readCaptions,
   entriesAnnouncedAs: legend.readEntriesName,
   entriesDrawnWithCornerDot: legend.readEntriesWithCornerDot,
 };

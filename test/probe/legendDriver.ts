@@ -1,4 +1,4 @@
-/* global Element, getComputedStyle */
+/* global Element, HTMLButtonElement, getComputedStyle */
 import { tick } from 'svelte';
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -135,8 +135,12 @@ export function readFocus(): string {
   return focused && panel().element().contains(focused) ? nameOf(focused) : '';
 }
 
-export const readControls = (): string[] =>
-  Array.from(panel().element().querySelectorAll('button'), nameOf);
+const controls = (): HTMLButtonElement[] =>
+  Array.from(panel().element().querySelectorAll('button'));
+
+export const readControls = (): string[] => controls().map(nameOf);
+
+export const readCaptions = (): string[] => controls().map((control) => control.innerText.trim());
 
 export const readEntriesName = (): string =>
   nameOf(panel().getByRole('region', { name: /^Legend entries/ }).element());

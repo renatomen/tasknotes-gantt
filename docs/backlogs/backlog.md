@@ -3238,3 +3238,15 @@ cross-model review of the pull request that added the spec (a P2).
 
 To fix it, load the chart's stylesheet in the legend's specs and compare the dot's place
 with the corner of the bar, or check it once in real Obsidian.
+
+### P3 — Two details of the legend that no test measures (2026-12-28)
+
+- **Where the estimate's sample bar ends.** Tests read only the variable
+  `--og-legend-estimate-end-inset`. If the style rule in `src/bases/LegendSample.svelte`
+  stopped using it, estimates in working days and in calendar days would look the same,
+  and every test would pass. Found by the author's review of the pull request that added
+  the component. To fix it, compare where the two bars end in a browser spec.
+- **Whether the words on the legend's buttons can be seen.** `test/probe/legendDriver.ts`
+  reads the text that is laid out, so words made transparent would pass. Found by the
+  cross-model review of the same pull request (a P2). To fix it, also check that the
+  words are visible.
