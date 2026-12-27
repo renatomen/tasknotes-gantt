@@ -34,9 +34,6 @@ jobs:
       - name: Fetch the pull request's commits
         run: git fetch --no-tags origin ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
       - name: Check the ATDD record of every changed test
-        # At this commit main has no copy of the script yet. The exception ends by
-        # itself: a pull request has to be up to date with main before it merges.
-        if: ${{ github.event.pull_request.base.sha != '367699b0c46d2945eb805c985d7e07c57b77d326' }}
         env:
           GH_TOKEN: ${{ github.token }}
         # The current description: the event keeps the one it started with, which

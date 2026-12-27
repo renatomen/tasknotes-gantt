@@ -138,7 +138,7 @@ driver is revived, plan it with ce-plan as a change to the session-driver plan
 Inputs for that unit, from Codex peer round 4:
 - Refuse both `continue` and `done` after a test-changing session whose route lacks
   both ATDD skills. A `done` hand-over arrives after the push or merge, so the
-  driver check is a backstop: the ATDD receipt in the push gate is what prevents
+  driver check is a backstop: the ATDD check before each push is what prevents
   the delivery.
 - Accept that session's `driver_next: needs-maintainer` stop. When the review
   skill's server call fails after a test is written, the first rule requires
@@ -154,9 +154,8 @@ test's ATDD build-skill use and review-skill outcome. The heartbeat merge proced
 in `scripts/session-start-context.mjs` checks the head SHA, CI, threads and receipts,
 never the current description. An author who edits the description after the hosted
 review can remove that evidence, and the merge still goes through. This is a rare
-trigger, a residual under the 2026-12-05 ruling on tooling findings. The ATDD receipt
-in `scripts/check-review-receipts.mjs`, which the maintainer approved on 2026-12-05,
-does not close it alone: a push receipt cannot say what the description holds at
+trigger, a residual under the 2026-12-05 ruling on tooling findings. The ATDD check
+before each push reads the commits, so it cannot say what the description holds at
 merge. The `ATDD record` CI check reruns when the description is edited and fails when
 the evidence is gone. This entry closes when GitHub's rules for `main` require that
 check, which waits until it has passed on a few pull requests. Source: Codex peer
@@ -174,8 +173,45 @@ files a change adds or changes. A data-driven file such as
 `test/unit/recurringSource.fixtures.test.ts` registers one case per fixture exported
 by `@tasknotes/model`, so a dependency bump can add runnable cases without changing
 any test file. The ATDD review covers the file's specification, not each data
-instance. If generated cases ever need their own evidence, the ATDD receipt can
+instance. If generated cases ever need their own evidence, the ATDD record check can
 count cases rather than files.
+
+### P2 — One test harness lives outside `test/`, so no ATDD record is asked of it (2026-12-27)
+`scripts/maintainability-boundary-mutation-harness.mjs` is test code, but
+`scripts/atddRecord.mjs` recognises a test by its place under `test/` or its
+`.test.ts` name. Moving the harness under `test/` closes the gap; a list of
+exceptions in the check would not cover the next one.
+
+### P2 — Rare cases the ATDD record check before a push gets wrong (2026-12-27)
+All are residuals under the 2026-12-05 ruling on tooling findings:
+- Two test files whose names differ only in bytes that are not valid UTF-8 read as
+  one path, so one record covers both. Windows cannot create such names.
+- The check compares with `origin/main`, so a push from a fork to another remote is
+  compared with the fork's `main`.
+- It uses the `origin/main` last fetched. When that is outdated, a branch that puts a
+  test back to the outdated version counts as not changing it. CI compares with the
+  pull request's real base.
+- A push with nothing new to send checks the checked-out commit, as the receipts check
+  already does, so it is refused while an unfinished branch is checked out.
+- A test whose file name holds a line break, or another test's record, can never be
+  recorded, so it is refused.
+- When `main` renames a test that the branch edits, git moves the edit to the new name
+  by itself, so no commit counts as the last to change it, and the push is refused until
+  the test is changed again.
+- When two lines of work that are not on `main` change the same test and git merges them
+  by itself, only the newer change's record is read.
+- Merging more than two branches at once counts as changing every test that differs from
+  one of them, and git without room for temporary objects names no commit at all. Both
+  refuse the push.
+- A published commit that lacks a record cannot be reworded, because `main`'s rules
+  refuse a force-push. The test has to be changed again in a new commit.
+
+### P2 — An unattended session's start-up text is longer than Claude Code shows (2026-12-27)
+Claude Code shows a session at most 10,000 characters of what the start-up hook prints,
+and only the beginning of a longer text. The interactive text fits, and a spec keeps it
+that way for a project path of up to 110 characters. The unattended one, for the session driver, is about 11,700 characters, and was
+already too long before the ATDD reminder. The reminder comes first, so it is shown; most
+of the hand-over contract is not. The driver is frozen: shorten it before it runs again.
 
 ### P1 — The cross-model peer gate refuses every change that adds an image (2026-09-20)
 `scripts/cross-model-peer-review.sh:285-287` refuses with exit 14 when the reviewed
