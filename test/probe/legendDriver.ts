@@ -86,15 +86,17 @@ export const readSides = (): string[] =>
     .elements()
     .map((side) => (isChosen(side) ? `${nameOf(side)} (chosen)` : nameOf(side)));
 
-/** A move ends with the focus on the chosen side, which the legend sets after it is drawn again. */
+/** A move by keyboard ends with the focus on the chosen side, set once the legend is drawn again. */
 async function moveToEnd(): Promise<void> {
   await moved;
   await tick();
 }
 
 export async function pickSide(side: LegendPosition): Promise<void> {
-  await panel().getByRole('radio', { name: SIDE_NAMES[side] }).click();
+  const control = panel().getByRole('radio', { name: SIDE_NAMES[side] });
+  await control.click();
   await moveToEnd();
+  await expect.element(control, { message: `the legend should take the pick of "${side}"` }).toBeChecked();
 }
 
 export async function pressOnChosenSide(...keys: string[]): Promise<void> {
@@ -108,11 +110,14 @@ export async function pressOnChosenSide(...keys: string[]): Promise<void> {
 export function readPlace(): LegendLayout {
   const view = gantt.getBoundingClientRect();
   const legend = panel().element().getBoundingClientRect();
-  const isRight = legend.left > view.left + view.width / 2;
-  const isBottom = legend.top > view.top + view.height / 2;
-  expect(isRight && isBottom, 'the legend should be on one side of the chart').toBe(false);
-  if (isRight) return 'right';
-  return isBottom ? 'bottom' : 'full';
+  const places: Record<LegendLayout, boolean> = {
+    right: legend.left > view.left + view.width / 2,
+    bottom: legend.top > view.top + view.height / 2,
+    full: legend.width === view.width && legend.height === view.height,
+  };
+  const seen = (Object.keys(places) as LegendLayout[]).filter((place) => places[place]);
+  expect(seen, 'the legend should be on one side of the chart, or cover it').toHaveLength(1);
+  return seen[0]!;
 }
 
 export function readFocus(): string {
