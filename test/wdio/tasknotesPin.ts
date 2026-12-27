@@ -6,6 +6,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 
 export interface TaskNotesPin {
   tasknotesVersion: string;
@@ -35,14 +36,28 @@ export function readTaskNotesPin(configDir: string): TaskNotesPin {
   return { tasknotesVersion: raw.tasknotesVersion, modelVersion: raw.modelVersion };
 }
 
-export async function assertPinnedModelMatchesTaskNotesRelease(configDir: string): Promise<void> {
-  const pin = readTaskNotesPin(configDir);
-  const url = `https://raw.githubusercontent.com/callumalpass/tasknotes/${pin.tasknotesVersion}/package.json`;
-  const response = await globalThis.fetch(url);
-  if (!response.ok) {
-    throw new Error(`TaskNotes ${pin.tasknotesVersion} package.json returned ${response.status}`);
+const DOWNLOAD_ATTEMPTS = 3;
+
+async function downloadPackageOf(tasknotesVersion: string): Promise<TaskNotesPackage> {
+  const response = await globalThis.fetch(`https://raw.githubusercontent.com/callumalpass/tasknotes/${tasknotesVersion}/package.json`);
+  if (!response.ok) throw new Error(`TaskNotes ${tasknotesVersion} package.json returned ${response.status}`);
+  return (await response.json()) as TaskNotesPackage;
+}
+
+/** GitHub fails now and then for a moment, so a failed download gets another try. */
+async function patiently<T>(download: () => Promise<T>, pauseMs: number, attemptsLeft = DOWNLOAD_ATTEMPTS): Promise<T> {
+  try {
+    return await download();
+  } catch (error) {
+    if (attemptsLeft === 1) throw error;
+    await setTimeout(pauseMs);
+    return patiently(download, pauseMs, attemptsLeft - 1);
   }
-  const packaged = (await response.json()) as TaskNotesPackage;
+}
+
+export async function assertPinnedModelMatchesTaskNotesRelease(configDir: string, { pauseMs = 5_000 } = {}): Promise<void> {
+  const pin = readTaskNotesPin(configDir);
+  const packaged = await patiently(() => downloadPackageOf(pin.tasknotesVersion), pauseMs);
   const declared = packaged.dependencies?.['@tasknotes/model'];
   if (declared !== pin.modelVersion) {
     throw new Error(
