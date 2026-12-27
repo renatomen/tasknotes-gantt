@@ -3016,3 +3016,30 @@ occurrence-note item use the task's `scheduled` day instead of the clicked
 occurrence. Passing it also changes the menu's layout, so evaluate it with
 the upstream change. Source:
 `docs/plans/2026-12-09-001-feat-follow-tasknotes-vault-time-zone-plan.md` (U4).
+
+### P2 — The repeat-run aggregation trusts what WDIO recorded in cases WDIO does not produce today (2026-12-27)
+
+Found by the independent review of `scripts/aggregate-e2e-results.mjs`, each
+with made-up artifacts or file names, and accepted as residuals under the
+2026-12-05 ruling on tooling findings:
+
+- A leg counts when it recorded as many distinct specs as the gate runs. A leg
+  that swapped a gate spec for one outside the gate would still count, and two
+  specs with the same file name in different folders would be read as one.
+- The parts of a leg are combined before their sessions are checked. A session
+  in one part for a spec only the other part's merged file lists would be
+  accepted. WDIO clears the results folder before a run and merges the same
+  files it uploads, so a part's sessions and merged file agree.
+- `listGateSpecs` counts a spec file whose name, or a folder above it, starts with
+  a dot, or whose `.perf.` is in capitals, and WDIO on Windows does not. It also
+  counts one in an ignored local folder, which CI never has. Every leg would then
+  be excluded, which shows in the report. The other way round, it misses a spec
+  whose `.e2e.ts` is in capitals, which WDIO on Windows runs, so a leg without
+  its second part could count as complete. No spec file has such a name today.
+- An unsplit artifact and a part of the same leg are read as one leg. That takes
+  an old and a new run downloaded into one folder, and the command asks for one
+  folder per run.
+
+To fix the first two, compare each part's sessions with its own merged file, and
+the leg's recorded paths, decoded from their file URLs, with the gate's paths.
+Keep the refusal of the same leg given twice.
