@@ -53,7 +53,7 @@ This project uses the **compound-engineering** flow: brainstorm → plan → wor
 
 **Naming** — Code as communication: intention-revealing names, verb-based function names, no cryptic abbreviations, named constants over magic values. → [naming.md](docs/conventions/naming.md)
 
-**Code quality** — Single responsibility, short functions, ≤3–4 params (else an options object), guard clauses over deep nesting. Cognitive complexity ≤15 is a mechanized hard stop (charter E8/E2 binding). → [code-quality.md](docs/conventions/code-quality.md)
+**Code quality** — Single responsibility, short functions, ≤3–4 params (else an options object), guard clauses over deep nesting. Cognitive complexity ≤15 is a mechanized hard stop (charter E8/E2 binding). Any rise below it needs a written reason too, in Svelte templates as well; complexity is a signal, never a target, so never split cohesive code only to lower a score ([principle 7](docs/architecture/principles.md)). → [code-quality.md](docs/conventions/code-quality.md)
 
 **Obsidian plugin structure** — No god-`main.ts`; factories + DI for commands/views; correct `onload`/`onunload`. → [obsidian-plugin.md](docs/conventions/obsidian-plugin.md)
 

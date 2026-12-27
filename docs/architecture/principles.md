@@ -56,11 +56,19 @@ RFC 5545 / 7953 / 9253 are the named authority for dates, availability, and depe
 
 *Source: [standards-alignment](standards-alignment.md) (the governing what-must-hold doc), [all-day-event-boundaries-floating-not-instant](../solutions/logic-errors/all-day-event-boundaries-floating-not-instant.md).*
 
-## 7. File size is judged by semantic cohesion — never line count alone — and the judgment is falsifiable
+## 7. File size and complexity are judged by semantic cohesion — never the number alone — and the judgment is falsifiable
 
 A file is too big when it holds separable concerns, not when it crosses a line threshold; decomposition ends at semantic cohesion, not a size target — and never starts just to move a line count. The judgment must be measurable so a "decomposition finished" claim is itself testable. The violation-recognition metrics: churn share (a file edited in a large fraction of all commits) and separable-concern count. The metrics have teeth — one closeout's "cohesive composition root" verdict was overturned by measurement: edited in 19% of every commit ever made, seventeen separable concerns.
 
-**Test:** a closeout claim with no churn/concern measurement behind it; a split performed only to move a line count; a file whose concern list keeps growing while its "cohesive" label stands.
+Cognitive complexity and test coverage are signals in the same way. The goal is code that is easy to understand and safe to change, so no score is a target in isolation:
+
+- **A rise in complexity needs a written reason, even below the ceiling.** First ask whether the new behaviour needs it, and remove what it doesn't need, such as deep nesting or a check made twice. For what remains, the reason says which behaviour needs the extra decision and why a simpler shape would be worse. "Still under 15" is not a reason.
+- **Split code only when the new part has its own reason to change, and can be named and tested on its own.** Never split only to lower a score. If a split would make a reader jump between files to follow one idea, keep the code together and write the reason.
+- **A Svelte template follows the same rule.** A decision about the product's rules moves to tested TypeScript, and deep nesting is fixed. Many separate show-or-hide blocks are the size of the screen, not a tangle, and may stay together with a reason.
+
+The charter says [what owes a reason and where it is written](../engineering/practices.md#charter-owned-practice-items). No reason lifts the ceiling itself.
+
+**Test:** a closeout claim with no churn/concern measurement behind it; a split performed only to move a line count or lower a complexity score; a rise in complexity with no written reason, or with one that names no behaviour; a file whose concern list keeps growing while its "cohesive" label stands.
 
 *Source: [run-behavior-neutral-refactoring-as-releasable-reviewed-slices](../solutions/workflow-issues/run-behavior-neutral-refactoring-as-releasable-reviewed-slices.md), [2026-08-10 audit](../reports/2026-08-10-svar-conformance-and-maintainability-audit.md).*
 
