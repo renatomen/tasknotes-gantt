@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Refuses a pull request that takes code over the complexity limit, or makes
- * code that was already over it worse, unless the description gives a reason:
+ * code that was already over it worse, unless the description gives a reason.
+ * Code over the limit that moves or gets another name needs one too:
  *
  *   - `src/bars.ts` `drawBars`: complexity 16; reason: each bar shape is one flat case
  *
@@ -26,7 +27,7 @@ try {
   const unexplained = unexplainedRises(scoredChange(), description);
   if (unexplained.length > 0) {
     refuse(`Some code newly goes over the complexity limit of ${LIMIT}, or was over it and got worse.`, [
-      ...unexplained.map(({ file, name, score, was }) => `${file} ${name}: ${score}, ${was === undefined ? 'new' : `was ${was}`}`),
+      ...unexplained.map(({ file, name, score, was }) => `${file} ${name}: ${score}, ${was === undefined ? 'new, moved or renamed' : `was ${was}`}`),
       'Make it simpler. If it is clearer as it is, add its line to the pull request description, with the reason:',
       ...unexplained.map(reasonLineOf),
     ]);

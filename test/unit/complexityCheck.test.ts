@@ -5,8 +5,8 @@ import { pullRequestRepository, type PullRequest } from '../helpers/pullRequestR
  * Code that is hard to follow has to earn its place, in a function, in a Svelte
  * template or at the top level of a file. A pull request that takes code over the
  * complexity limit is refused. Code that was already over it may stay, as long as
- * it gets no worse. A written reason in the pull request description lets the
- * rest through, for a reviewer to judge.
+ * it gets no worse and keeps its file and its name. A written reason in the pull
+ * request description lets the rest through, for a reviewer to judge.
  */
 
 jest.setTimeout(60_000);
@@ -44,11 +44,6 @@ const aTemplate = (details: Details = {}): Code => ({ kind: 'template', file: 's
 const topLevelCode = (details: Details = {}): Code => ({ kind: 'top-level code', file: 'scripts/measure.mjs', ...A_SIMPLE_DECISION, ...details });
 
 const codeOfEachKind = (details: Details) => [topLevelCode(details), aTemplate(details), aFunction(details)];
-const codeOfEachKindInOtherFiles = (details: Details) => [
-  topLevelCode({ ...details, file: 'scripts/weigh.mjs' }),
-  aTemplate({ ...details, file: 'src/Key.svelte' }),
-  aFunction({ ...details, file: 'src/shapes.ts' }),
-];
 
 const taking = (before: Code[], after: Code[]): Change => ({ before, after });
 const adding = (...added: Code[]): Change => taking([], added);
@@ -106,11 +101,13 @@ describe('Complexity limit', () => {
     expect(verdictOn(taking(barAndLabelAt(LIMIT + 5, 1), barAndLabelAt(1, LIMIT + 1)))).toBe('refused');
   });
 
-  it('should refuse code over the limit that gets worse as it moves', () => {
-    const before = aFunction({ file: 'src/bars.ts', complexity: LIMIT + 5 });
-    const after = aFunction({ file: 'src/shapes.ts', complexity: LIMIT + 6 });
+  it.each([
+    ['moves to another file', { file: 'src/shapes.ts' }],
+    ['gets another name', { name: 'drawShapes' }],
+  ])('should refuse code over the limit that %s, even as it is', (_change, difference) => {
+    const tangled = aFunction({ complexity: LIMIT + 5 });
 
-    expect(verdictOn(taking([before], [after]))).toBe('refused');
+    expect(verdictOn(taking([tangled], [{ ...tangled, ...difference }]))).toBe('refused');
   });
 
   it('should not let code made simpler in one file make up for its namesake in another', () => {
@@ -197,19 +194,6 @@ describe('Complexity check of a pull request', () => {
     const pullRequest = aPullRequest(taking([tangled], [tangled, aFunction({ name: 'drawLabels' })]));
 
     expect(resultOf(afterMainMovesTo([aFunction({ complexity: 1 })], pullRequest))).toBe('accepted');
-  });
-
-  it('should accept code over the limit that moves to another file as it is', () => {
-    const complexity = LIMIT + 5;
-
-    expect(resultOf(aPullRequest(taking(codeOfEachKind({ complexity }), codeOfEachKindInOtherFiles({ complexity }))))).toBe('accepted');
-  });
-
-  it('should not let removed code make room for other code in another file', () => {
-    const removed = codeOfEachKind({ complexity: LIMIT + 1, decidesOn: 'drawn' });
-    const added = codeOfEachKindInOtherFiles({ complexity: LIMIT + 1, decidesOn: 'saved' });
-
-    expect(reasonsAskedByTheCheckOn(aPullRequest(taking(removed, added)))).toEqual(added.map((code) => reasonFor(code, '')));
   });
 
   it('should accept code over the limit whose reason is in the description', () => {
