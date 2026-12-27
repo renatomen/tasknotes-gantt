@@ -7,6 +7,13 @@ on:
 permissions:
   contents: read
 
+# A newer push makes the older run's result useless: a merge needs the checks of
+# the latest commit. A manual re-run may be of an older commit, so it gets
+# a group of its own and never cancels the latest commit's run.
+concurrency:
+  group: ci-${{ github.run_attempt == 1 && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
