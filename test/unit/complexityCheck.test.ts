@@ -28,6 +28,8 @@ interface Code {
   decidesOn: string;
   /** A function written inside this one. */
   inner?: Code;
+  /** What the other code on its first and last line is about. */
+  besideIt?: string;
 }
 
 interface Change {
@@ -241,6 +243,14 @@ describe('Complexity check of a pull request', () => {
     expect(resultOf(aPullRequest(taking([bars, labels], [labels, bars])))).toBe('accepted');
   });
 
+  it('should accept a function with a namesake in the same file when only the code beside it changes', () => {
+    const tangled = drawingBars({ complexity: LIMIT + 5 });
+    const before = [{ ...tangled, besideIt: 'red' }, drawingLabels()];
+    const after = [{ ...tangled, besideIt: 'blue' }, drawingLabels()];
+
+    expect(resultOf(aPullRequest(taking(before, after)))).toBe('accepted');
+  });
+
   it('should not let a function made simpler make up for its namesake in the same file', () => {
     const before = [drawingBars({ complexity: LIMIT + 5 }), drawingLabels()];
     const after = [drawingBars(), drawingLabels({ complexity: LIMIT + 5 })];
@@ -329,7 +339,7 @@ const decisions = (count: number, about: string) => `if (${about}) go();\n`.repe
 const innerDecisions = (count: number, about: string) => `go(${about} && steady);\n`.repeat(count);
 
 const isTyped = (file: string) => /\.([cm]?tsx?|svelte)$/.test(file);
-const functionOf = ({ file, name }: Code, body: string) => `function ${name}()${isTyped(file) ? ': void' : ''} {\n${body}}\n`;
+const functionOf = ({ file, name }: Code, body: string) => `function ${name}()${isTyped(file) ? ': void' : ''} {\n${body}}`;
 const innerFunctionOf = (inner?: Code) => (inner ? functionOf(inner, innerDecisions(inner.complexity, inner.decidesOn)) : '');
 
 const sourceOf: Record<Kind, (code: Code) => string> = {
@@ -337,6 +347,9 @@ const sourceOf: Record<Kind, (code: Code) => string> = {
   'top-level code': ({ complexity, decidesOn }) => decisions(complexity, decidesOn),
   template: ({ complexity, decidesOn }) => `{#if ${decidesOn}}<p>Ready</p>{/if}\n`.repeat(complexity),
 };
+
+const sharingItsLines = (source: string, besideIt?: string) =>
+  besideIt ? `const fill = '${besideIt}'; ${source} const edge = '${besideIt}';` : source;
 
 /** Runs the check as CI does, on real code in a real repository, so it scores the code itself. */
 const command = {
@@ -350,7 +363,7 @@ const command = {
   },
   fileOf(file: string, contents: Code[]): string {
     const markup = contents.filter(({ kind }) => kind === 'template').map((code) => sourceOf.template(code));
-    const script = contents.filter(({ kind }) => kind !== 'template').map((code) => sourceOf[code.kind](code));
+    const script = contents.filter(({ kind }) => kind !== 'template').map((code) => sharingItsLines(sourceOf[code.kind](code), code.besideIt));
     return file.endsWith('.svelte') ? ['<script lang="ts">', ...script, '</script>', ...markup].join('\n') : script.join('\n');
   },
   run(pullRequest: PullRequest, description: string): { verdict: Verdict; asksFor: string[]; explanation: string } {

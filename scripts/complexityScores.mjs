@@ -41,7 +41,12 @@ function parseNamingTheFile(path, content) {
 /** The line ends the parsers count by. */
 const LINE_END = /\r\n|[\n\r\u2028\u2029]/;
 
-const sourceOf = ({ loc }, lines) => lines.slice(loc.start.line - 1, loc.end.line).join('\n');
+/** The code itself, without what shares its first and last line. */
+function sourceOf({ loc: { start, end } }, lines) {
+  const upToItsEnd = [...lines.slice(start.line - 1, end.line - 1), lines[end.line - 1].slice(0, end.column)];
+  const [firstLine, ...otherLines] = upToItsEnd;
+  return [firstLine.slice(start.column), ...otherLines].join('\n');
+}
 
 /** Tests are left out: their ATDD review judges how easy they are to follow. */
 const isTest = (path) => path.startsWith('test/') || path.endsWith('.test.ts');
