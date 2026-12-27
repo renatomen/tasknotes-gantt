@@ -1,4 +1,4 @@
-import { browser, $, $$ } from "@wdio/globals";
+import { browser, $ } from "@wdio/globals";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -13,7 +13,6 @@ const __dirname = path.dirname(__filename);
 const FIXTURE_BASE = path.resolve(__dirname, "../../vaults/gantt-readonly/Gantt.base");
 const GANTT_BASE = "Gantt.base";
 const BAR = ".og-bases-gantt .wx-bar";
-const SUBTASK_BAR = `${BAR}[data-id*="#parent-"]`;
 const CONTROLS = ".og-bases-gantt .zoom-controls-stack";
 const COLLAPSE_BUTTON = `${CONTROLS} .collapse-all`;
 const LOAD_TIMEOUT_MS = 60000;
@@ -56,30 +55,31 @@ export async function launchVaultWithTasks(tasks: readonly TaskNote[]): Promise<
   });
 }
 
-export async function openGantt({ expectedBars }: { expectedBars: number }): Promise<void> {
+export async function openGantt({ expected }: { expected: readonly TaskNote[] }): Promise<void> {
   await browser.executeObsidian(async ({ app }, basePath) => {
     const file = app.vault.getFileByPath(basePath);
     if (!file) throw new Error(`the vault has no ${basePath}`);
     await app.workspace.getLeaf(true).openFile(file);
   }, GANTT_BASE);
-  await waitForBars(BAR, expectedBars, "the Gantt's tasks", LOAD_TIMEOUT_MS);
+  await waitForTasks(expected, LOAD_TIMEOUT_MS);
   await $(`${CONTROLS} .zoom-in`).waitForDisplayed({
     timeout: SETTLE_TIMEOUT_MS,
     timeoutMsg: "the Gantt shows no floating controls",
   });
 }
 
-export async function collapseAll(): Promise<void> {
+export async function collapseAll({ remaining }: { remaining: readonly TaskNote[] }): Promise<void> {
   const offer = await readOffer();
   if (offer !== "collapse") throw new Error(`the Gantt does not offer to collapse the tasks; its offer: ${offer}`);
   await $(COLLAPSE_BUTTON).click();
-  await waitForBars(SUBTASK_BAR, 0, "the subtasks after collapsing", SETTLE_TIMEOUT_MS);
+  await waitForTasks(remaining, SETTLE_TIMEOUT_MS);
 }
 
 export async function readOffer(): Promise<Offer> {
   const button = $(COLLAPSE_BUTTON);
   if (!(await button.isExisting())) return "neither";
   if (!(await button.isDisplayed())) throw new Error("the button to collapse or expand the tasks is there but cannot be seen");
+  if (!(await button.isEnabled())) throw new Error("the button to collapse or expand the tasks is there but cannot be used");
   const icon = /lucide-chevrons-[\w-]+/.exec((await button.$("svg").getAttribute("class")) ?? "")?.[0];
   const signs = [await button.getAttribute("aria-label"), await button.getAttribute("title"), icon].join(" | ");
   const offer = SIGNS[signs];
@@ -87,14 +87,29 @@ export async function readOffer(): Promise<Offer> {
   return offer;
 }
 
-async function waitForBars(selector: string, expected: number, what: string, timeout: number): Promise<void> {
-  let drawn = -1;
+/** Waits until the Gantt draws exactly these tasks, each subtask under its parent. */
+async function waitForTasks(tasks: readonly TaskNote[], timeout: number): Promise<void> {
+  const expected = tasks.map(({ name, parent }) => (parent ? `${parent} > ${name}` : name)).sort();
+  let drawn: string[] = [];
   await waitUntilOrExplain(
     async () => {
-      drawn = await $$(selector).length;
-      return drawn === expected;
+      drawn = (await readBarIds()).map(placeInTree).sort();
+      return drawn.join() === expected.join();
     },
-    () => `${what} should have ${expected} bars, but ${drawn} are drawn`,
+    () => `the Gantt should draw ${expected.join(", ")}, but it draws ${drawn.join(", ") || "nothing"}`,
     { timeout },
   );
+}
+
+const readBarIds = (): Promise<string[]> =>
+  browser.execute((bar) => Array.from(document.querySelectorAll<HTMLElement>(bar), (el) => el.dataset.id ?? ""), BAR);
+
+/** A bar's id names its note and then the note's parents: ":Trial run.md#parent-Test.md" is "Test > Trial run". */
+function placeInTree(barId: string): string {
+  return barId
+    .replace(/^:/, "")
+    .split("#parent-")
+    .map((note) => note.replace(/\.md$/, ""))
+    .reverse()
+    .join(" > ");
 }

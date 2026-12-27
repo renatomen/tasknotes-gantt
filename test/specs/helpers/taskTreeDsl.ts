@@ -11,10 +11,11 @@ export interface GanttOfTasks {
 }
 
 export async function openGanttWith({ subtasks }: { subtasks: boolean }): Promise<GanttOfTasks> {
+  const topTasks = [{ name: "Build" }, { name: "Test" }];
   const tasks = subtasks
-    ? [{ name: "Build" }, { name: "Test" }, { name: "Foundations", parent: "Build" }, { name: "Trial run", parent: "Test" }]
-    : [{ name: "Build" }, { name: "Test" }];
+    ? [...topTasks, { name: "Foundations", parent: "Build" }, { name: "Trial run", parent: "Test" }]
+    : topTasks;
   await driver.launchVaultWithTasks(tasks);
-  await driver.openGantt({ expectedBars: tasks.length });
-  return { collapseAll: driver.collapseAll, offered: driver.readOffer };
+  await driver.openGantt({ expected: tasks });
+  return { collapseAll: () => driver.collapseAll({ remaining: topTasks }), offered: driver.readOffer };
 }
