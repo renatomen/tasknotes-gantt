@@ -6,8 +6,12 @@
  */
 import { execFileSync } from 'node:child_process';
 
-/** Reads what a push sends: `git replace` shows other content on one machine only. */
-const git = (...args) => execFileSync('git', ['--no-replace-objects', ...args], { encoding: 'utf8', stdio: 'pipe' });
+/**
+ * Reads what a push sends: `git replace` shows other content on one machine only.
+ * Without a limit of its own, Node stops at 1 MB, which a changed file may exceed.
+ */
+const git = (...args) =>
+  execFileSync('git', ['--no-replace-objects', ...args], { encoding: 'utf8', stdio: 'pipe', maxBuffer: Infinity });
 
 /**
  * Both sides of a rename are listed, so a file moved out of reach still counts.

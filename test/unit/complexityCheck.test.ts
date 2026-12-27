@@ -261,6 +261,12 @@ describe('Complexity check of a pull request', () => {
     expect(reasonsAskedByTheCheckOn(aPullRequest(adding(...tangled)))).toEqual(tangled.map((code) => reasonFor(code, '')));
   });
 
+  it('should accept a simple file, however large it is', () => {
+    const megabytes = `// ${'x'.repeat(2 * 1024 * 1024)}\n`;
+
+    expect(resultOf(pullRequestRepository.rewriting({}, { 'src/shapes.ts': megabytes }))).toBe('accepted');
+  });
+
   it('should leave the complexity of tests to their own review', () => {
     const tests = ['test/specs/helpers/barsDsl.ts', 'src/render/bars.test.ts'];
     const tangled = tests.map((file) => aFunction({ file, complexity: LIMIT + 1 }));
