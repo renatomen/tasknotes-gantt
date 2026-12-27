@@ -1,0 +1,139 @@
+import { describe, expect, test } from 'vitest';
+import { editCalendar, editCalendarSet, fridaysAndSundays, wholeYear } from './calendarEditorDsl';
+
+describe('Previews in the calendar editor', () => {
+  test.each([
+    ['week', { from: '2026-01-05', to: '2026-01-11' }],
+    ['Gantt strip', { from: '2026-01-05', to: '2026-04-12' }],
+  ] as const)(
+    'the %s preview of a set should mark every day its calendars disagree on, and no other',
+    async (preview, period) => {
+      const editor = await editCalendarSet({
+        members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
+      });
+
+      await editor.preview(preview);
+
+      expect(editor.conflicts()).toEqual(fridaysAndSundays(period));
+    },
+  );
+
+  test('the year preview of a set should mark every day its calendars disagree on, and no other', async () => {
+    const editor = await editCalendarSet({
+      members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
+    });
+
+    await editor.preview('year');
+
+    expect(editor.conflicts()).toEqual(fridaysAndSundays(wholeYear(editor.yearShown())));
+  });
+
+  test('the year preview of a set should mark the conflicts of the next year when it shows that year', async () => {
+    const editor = await editCalendarSet({
+      members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
+    });
+
+    await editor.preview('year');
+    await editor.showNextYear();
+
+    expect(editor.conflicts()).toEqual(fridaysAndSundays(wholeYear(editor.yearShown())));
+  });
+
+  test.each(['week', 'Gantt strip', 'year'] as const)(
+    'the %s preview of a set without calendars should ask for some',
+    async (preview) => {
+      const editor = await editCalendarSet({ members: {} });
+
+      await editor.preview(preview);
+
+      expect(editor.guidance()).toEqual([
+        'Add member calendars to preview the set’s combined working time.',
+      ]);
+    },
+  );
+
+  test('a set whose only link leads to no calendar should ask for some', async () => {
+    const editor = await editCalendarSet({ members: {}, brokenLinks: ['Lisbon'] });
+
+    await editor.preview('week');
+
+    expect(editor.guidance()).toEqual([
+      'Add member calendars to preview the set’s combined working time.',
+    ]);
+  });
+
+  test('a set without calendars should stop asking once it has its first one', async () => {
+    const editor = await editCalendarSet({ members: {} });
+
+    await editor.addMember('Auckland', 'Monday to Friday');
+    await editor.preview('week');
+
+    expect(editor.guidance()).toEqual([]);
+  });
+
+  test.each(['week', 'Gantt strip', 'year'] as const)(
+    'the %s preview of a single calendar should ask for no calendars',
+    async (preview) => {
+      const editor = await editCalendar();
+
+      await editor.preview(preview);
+
+      expect(editor.guidance()).toEqual([]);
+    },
+  );
+
+  test.each(['week', 'Gantt strip'] as const)(
+    'the %s preview of a set should explain its colours, conflicts included',
+    async (preview) => {
+      const editor = await editCalendarSet({
+        members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
+      });
+
+      await editor.preview(preview);
+
+      expect(editor.explainedColours()).toEqual([
+        { meaning: 'Working', colour: 'grey' },
+        { meaning: 'Non-working', colour: 'red' },
+        { meaning: 'Conflict', colour: 'striped red' },
+      ]);
+    },
+  );
+
+  test('the year preview of a set should explain each of its colours once', async () => {
+    const editor = await editCalendarSet({
+      members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
+    });
+
+    await editor.preview('year');
+
+    expect(editor.explainedColours()).toEqual([
+      { meaning: 'Working', colour: 'grey' },
+      { meaning: 'Non-working', colour: 'red' },
+      { meaning: 'Event', colour: 'blue' },
+      { meaning: 'Marker', colour: 'yellow' },
+      { meaning: 'Conflict', colour: 'striped red' },
+    ]);
+  });
+
+  test('the editor should look up each calendar of a set once, also when it shows another year', async () => {
+    const editor = await editCalendarSet({
+      members: { Auckland: 'Monday to Friday', Cairo: 'Sunday to Thursday' },
+    });
+
+    await editor.preview('year');
+    await editor.showNextYear();
+
+    expect(editor.calendarsLookedUp()).toEqual(['Auckland', 'Cairo']);
+  });
+
+  test.each(['week', 'Gantt strip'] as const)(
+    'the %s preview of a single calendar should explain no colours, because nothing can conflict',
+    async (preview) => {
+      const editor = await editCalendar();
+
+      await editor.preview(preview);
+
+      expect(editor.explainedColours()).toEqual([]);
+    },
+  );
+});
