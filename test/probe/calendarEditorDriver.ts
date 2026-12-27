@@ -1,4 +1,4 @@
-/* global getComputedStyle, OffscreenCanvas, Element, HTMLInputElement */
+/* global getComputedStyle, OffscreenCanvas, Element, HTMLInputElement, DOMRect */
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, type Locator } from 'vitest/browser';
@@ -61,7 +61,10 @@ const toNote = (entry: DatedEntry): Record<string, unknown> =>
 function fromNote(written: Record<string, unknown>): DatedEntry {
   const { date, start, end, name, marker, ...unknown } = written;
   expect(unknown, 'a note should have only what a calendar can read').toEqual({});
-  return { date, from: start, to: end, name, marker } as DatedEntry;
+  const entry = { date, from: start, to: end, name, marker };
+  return Object.fromEntries(
+    Object.entries(entry).filter(([, value]) => value !== undefined)
+  ) as DatedEntry;
 }
 
 const linkTo = (name: string): string => `[[${name}]]`;
@@ -292,14 +295,19 @@ export const readEntries = (list: DatedList): string[] =>
 /** What the user sees of a day, from left to right. Only an event has a choice to be a marker. */
 function partsOf(list: DatedList, position: number): Record<string, Element> {
   const remove = listNamed(list).getByRole('button', { name: `Remove ${LISTS[list].entry}` });
-  const marker = markerBoxesOf(list).elements()[position];
+  const markerBox = markerBoxesOf(list).elements()[position];
   return {
     Date: dateFieldsOf(list)[position]!,
     Name: nameFieldsOf(list).nth(position).element(),
-    ...(marker && { Marker: marker }),
+    ...(markerBox && { Marker: markerBox.closest('label') ?? markerBox }),
     Remove: remove.nth(position).element(),
   };
 }
+
+/** Parts on one line can differ by less than this, because the browser rounds their sizes. */
+const ONE_PIXEL = 1;
+
+const middleOf = ({ top, bottom }: DOMRect): number => (top + bottom) / 2;
 
 /** The days not below the one before, and their parts that leave the date's line or their column. */
 export function readOutOfLine(list: DatedList): string[] {
@@ -314,15 +322,15 @@ export function readOutOfLine(list: DatedList): string[] {
     }
     const parts = Object.entries(partsOf(list, position));
     return parts.flatMap(([name, part], index) => {
-      const { top, bottom, left } = part.getBoundingClientRect();
-      if (top >= line.bottom || bottom <= line.top) {
+      const box = part.getBoundingClientRect();
+      if (Math.abs(middleOf(box) - middleOf(line)) > ONE_PIXEL) {
         return [`${name} of ${day.value} is on another line`];
       }
       const [nameBefore, partBefore] = parts[index - 1] ?? [];
-      if (partBefore && left < partBefore.getBoundingClientRect().right) {
+      if (partBefore && box.left < partBefore.getBoundingClientRect().right) {
         return [`${name} of ${day.value} overlaps ${nameBefore}`];
       }
-      const inColumn = left === firstDay[name]!.getBoundingClientRect().left;
+      const inColumn = box.left === firstDay[name]!.getBoundingClientRect().left;
       return inColumn ? [] : [`${name} of ${day.value} is in another column`];
     });
   });
