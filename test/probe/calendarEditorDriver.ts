@@ -394,16 +394,16 @@ export async function finishSaving(): Promise<void> {
   await expectSaved();
 }
 
-export const saveOnClosing = (): Promise<void> => form.save();
+export const askForSave = (): Promise<void> => form.save();
 
 export async function readCanBeSaved(): Promise<boolean> {
-  const offeredOnClosing = form.canSave();
+  const offeredToView = form.canSave();
   await expect
     .poll(() => saveButton().element().matches(':enabled'), {
-      message: 'the editor should offer a save exactly when it offers one on closing',
+      message: 'the Save button should offer a save exactly when the view around it is offered one',
     })
-    .toBe(offeredOnClosing);
-  return offeredOnClosing;
+    .toBe(offeredToView);
+  return offeredToView;
 }
 
 export const readTimesSaved = (): number => timesSaved;

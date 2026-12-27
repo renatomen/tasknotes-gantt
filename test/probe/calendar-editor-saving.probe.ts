@@ -62,31 +62,22 @@ describe('Saving in the calendar editor', () => {
     expect(await editor.canBeSaved()).toBe(true);
   });
 
-  test('a change should be saved when the user saves on closing the editor', async () => {
-    const editor = await editCalendar();
-
-    await editor.events.add(RELEASE);
-    await editor.saveOnClosing();
-
-    expect(editor.events.saved()).toEqual([RELEASE]);
-  });
-
-  test('a change should be saved once, also when the user closes the editor during the save', async () => {
+  test('a change should be saved once, also when another save is asked for during the save', async () => {
     const editor = await editCalendar();
 
     await editor.events.add(RELEASE);
     await editor.startSaving();
-    await editor.saveOnClosing();
+    await editor.askForSave();
     await editor.finishSaving();
 
     expect(editor.timesSaved()).toBe(1);
   });
 
-  test('a calendar with a mistake should not be saved on closing the editor', async () => {
+  test('a calendar with a mistake should not be saved, also when a save is asked for', async () => {
     const editor = await editCalendarWith('an unknown colour');
 
     await editor.events.add(RELEASE);
-    await editor.saveOnClosing();
+    await editor.askForSave();
 
     expect(editor.timesSaved()).toBe(0);
   });
