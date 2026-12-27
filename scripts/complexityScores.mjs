@@ -14,10 +14,10 @@ import { score } from 'cogplexity/score';
 import * as svelteParser from 'svelte-eslint-parser';
 
 /**
- * A function's name is in backticks, so no function is taken for a template. The
- * decisions are the lines that add to the score, in order. They stay the same when
- * code moves and only its imports or its indentation change.
- * @typedef {{file:string, name:string, score:number, decisions:string}} ScoredCode
+ * A function's name is in backticks, so no function is taken for a template. Its
+ * source tells it from others of the same name in the file, which has only one
+ * template and one top level.
+ * @typedef {{file:string, name:string, score:number, source?:string}} ScoredCode
  */
 
 const PARSER_OPTIONS = { ecmaVersion: 2022, sourceType: 'module', range: true, loc: true };
@@ -29,7 +29,10 @@ function parse(path, content) {
     : tsParser.parseForESLint(content, options);
 }
 
-const decisionsOf = ({ increments }, lines) => increments.map(({ loc }) => lines[loc.start.line - 1].trim()).join('\n');
+/** The line ends the parsers count by. */
+const LINE_END = /\r\n|[\n\r\u2028\u2029]/;
+
+const sourceOf = ({ loc }, lines) => lines.slice(loc.start.line - 1, loc.end.line).join('\n');
 
 /** Tests are left out: their ATDD review judges how easy they are to follow. */
 const isTest = (path) => path.startsWith('test/') || path.endsWith('.test.ts');
@@ -45,11 +48,11 @@ export const isScored = (path) => /\.([cm]?[jt]sx?|svelte)$/.test(path) && !isTe
 export function scoredCodeOf({ path, content }) {
   const { ast, scopeManager } = parse(path, content);
   const { functions, topLevel, template } = score(ast, content, { scopeManager });
-  const lines = content.split('\n');
-  const scored = (name, entry) => ({ file: path, name, score: entry.score, decisions: decisionsOf(entry, lines) });
+  const lines = content.split(LINE_END);
+  const scored = (name, entry) => ({ file: path, name, score: entry.score });
   const outermost = functions.filter(({ parent }) => parent === null);
   return [
-    ...outermost.map((root) => scored(`\`${root.name}\``, root)),
+    ...outermost.map((root) => ({ ...scored(`\`${root.name}\``, root), source: sourceOf(root, lines) })),
     scored('top-level code', topLevel),
     ...(template ? [scored('template', template)] : []),
   ];

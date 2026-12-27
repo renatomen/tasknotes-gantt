@@ -43,6 +43,10 @@ const aFunction = (details: Details = {}): Code => ({ kind: 'function', file: 's
 const aTemplate = (details: Details = {}): Code => ({ kind: 'template', file: 'src/Legend.svelte', ...A_SIMPLE_DECISION, ...details });
 const topLevelCode = (details: Details = {}): Code => ({ kind: 'top-level code', file: 'scripts/measure.mjs', ...A_SIMPLE_DECISION, ...details });
 
+/** Two functions of one name, as methods of two classes in one file are. */
+const drawingBars = (details: Details = {}) => aFunction({ name: 'draw', decidesOn: 'bar', ...details });
+const drawingLabels = (details: Details = {}) => aFunction({ name: 'draw', decidesOn: 'label', ...details });
+
 const codeOfEachKind = (details: Details) => [topLevelCode(details), aTemplate(details), aFunction(details)];
 
 const taking = (before: Code[], after: Code[]): Change => ({ before, after });
@@ -85,20 +89,18 @@ describe('Complexity limit', () => {
     expect(verdictOn(taking([aFunction({ complexity: LIMIT + 5 })], [aFunction({ complexity: LIMIT + 4 })]))).toBe('accepted');
   });
 
-  it('should accept functions of one name in one file that only change places', () => {
-    const tangled = aFunction({ name: 'draw', complexity: LIMIT + 5 });
-    const lessTangled = aFunction({ name: 'draw', complexity: LIMIT + 1 });
+  it('should accept a fall in a function whose namesake in the same file stays as it is', () => {
+    const before = [drawingBars({ complexity: LIMIT + 5 }), drawingLabels()];
+    const after = [drawingBars({ complexity: LIMIT + 4 }), drawingLabels()];
 
-    expect(verdictOn(taking([tangled, lessTangled], [lessTangled, tangled]))).toBe('accepted');
+    expect(verdictOn(taking(before, after))).toBe('accepted');
   });
 
-  it('should not let one function made simpler make up for its namesake in the same file', () => {
-    const barAndLabelAt = (bar: number, label: number) => [
-      aFunction({ name: 'draw', complexity: bar, decidesOn: 'bar' }),
-      aFunction({ name: 'draw', complexity: label, decidesOn: 'label' }),
-    ];
+  it('should not let a removed function make up for its namesake in the same file', () => {
+    const before = [drawingBars({ complexity: LIMIT + 5 }), drawingLabels()];
+    const after = [drawingLabels({ complexity: LIMIT + 1 })];
 
-    expect(verdictOn(taking(barAndLabelAt(LIMIT + 5, 1), barAndLabelAt(1, LIMIT + 1)))).toBe('refused');
+    expect(verdictOn(taking(before, after))).toBe('refused');
   });
 
   it.each([
@@ -189,6 +191,20 @@ describe('Complexity check of a pull request', () => {
     expect(resultOf(aPullRequest(taking([tangled], [tangled, simple])))).toBe('accepted');
   });
 
+  it('should accept functions of one name in one file that only change places', () => {
+    const bars = drawingBars({ complexity: LIMIT + 5 });
+    const labels = drawingLabels({ complexity: LIMIT + 1 });
+
+    expect(resultOf(aPullRequest(taking([bars, labels], [labels, bars])))).toBe('accepted');
+  });
+
+  it('should not let a function made simpler make up for its namesake in the same file', () => {
+    const before = [drawingBars({ complexity: LIMIT + 5 }), drawingLabels()];
+    const after = [drawingBars(), drawingLabels({ complexity: LIMIT + 5 })];
+
+    expect(resultOf(aPullRequest(taking(before, after)))).toBe('refused');
+  });
+
   it('should not blame a pull request for what main has changed since', () => {
     const tangled = aFunction({ complexity: LIMIT + 5 });
     const pullRequest = aPullRequest(taking([tangled], [tangled, aFunction({ name: 'drawLabels' })]));
@@ -241,12 +257,7 @@ function writtenReason(code: Code, because: string): string {
 const rule = {
   judge({ before, after }: Change, description: string): { verdict: Verdict; asksFor: string[] } {
     const scored = (codebase: Code[]) =>
-      codebase.map((code) => ({
-        file: code.file,
-        name: labelOf(code),
-        score: code.complexity,
-        decisions: decisions(code.complexity, code.decidesOn),
-      }));
+      codebase.map((code) => ({ file: code.file, name: labelOf(code), score: code.complexity, source: sourceOf[code.kind](code) }));
     const unexplained = unexplainedRises({ before: scored(before), after: scored(after) }, description);
     return { verdict: unexplained.length > 0 ? 'refused' : 'accepted', asksFor: unexplained.map(reasonLineOf) };
   },

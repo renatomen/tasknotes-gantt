@@ -10,37 +10,33 @@ import { takeFirst } from './takeFirst.mjs';
 
 export const LIMIT = 15;
 
-/**
- * How to recognise a piece of code after a change, the surest way first.
- * Unchanged code comes first, so namesakes in one file may change places, and
- * the namesakes left over are taken in the order they are written. Code that
- * moved or got another name counts as new: telling it from other code would be a
- * guess, and a wrong one hides a rise.
- */
-const SAME_CODE = [
-  ({ file, name, decisions }) => [file, name, decisions].join('\0'),
-  ({ file, name }) => [file, name].join('\0'),
-];
+const isNamesakeOf = (code) => (other) => other.file === code.file && other.name === code.name;
 
-/** Gives each piece of code the score it had before. Each earlier piece answers for one piece at most. */
-function withEarlierScore(before, after) {
-  const unclaimed = [...before];
-  const scoreBefore = new Map();
-  for (const identityOf of SAME_CODE) {
-    for (const code of after.filter((piece) => !scoreBefore.has(piece))) {
-      const earlier = takeFirst(unclaimed, (piece) => identityOf(piece) === identityOf(code));
-      if (earlier) scoreBefore.set(code, earlier.score);
-    }
-  }
-  return after.map((code) => ({ ...code, was: scoreBefore.get(code) }));
+const isSameAs = (code) => (other) => isNamesakeOf(code)(other) && other.score === code.score && other.source === code.source;
+
+/**
+ * The score a changed piece of code had before. Its file and its name say which
+ * piece it is, so code that takes another's place under its name counts as that
+ * code. When more than one piece could be the earlier one there is no answer,
+ * because a wrong one would hide a rise.
+ */
+function earlierScoreOf(code, changedBefore, changedAfter) {
+  const earlier = changedBefore.filter(isNamesakeOf(code));
+  const isCertain = earlier.length === 1 && changedAfter.filter(isNamesakeOf(code)).length === 1;
+  return isCertain ? earlier[0].score : undefined;
 }
 
 /**
  * The code that newly goes over the limit, or was over it and got worse.
  * @param {ScoredCode[]} before
  * @param {ScoredCode[]} after
- * @returns {(ScoredCode & {was?:number})[]} `was` is missing for code that is new, moved or renamed
+ * @returns {(ScoredCode & {was?:number})[]} `was` is missing without an earlier score
+ * to compare with: the code is new, moved or renamed, or it changed along with a namesake
  */
 export function risesOverLimit(before, after) {
-  return withEarlierScore(before, after).filter(({ score, was = 0 }) => score > LIMIT && score > was);
+  const changedBefore = [...before];
+  const changedAfter = after.filter((code) => takeFirst(changedBefore, isSameAs(code)) === undefined);
+  return changedAfter
+    .map((code) => ({ ...code, was: earlierScoreOf(code, changedBefore, changedAfter) }))
+    .filter(({ score, was = 0 }) => score > LIMIT && score > was);
 }

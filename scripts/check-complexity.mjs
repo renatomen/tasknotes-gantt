@@ -27,8 +27,8 @@ try {
   const unexplained = unexplainedRises(scoredChange(), description);
   if (unexplained.length > 0) {
     refuse(`Some code newly goes over the complexity limit of ${LIMIT}, or was over it and got worse.`, [
-      ...unexplained.map(({ file, name, score, was }) => `${file} ${name}: ${score}, ${was === undefined ? 'new, moved or renamed' : `was ${was}`}`),
-      'Make it simpler. If it is clearer as it is, add its line to the pull request description, with the reason:',
+      ...unexplained.map(({ file, name, score, was }) => `${file} ${name}: ${score}, ${was === undefined ? 'no earlier score to compare it with' : `was ${was}`}`),
+      'Make it simpler. If it is clearer as it is, or only moved or got another name, add its line to the pull request description, with the reason:',
       ...unexplained.map(reasonLineOf),
     ]);
   }
