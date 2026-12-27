@@ -1,3 +1,4 @@
+/* global getComputedStyle, OffscreenCanvas */
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, type Locator } from 'vitest/browser';
@@ -21,6 +22,16 @@ export type Preview = keyof typeof PREVIEWS;
 const GUIDANCE = '.og-cal-empty';
 const IN_CONFLICT = '.og-week-conflict, .og-strip-conflict, .og-year-cell.og-year-conflict';
 const COLOUR_KEYS = '.og-cal-legend-key, .og-year-key';
+
+/** The Obsidian colours the editor paints with, fixed here because each Obsidian theme has its own. */
+const THEME = {
+  '--background-primary': 'white',
+  '--background-modifier-border': 'grey',
+  '--background-modifier-error': 'red',
+  '--color-red': 'red',
+  '--color-blue': 'blue',
+  '--color-yellow': 'yellow',
+};
 
 const calendarNote = (workingDays: WorkingDays): Record<string, unknown> => ({
   tngantt: 'calendar',
@@ -52,6 +63,9 @@ async function openNote(
 ): Promise<void> {
   vault = new Map();
   lookups = [];
+  for (const [name, colour] of Object.entries(THEME)) {
+    document.documentElement.style.setProperty(name, colour);
+  }
   for (const [name, workingDays] of Object.entries(calendars)) addToVault(name, workingDays);
   await render(CalendarEditorForm, {
     props: {
@@ -116,7 +130,45 @@ export const readGuidance = (): string[] => textsOf(GUIDANCE);
 
 export const readLookups = (): string[] => [...lookups];
 
-export const readColourKey = (): string[] => textsOf(COLOUR_KEYS);
+export interface ColourKey {
+  meaning: string;
+  /** Such as "red" or "striped red", or "nothing" when no colour is painted. */
+  colour: string;
+}
+
+export const readColourKeys = (): ColourKey[] =>
+  Array.from(document.querySelectorAll(COLOUR_KEYS), (key) => ({
+    meaning: key.textContent?.trim() ?? '',
+    colour: nameColourOf(key.querySelector('i')),
+  }));
+
+/** Named by the strongest of red, green and blue, so that a tint has the name of its colour. */
+const COLOUR_NAMES: Record<string, string> = {
+  'red green blue': 'grey',
+  'red green': 'yellow',
+  red: 'red',
+  blue: 'blue',
+};
+
+function nameColourOf(swatch: HTMLElement | null): string {
+  if (swatch === null || swatch.offsetWidth === 0 || swatch.offsetHeight === 0) return 'nothing';
+  const { backgroundColor, backgroundImage } = getComputedStyle(swatch);
+  const [red, green, blue, opacity] = pixelOf(backgroundColor);
+  if (opacity === 0) return 'nothing';
+  const strongest = Math.max(red, green, blue);
+  const strong = Object.entries({ red, green, blue }).filter(([, light]) => light === strongest);
+  const name = COLOUR_NAMES[strong.map(([colour]) => colour).join(' ')] ?? backgroundColor;
+  return backgroundImage === 'none' ? name : `striped ${name}`;
+}
+
+/** Painting the colour turns any CSS notation into red, green, blue and opacity from 0 to 255. */
+function pixelOf(colour: string): [number, number, number, number] {
+  const canvas = new OffscreenCanvas(1, 1).getContext('2d')!;
+  canvas.fillStyle = colour;
+  canvas.fillRect(0, 0, 1, 1);
+  const [red = 0, green = 0, blue = 0, opacity = 0] = canvas.getImageData(0, 0, 1, 1).data;
+  return [red, green, blue, opacity];
+}
 
 /** The "YYYY-MM-DD" date of each day in conflict. The tooltip of such a day starts with its date. */
 export const readConflicts = (): string[] =>

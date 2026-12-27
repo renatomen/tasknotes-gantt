@@ -91,7 +91,11 @@ describe('Previews in the calendar editor', () => {
 
       await editor.preview(preview);
 
-      expect(editor.explainedColours()).toEqual(['Working', 'Non-working', 'Conflict']);
+      expect(editor.explainedColours()).toEqual([
+        { meaning: 'Working', colour: 'grey' },
+        { meaning: 'Non-working', colour: 'red' },
+        { meaning: 'Conflict', colour: 'striped red' },
+      ]);
     },
   );
 
@@ -103,11 +107,11 @@ describe('Previews in the calendar editor', () => {
     await editor.preview('year');
 
     expect(editor.explainedColours()).toEqual([
-      'Working',
-      'Non-working',
-      'Event',
-      'Marker',
-      'Conflict',
+      { meaning: 'Working', colour: 'grey' },
+      { meaning: 'Non-working', colour: 'red' },
+      { meaning: 'Event', colour: 'blue' },
+      { meaning: 'Marker', colour: 'yellow' },
+      { meaning: 'Conflict', colour: 'striped red' },
     ]);
   });
 

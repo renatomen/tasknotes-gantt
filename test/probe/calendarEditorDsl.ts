@@ -1,5 +1,5 @@
 import * as editor from './calendarEditorDriver';
-import type { Preview, WorkingDays } from './calendarEditorDriver';
+import type { ColourKey, Preview, WorkingDays } from './calendarEditorDriver';
 
 /** DSL for specs about editing a calendar, or a set of calendars, and previewing it. */
 export interface CalendarEditor {
@@ -10,8 +10,8 @@ export interface CalendarEditor {
   addMember(name: string, workingDays: WorkingDays): Promise<void>;
   /** What the editor asks the user to do before there is anything to preview. */
   guidance(): string[];
-  /** The colours the editor explains with a preview. */
-  explainedColours(): string[];
+  /** What the editor says each colour of a preview means, in the order it explains them. */
+  explainedColours(): ColourKey[];
   /** The names of the calendars the editor looked up in the vault, once for each time it did. */
   calendarsLookedUp(): string[];
   /** The "YYYY-MM-DD" dates of the days a preview marks as in conflict. */
@@ -25,7 +25,7 @@ const openEditor: CalendarEditor = {
   showNextYear: editor.showNextYear,
   addMember: editor.addMember,
   guidance: editor.readGuidance,
-  explainedColours: editor.readColourKey,
+  explainedColours: editor.readColourKeys,
   calendarsLookedUp: editor.readLookups,
   conflicts: editor.readConflicts,
   yearShown: editor.readYear,
