@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
 import { assertPinnedModelMatchesTaskNotesRelease, readTaskNotesPin, type TaskNotesPin } from '../wdio/tasknotesPin';
 
 /**
@@ -71,7 +72,9 @@ const packageIn = (folder: string) =>
 const project = {
   pinnedModel: () => readTaskNotesPin('test/wdio').modelVersion,
   modelThePluginDependsOn: () => packageIn('.').dependencies['@tasknotes/model'],
-  installedModel: () => packageIn('node_modules/@tasknotes/model').version,
+  installedModel: () => packageIn(project.folderOfTheInstalledModel()).version,
+  /** The model's exports leave out its package.json, so the way there starts at its entry point, dist/cjs/index.cjs. */
+  folderOfTheInstalledModel: () => resolve(dirname(createRequire(resolve('package.json')).resolve('@tasknotes/model')), '../..'),
 };
 
 /** Stands in for GitHub, for the pinned release only. The last answer is repeated for as long as it is asked. */
