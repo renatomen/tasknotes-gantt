@@ -169,10 +169,13 @@ describe('Written reason for complexity', () => {
     expect(verdictOn(adding(tangled), describedAs(reasonFor({ ...tangled, ...difference })))).toBe('refused');
   });
 
-  it('should count for a function whose name has a line break in it', () => {
-    const tangled = aFunction({ name: 'draw\nbars', complexity: LIMIT + 1 });
+  it.each([
+    ['a function', { name: 'draw\nbars' }, { name: 'draw bars' }],
+    ['a file', { file: 'src/my\nbars.ts' }, { file: 'src/my bars.ts' }],
+  ])('should count for %s whose name has a line break in it', (_what, name, nameOnOneLine) => {
+    const tangled = aFunction({ ...name, complexity: LIMIT + 1 });
 
-    expect(verdictOn(adding(tangled), describedAs(reasonFor({ ...tangled, name: 'draw bars' })))).toBe('accepted');
+    expect(verdictOn(adding(tangled), describedAs(reasonFor({ ...tangled, ...nameOnOneLine })))).toBe('accepted');
   });
 
   it('should be asked for once for each function, when two share a name and a complexity', () => {

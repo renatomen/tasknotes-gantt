@@ -13,11 +13,11 @@ import { takeFirst } from './takeFirst.mjs';
 
 /**
  * The line that gives the reason, up to the reason itself. It names the score,
- * so a later rise needs a reason of its own. A line break in the name becomes a
+ * so a later rise needs a reason of its own. A line break in a name becomes a
  * space, because the reason has to be one line.
  * @param {ScoredCode} code
  */
-export const reasonLineOf = ({ file, name, score }) => `- \`${file}\` ${name.replace(/\s+/g, ' ')}: complexity ${score}; reason: `;
+export const reasonLineOf = ({ file, name, score }) => `- \`${file}\` ${name}: complexity ${score}; reason: `.replace(/\s+/g, ' ');
 
 /**
  * The code that breaks the limit and whose line is not in the description. Each
