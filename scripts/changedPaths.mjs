@@ -1,6 +1,6 @@
 /**
- * Reads what a pull request changes, for the CI scripts that leave tests out
- * when no changed path can affect them.
+ * Reads what a pull request changes, for the CI scripts that decide by it which
+ * tests to run or what to ask of the pull request.
  *
  * @module scripts/changedPaths
  */
@@ -11,12 +11,22 @@ import { execFileSync } from 'node:child_process';
  * A rename on the base branch shows only once the pull request is up to date,
  * which GitHub requires here before a merge.
  */
-function changedPaths({ base, head }) {
-  const names = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', `${base}...${head}`], {
+function changedPaths({ base, head }, ...filter) {
+  const names = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', ...filter, `${base}...${head}`], {
     encoding: 'utf8',
     stdio: 'pipe',
   });
   return names.split('\0').filter(Boolean);
+}
+
+/**
+ * The changed paths that still exist at the head: a removed file is left out.
+ * Throws when the changes cannot be read.
+ * @param {{base:string, head:string}} range
+ * @returns {string[]}
+ */
+export function pathsAddedOrChanged(range) {
+  return changedPaths(range, '--diff-filter=d');
 }
 
 /**

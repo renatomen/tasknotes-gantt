@@ -1,0 +1,47 @@
+name: ATDD record
+
+# Fails a pull request whose description has no ATDD record for a test it adds
+# or changes. A workflow of its own, because `edited` checks again when the
+# description changes, and in ci.yml that would rerun every job.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# As in ci.yml, a manual re-run may be of an older commit, so it gets a group of
+# its own and never cancels the latest commit's run.
+concurrency:
+  group: atdd-record-${{ github.run_attempt == 1 && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  atdd-record:
+    name: ATDD record
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Main's copy of the script, so a pull request cannot loosen its own
+          # check. pull_request_target would also take this file from main, but
+          # GitHub blocks that event in public repositories by default.
+          ref: main
+          # Full history: the comparison needs the commit the PR branched from.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch the pull request's commits
+        run: git fetch --no-tags origin ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+      - name: Check the ATDD record of every changed test
+        # At this commit main has no copy of the script yet. The exception ends by
+        # itself: a pull request has to be up to date with main before it merges.
+        if: ${{ github.event.pull_request.base.sha != '367699b0c46d2945eb805c985d7e07c57b77d326' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The current description: the event keeps the one it started with, which
+        # a rerun would check again after an edit.
+        run: |
+          PR_DESCRIPTION=$(gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }} --jq '.body // ""')
+          export PR_DESCRIPTION
+          node scripts/check-atdd-record.mjs --base ${{ github.event.pull_request.base.sha }} --head ${{ github.event.pull_request.head.sha }}
