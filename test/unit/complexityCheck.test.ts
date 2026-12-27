@@ -154,6 +154,14 @@ describe('Complexity check', () => {
   it.each(['docs/conventions/testing.md', 'styles.css', 'scripts/helper.sh'])('should leave out %s, which it cannot score', (file) => {
     expect(verdictOn(pullRequestRepository.changing(file))).toBe('accepted');
   });
+
+  it('should refuse a pull request with code that cannot be read', () => {
+    expect(verdictOn(pullRequestRepository.changing('src/bars.ts'))).toBe('refused');
+  });
+
+  it('should refuse a pull request whose changes cannot be read', () => {
+    expect(verdictOn(pullRequestRepository.withUnreadableChanges())).toBe('refused');
+  });
 });
 
 // ---- Protocol driver ----

@@ -20,14 +20,23 @@ function refuse(reason, details = []) {
 
 const { values: range } = parseArgs({ options: { base: { type: 'string' }, head: { type: 'string' } } });
 const description = process.env.PR_DESCRIPTION ?? '';
-const { before, after } = changedContents(range, isScored);
-const unexplained = risesOverLimit(before.flatMap(scoredCodeOf), after.flatMap(scoredCodeOf)).filter(
-  (code) => !hasReason(code, description),
-);
-if (unexplained.length > 0) {
-  refuse(`Some code newly goes over the complexity limit of ${LIMIT}, or was over it and got worse.`, [
-    ...unexplained.map(({ file, name, score, was }) => `${file} ${name}: ${score}, ${was === undefined ? 'new' : `was ${was}`}`),
-    'Make it simpler. If it is clearer as it is, add its line to the pull request description, with the reason:',
-    ...unexplained.map(reasonLineOf),
-  ]);
+
+/** The code that breaks the rule and whose line is not in the description. */
+function unexplainedRises() {
+  const { before, after } = changedContents(range, isScored);
+  const rises = risesOverLimit(before.flatMap(scoredCodeOf), after.flatMap(scoredCodeOf));
+  return rises.filter((code) => !hasReason(code, description));
+}
+
+try {
+  const unexplained = unexplainedRises();
+  if (unexplained.length > 0) {
+    refuse(`Some code newly goes over the complexity limit of ${LIMIT}, or was over it and got worse.`, [
+      ...unexplained.map(({ file, name, score, was }) => `${file} ${name}: ${score}, ${was === undefined ? 'new' : `was ${was}`}`),
+      'Make it simpler. If it is clearer as it is, add its line to the pull request description, with the reason:',
+      ...unexplained.map(reasonLineOf),
+    ]);
+  }
+} catch (error) {
+  refuse(`Could not read the changed code, so its complexity cannot be checked: ${error.message.split('\n')[0]}`);
 }
