@@ -16,10 +16,22 @@ export const pullRequestRepository = (() => {
   /** How CI starts a script on a pull request. */
   const invocation = (script: string, { base, head }: PullRequest): string[] => [resolve(script), '--base', base, '--head', head];
 
+  const writeAll = (contents: Record<string, string>): void =>
+    Object.entries(contents).forEach(([path, content]) => write(path, content));
+
   const pullRequestWith = (change: () => void): PullRequest => {
     const base = commit();
     change();
     return { base, head: commit() };
+  };
+
+  /** Takes the files from the contents in `before` to those in `after`; a file only in `before` is removed. */
+  const rewriting = (before: Record<string, string>, after: Record<string, string>): PullRequest => {
+    writeAll(before);
+    return pullRequestWith(() => {
+      Object.keys(before).forEach((path) => rmSync(pathTo(path)));
+      writeAll(after);
+    });
   };
 
   return {
@@ -44,21 +56,14 @@ export const pullRequestRepository = (() => {
         git('mv', from, to);
       }),
     /** Changes a file that the base already has. */
-    editing(path: string): PullRequest {
-      write(path, 'as it was\n');
-      return pullRequestWith(() => write(path, `changed ${path}\n`));
-    },
-    removing(path: string): PullRequest {
-      write(path, 'about to go\n');
-      return pullRequestWith(() => rmSync(pathTo(path)));
-    },
-    /** Takes the files from the contents in `before` to those in `after`; a file only in `before` is removed. */
-    rewriting(before: Record<string, string>, after: Record<string, string>): PullRequest {
-      Object.entries(before).forEach(([path, content]) => write(path, content));
-      return pullRequestWith(() => {
-        Object.keys(before).forEach((path) => rmSync(pathTo(path)));
-        Object.entries(after).forEach(([path, content]) => write(path, content));
-      });
+    editing: (path: string): PullRequest => rewriting({ [path]: 'as it was\n' }, { [path]: `changed ${path}\n` }),
+    removing: (path: string): PullRequest => rewriting({ [path]: 'about to go\n' }, {}),
+    rewriting,
+    /** The same pull request once main has moved on, with changes of its own that the branch doesn't have. */
+    behindMain({ base, head }: PullRequest, changedOnMain: Record<string, string>): PullRequest {
+      git('checkout', '-q', '--detach', base);
+      writeAll(changedOnMain);
+      return { base: commit(), head };
     },
     withUnreadableChanges: (): PullRequest => ({ base: 'f'.repeat(40), head: 'HEAD' }),
     /** The value a CI decision script hands to the workflow under `name`. */
