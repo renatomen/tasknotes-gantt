@@ -148,33 +148,11 @@ Inputs for that unit, from Codex peer round 4:
   record the ATDD skills it ran, or read them from the evidence rather than from
   the route line, so the check does not refuse a session that did use them.
 
-### P2 — The merge check never re-reads the PR description that carries the ATDD evidence (2026-12-06)
-`docs/engineering/practices.md` (layer 4) has the PR description state each changed
-test's ATDD build-skill use and review-skill outcome. The heartbeat merge procedure
-in `scripts/session-start-context.mjs` checks the head SHA, CI, threads and receipts,
-never the current description. An author who edits the description after the hosted
-review can remove that evidence, and the merge still goes through. This is a rare
-trigger, a residual under the 2026-12-05 ruling on tooling findings. The ATDD check
-before each push reads the commits, so it cannot say what the description holds at
-merge. The `ATDD record` CI check reruns when the description is edited and fails when
-the evidence is gone. This entry closes when GitHub's rules for `main` require that
-check, which waits until it has passed on a few pull requests. Source: Codex peer
-rounds 2 to 4 on the first-rule PR. The maintainer accepted the deferral on 2026-12-06.
-
-Residual from the same review, a rare trigger: the allowlists name the plugin-scoped
-server (`mcp__plugin_msec_msec-mcp`). A developer who registered the course
-endpoint as a user-scoped `msec-mcp` server gets `mcp__msec-mcp__*` tool names,
-which a driver session under `dontAsk` denies. It then stops at `needs-maintainer`,
-which is safe. The fix is the course's plugin install, as `AGENTS.md` § Agent skills
-gives it.
-
-Residual from Codex peer round 5, a rare trigger: the evidence checks look at test
-files a change adds or changes. A data-driven file such as
-`test/unit/recurringSource.fixtures.test.ts` registers one case per fixture exported
-by `@tasknotes/model`, so a dependency bump can add runnable cases without changing
-any test file. The ATDD review covers the file's specification, not each data
-instance. If generated cases ever need their own evidence, the ATDD record check can
-count cases rather than files.
+Related, a rare trigger: the allowlists name the plugin-scoped course server
+(`mcp__plugin_msec_msec-mcp`). A developer who registered it as a user-scoped
+`msec-mcp` server gets other tool names, which a driver session under `dontAsk` denies.
+The session then stops at `needs-maintainer`, which is safe. Installing the course's
+plugin, as `AGENTS.md` § Agent skills says, fixes it.
 
 ### P2 — One test harness lives outside `test/`, so no ATDD record is asked of it (2026-12-27)
 `scripts/maintainability-boundary-mutation-harness.mjs` is test code, but
@@ -209,6 +187,25 @@ All are residuals under the 2026-12-05 ruling on tooling findings:
 - No scenario pushes two branches at once that both have all their records, so a check
   that wrongly refused such a push would go unnoticed. The maintainer accepted this gap
   on 2026-12-27.
+- Records are asked per test file, not per case. `test/unit/recurringSource.fixtures.test.ts`
+  takes its cases from fixtures that `@tasknotes/model` exports, so a dependency update can
+  add cases without changing a test file, and no record is asked for them.
+
+### P1 — A Codex review that breaks its own severity rules can still be recorded (2026-12-27)
+Left open by step 8 of the CI plan, where only P0, P1 and unrated findings hold back a
+push. The maintainer accepted the two P1s on 2026-12-27 for that change only. Four review
+rounds found this same kind of gap, so more severity checks in
+`scripts/cross-model-peer-review.sh` are not the fix.
+- **P1:** a review that leaves one finding without a severity but closes with
+  `VERDICT: FINDINGS [P2]` is recorded, although an unrated finding counts as P1.
+- **P1:** a review that lists a P2 but closes with `VERDICT: CLEAN` is recorded as clean.
+- **P2:** a review that quotes a line starting with `[P1]` is held back even when its own
+  findings are all P2. This errs on the safe side.
+- **P2:** in `test/unit/crossModelPeerReview.test.ts`, the scenarios for a P0 or P1 verdict
+  also list a finding with that severity, so none tests the verdict alone.
+- **P2:** the start-up text (`scripts/session-start-context.mjs`, step 7) does not say that
+  the maintainer can also accept a P0 or P1 from the author's own review. That text is
+  almost at its 10,000-character limit, so an addition needs a cut of the same length.
 
 ### P2 — An unattended session's start-up text is longer than Claude Code shows (2026-12-27)
 Claude Code shows a session at most 10,000 characters of what the start-up hook prints,
