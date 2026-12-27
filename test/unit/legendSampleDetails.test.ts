@@ -40,11 +40,19 @@ function entriesWith(detail: keyof typeof DETAILS, settings: Partial<GanttLegend
     .map((entry) => entry.name);
 }
 
-/** How each piece of the entry's bar is drawn, from left to right. */
+/** How each piece of the entry's bar is drawn, from its left end to its right end. */
 function piecesOf(name: string, settings: Partial<GanttLegendContext>): string[] {
   const entry = legendEntries(settings).find((candidate) => candidate.name === name);
   if (!entry) throw new Error(`The legend has no entry "${name}"`);
-  return (entry.sample.pieces ?? []).map((piece) => piece.treatment);
+  const pieces = entry.sample.pieces ?? [];
+  const fillTheBar =
+    pieces[0]?.start === 0 &&
+    pieces.every(({ start, width }, index) => {
+      const nextStart = pieces[index + 1]?.start ?? 1;
+      return width > 0 && Math.abs(start + width - nextStart) < 0.001;
+    });
+  if (!fillTheBar) throw new Error(`The pieces of "${name}" overlap or leave part of its bar empty`);
+  return pieces.map((piece) => piece.treatment);
 }
 
 describe('Details of the legend samples', () => {
