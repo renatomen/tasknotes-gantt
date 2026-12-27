@@ -6,6 +6,8 @@ const DETAILS = {
   'day cells': (sample: LegendSampleDescriptor) => sample.dayCells,
   'a corner dot': (sample: LegendSampleDescriptor) => sample.cornerDot,
   'shading behind the bar': (sample: LegendSampleDescriptor) => sample.shadedBehind,
+  'torn edges': (sample: LegendSampleDescriptor) => sample.tornEdges,
+  'the fill for dates in the wrong order': (sample: LegendSampleDescriptor) => sample.wrongOrderFill,
   'separate pieces': (sample: LegendSampleDescriptor) => sample.pieces?.length,
 };
 
@@ -54,6 +56,14 @@ describe('Details of the legend samples', () => {
 
   it('should mark only the estimate override with the corner dot', () => {
     expect(entriesWith('a corner dot')).toEqual(['Estimate override']);
+  });
+
+  it('should tear the edges of only the bar with an empty date', () => {
+    expect(entriesWith('torn edges')).toEqual(['Torn edge']);
+  });
+
+  it('should fill only the bar that starts after its due date in the colour for that mistake', () => {
+    expect(entriesWith('the fill for dates in the wrong order')).toEqual(['Date fill']);
   });
 
   it('should shade the time behind a bar that runs on through non-working time', () => {

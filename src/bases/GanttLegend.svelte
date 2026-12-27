@@ -187,7 +187,12 @@
 
 {#snippet sample(descriptor: LegendSampleDescriptor)}
   {#if descriptor.kind === 'bar' || descriptor.kind === 'decoration'}
-    <div class={`og-legend-bar ${className(descriptor.classTokens)}`} style={descriptorStyle(descriptor)}>
+    <div
+      class={`og-legend-bar ${className(descriptor.classTokens)}`}
+      class:og-legend-torn-edges={descriptor.tornEdges}
+      class:og-legend-wrong-order-fill={descriptor.wrongOrderFill}
+      style={descriptorStyle(descriptor)}
+    >
       {#if descriptor.icons?.[0]}{@render icon(descriptor.icons[0])}{/if}
       {#if descriptor.cornerDot}<span class={classes.overrideDot}></span>{/if}
     </div>
@@ -390,6 +395,7 @@
   .og-legend-bar {
     position: absolute;
     inset: 7px 2px;
+    inset-inline-end: var(--og-legend-estimate-end-inset, 2px);
     box-sizing: border-box;
     display: flex;
     align-items: center;
@@ -401,9 +407,6 @@
     top: 7px;
     height: 20px;
   }
-  .og-legend-entry[data-semantic-id='estimate-meaning'] .og-legend-bar {
-    inset-inline-end: var(--og-legend-estimate-end-inset, 2px);
-  }
   .og-legend-bar :global(.og-bar-chip) { margin-left: 8px; }
   /*
    * The torn swatch consumes the chart's own teeth variables so any tuning of
@@ -412,7 +415,7 @@
    * because the entry's copy explains both, and the torn sides shed their
    * corner radius exactly as production bars do.
    */
-  .og-legend-entry[data-semantic-id='date-status-torn'] .og-legend-bar {
+  .og-legend-sample .og-legend-bar.og-legend-torn-edges {
     --og-legend-tooth: min(
       var(--og-zigzag-depth, 4px),
       var(--og-zigzag-surface-ceiling, 40%)
@@ -450,12 +453,12 @@
    * the leading teeth — the same collision production resolves by starting the
    * accent at the tooth depth and capping it between the teeth.
    */
-  .og-legend-entry[data-semantic-id='date-status-torn'] .og-legend-bar::before {
+  .og-legend-sample .og-legend-bar.og-legend-torn-edges::before {
     left: var(--og-zigzag-depth, 4px) !important;
     max-width: calc(100% - var(--og-zigzag-depth, 4px) * 2) !important;
   }
 
-  .og-legend-entry[data-semantic-id='date-status-fill'] .og-legend-bar {
+  .og-legend-sample .og-legend-bar.og-legend-wrong-order-fill {
     background-color: var(--og-date-status-fill, #e67e22) !important;
     border: 0 !important;
   }
