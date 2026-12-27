@@ -29,6 +29,7 @@ The maintainer's ruling of 2026-12-05, and the most important rule in this repos
 - [docs/architecture/principles.md](docs/architecture/principles.md) — seven governing principles, each with a governance test
 - [docs/architecture/architecture.md](docs/architecture/architecture.md) — structural decisions and their rationale; [overview.md](docs/architecture/overview.md) is the *where*, [standards-alignment.md](docs/architecture/standards-alignment.md) the *what-must-hold*, [calendar-rfc-mapping.md](docs/architecture/calendar-rfc-mapping.md) the lossless-boundary proof
 - [docs/engineering/practices.md](docs/engineering/practices.md) — the engineering charter (E1–E12) and this repo's binding: review layers, named divergences, operational stopping rules, landing cadence
+- [compound-packs/atdd/](compound-packs/atdd/README.md) — the ATDD rules as Compound Engineering's skills read them, declared in `compound.yaml`; this file wins where they differ
 - `docs/plans/` — execution specifications; `docs/brainstorms/` — requirements
 - `docs/solutions/` — durable learnings: **check before solving, write after solving** (category folders, YAML frontmatter for searching)
 - `docs/handoffs/` — session hand-overs: **an agent starting without memory first reads the newest hand-over it can find: the one it was given, any its worktree holds (uncommitted, or committed on its branch), and those on `origin/main`** (it names the goal, the in-flight branch and the next step), then checks it against git, which wins over it
