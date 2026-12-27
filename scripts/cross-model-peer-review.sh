@@ -581,8 +581,8 @@ fi
 echo "$verdict"
 # The verdict carries the reviewer's worst severity: guessing one from prose
 # failed open and closed. A finding that opens with a P0 or P1 still overrules a
-# P2 verdict, because a review that contradicts itself must not pass.
-if [ "$verdict" = 'VERDICT:FINDINGS[P2]' ] && grep -aqE '^[^[:alpha:]]*\[P[01]\]' "$OUT"; then
+# milder verdict, because a review that contradicts itself must not pass.
+if grep -aqE '^[^[:alpha:]]*\[P[01]\]' "$OUT"; then
   verdict='VERDICT:FINDINGS'
 fi
 case "$verdict" in

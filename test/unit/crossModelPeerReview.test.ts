@@ -191,9 +191,11 @@ const verdictFor = (worst: Severity): string => `VERDICT: FINDINGS [${worst}]`;
 const reviewWithWorstFinding = (worst: Severity): string =>
   `SAW-DIFF: @@SENTINEL@@\n\n[${worst}] save.ts - an edit made during a save is lost.\n\n${verdictFor(worst)}`;
 
-/** A review whose closing verdict rates its worst finding a P2, whatever it lists above that. */
-const reviewClosingWithP2 = (...findings: string[]): string =>
-  ['SAW-DIFF: @@SENTINEL@@', ...findings, verdictFor('P2')].join('\n\n');
+const NO_FINDINGS_VERDICT = 'VERDICT: CLEAN';
+
+/** A review that closes with this verdict, whatever it lists above that. */
+const reviewClosingWith = (verdict: string, ...findings: string[]): string =>
+  ['SAW-DIFF: @@SENTINEL@@', ...findings, verdict].join('\n\n');
 
 const REVIEW_WITH_UNRATED_FINDINGS = 'SAW-DIFF: @@SENTINEL@@\n\nsort.ts - equal dates swap places.\n\nVERDICT: FINDINGS';
 
@@ -648,8 +650,9 @@ describe('cross-model peer review wrapper', () => {
       ['its worst finding is a P0', reviewWithWorstFinding('P0')],
       ['its worst finding is a P1', reviewWithWorstFinding('P1')],
       ['the reviewer gave its findings no severity', REVIEW_WITH_UNRATED_FINDINGS],
-      ['the review lists a P0 but closes with a P2', reviewClosingWithP2('[P0] save.ts - the file is emptied.', '[P2] label.ts - a typo.')],
-      ['the review lists a P1 as a list item but closes with a P2', reviewClosingWithP2('1. **[P1]** save.ts - an edit is lost.\n2. **[P2]** label.ts - a typo.')],
+      ['the review lists a P0 but closes with a P2', reviewClosingWith(verdictFor('P2'), '[P0] save.ts - the file is emptied.', '[P2] label.ts - a typo.')],
+      ['the review lists a P1 as a list item but closes with a P2', reviewClosingWith(verdictFor('P2'), '1. **[P1]** save.ts - an edit is lost.\n2. **[P2]** label.ts - a typo.')],
+      ['the review lists a P1 but closes without findings', reviewClosingWith(NO_FINDINGS_VERDICT, '[P1] save.ts - an edit is lost.')],
     ])('should hold back a change when %s', (_reason, review) => {
       const run = runExpectingRefusal(review, { record: true });
 
@@ -658,7 +661,7 @@ describe('cross-model peer review wrapper', () => {
     });
 
     it('should let a change go ahead when a P2 only mentions a more serious rating', () => {
-      runWrapper(reviewClosingWithP2('[P2] guide.md - it calls a lost edit [P1] in one place and [P2] in another.'), { record: true });
+      runWrapper(reviewClosingWith(verdictFor('P2'), '[P2] guide.md - it calls a lost edit [P1] in one place and [P2] in another.'), { record: true });
 
       expect(reviewReceipt()).toBeDefined();
     });
