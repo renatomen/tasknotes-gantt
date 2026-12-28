@@ -76,7 +76,8 @@ entry points and focused clusters are:
   per-view composition root; it assembles lifecycle and interaction ports while
   focused modules own policies and stateful workflows. Presentation siblings are
   `GanttToolbar`, `MarkerLines`, `BarContent`, `PropertyCell`, and
-  `DependencyTooltip`. Its
+  `DependencyTooltip`; `BarContent` draws the occurrences of recurring tasks and
+  calendar series through `Occurrences`. Its
   viewport-sizing boundary observes SVAR's reactive scale height and delegates
   the host-height calculation to `ganttHeight.ts`.
 - [services/BasesDataAdapter.ts](../../src/bases/services/BasesDataAdapter.ts) —
