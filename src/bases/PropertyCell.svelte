@@ -15,7 +15,7 @@
   import { getContext } from 'svelte';
   import { Component, MarkdownRenderer } from 'obsidian';
   import type { App } from 'obsidian';
-  import type { CellRender } from './cellRender';
+  import type { CellPaletteMark, CellRender } from './cellRender';
   import PaletteMark from './PaletteMark.svelte';
   import type { DrawnIcon } from './paletteIcon';
   import { resolveDateLocale } from './dateLocale';
@@ -44,7 +44,6 @@
     (row?.custom?.cellRenders as Record<string, CellRender> | undefined)?.[column.id as string],
   );
   const paletteMark = $derived(render?.paletteMark);
-  const paletteDrawn = $derived(drawnFromMark(paletteMark));
 
   // Conventional/degrade text: the formatted typed value. Used for text-mode
   // cells, and as the graceful fallback for a markdown cell when `app` is absent
@@ -111,8 +110,7 @@
     };
   });
 
-  function drawnFromMark(mark: CellRender['paletteMark']): DrawnIcon | null {
-    if (!mark) return null;
+  function drawnFromMark(mark: CellPaletteMark): DrawnIcon {
     if (mark.kind === 'configured') return { kind: 'configured', iconName: mark.iconName };
     return { kind: 'glyph', glyph: mark.glyph };
   }
@@ -212,8 +210,8 @@
 
 {#if useMarkdown}
   <span class="og-md-cell" title={fallbackText}>
-    {#if paletteMark && paletteDrawn}
-      <PaletteMark drawn={paletteDrawn} color={paletteMark.color} onChip={false} />
+    {#if paletteMark}
+      <PaletteMark drawn={drawnFromMark(paletteMark)} color={paletteMark.color} onChip={false} />
     {/if}
     <span class="og-grid-cell og-grid-cell--md" class:og-cell-editable={isEditable} bind:this={el}
     ></span>
@@ -226,8 +224,8 @@
     class:og-cell-editable={isEditable}
     title={displayText}
   >
-    {#if paletteMark && paletteDrawn}
-      <PaletteMark drawn={paletteDrawn} color={paletteMark.color} onChip={false} />
+    {#if paletteMark}
+      <PaletteMark drawn={drawnFromMark(paletteMark)} color={paletteMark.color} onChip={false} />
       <span class="og-grid-cell-text">{displayText}</span>
     {:else}
       {displayText}
