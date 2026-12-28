@@ -3257,10 +3257,16 @@ with the corner of the bar, or check it once in real Obsidian.
   the same pull request (a P2). To fix it, compare in a browser spec where each piece
   starts and ends within its bar.
 
-### P3 — The specs for the "Collapse all" button do not see under which parent a task's row stands (2026-12-28)
+### P3 — The specs for the "Collapse all" button do not look at the task list (2026-12-28)
 
-`test/specs/helpers/taskTreeDriver.ts` reads a subtask's parent from the id of its bar. If
-`src/bases/ganttSync.ts` put a subtask's row under another parent and kept the id, the
-specs would still pass. Found by the cross-model review of the pull request that added
-them (a P2). To fix it, read the parent from the rows of the task list, for example from
-their order and indent.
+`test/specs/helpers/taskTreeDriver.ts` reads which tasks show, and a subtask's parent,
+from the bars on the timeline. Two mistakes in the task list next to it would go
+unnoticed. Both were found by the cross-model review of the pull request that added the
+specs (two P2s):
+
+- The rows of the subtasks stay in the list after "Collapse all", or the arrows of their
+  parents still point down.
+- `src/bases/ganttSync.ts` puts a subtask's row under another parent and keeps its id.
+
+To fix both, read the tasks and their parents from the rows of the list, for example from
+their order and indent, and check that they agree with the bars.
