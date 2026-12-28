@@ -8,6 +8,7 @@
   import { describeFullScreenButton } from './fullScreenButton';
   import DependencyTooltip from './DependencyTooltip.svelte';
   import GanttToolbar from './GanttToolbar.svelte';
+  import MarkerLines from './MarkerLines.svelte';
   import { Notice, Scope, TFile } from 'obsidian';
   import { GANTT_DATE_STATUS_FILL_COLOR } from './visualSemantics';
   import { get } from 'svelte/store';
@@ -473,16 +474,6 @@
     }
   }
 
-  /** Host the overlay inside SVAR's own content area so it scrolls with it. */
-  function hostInChartArea(node: Element): (() => void) | undefined {
-    const area = rootEl?.querySelector('.wx-area');
-    if (!area || node.parentElement === area) return undefined;
-    const origin = node.parentElement;
-    area.appendChild(node);
-    return () => {
-      if (origin && node.parentElement === area) origin.appendChild(node);
-    };
-  }
   const taskNotesPresent = $derived($data.taskNotesPresent);
   // Toolbar visibility is store-driven (FIX A): reading it from the reactive
   // data — like showDateIndicators — makes the `tngantt_showToolbar` option a
@@ -2332,24 +2323,7 @@
     {/if}
   {/each}
 
-  <!-- Marker overlay: date-anchored vertical lines (calendar markers + the
-       generated today line), reparented into SVAR's own chart content area so
-       they scroll with it and survive every zoom level. -->
-  {#if markerEntries.length > 0}
-    <div class="og-marker-overlay" {@attach hostInChartArea}>
-      {#each markerEntries as entry (entry.id)}
-        <div
-          class="og-marker"
-          class:og-marker-today={entry.isToday}
-          style="left:{entry.xFraction * 100}%; --og-marker-color:{entry.color};"
-          title={entry.title}
-          data-og-marker={entry.isToday ? 'today' : entry.label}
-        >
-          <span class="og-marker-label" style="top:{entry.stackIndex * 26}px">{entry.label}</span>
-        </div>
-      {/each}
-    </div>
-  {/if}
+  <MarkerLines entries={markerEntries} ganttRoot={rootEl} />
 
   <div class="gtcell" bind:this={chartHostEl}>
     <div

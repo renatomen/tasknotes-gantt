@@ -3323,3 +3323,12 @@ specs (two P2s):
 
 To fix both, read the tasks and their parents from the rows of the list, for example from
 their order and indent, and check that they agree with the bars.
+
+### P3 — The specs for the notices above the chart would pass if a notice were transparent (2026-12-28)
+
+`test/probe/ganttNoticesDriver.ts` checks that every notice has words, takes up room and
+stands above the chart. A notice with `opacity: 0` does all of that, and nobody can read
+it. Found by the final review of the pull request that added the specs (a P2).
+
+To fix it, let the driver also ask the browser whether each notice can be seen, with
+`checkVisibility({ opacityProperty: true, visibilityProperty: true })`.

@@ -75,7 +75,8 @@ entry points and focused clusters are:
 - [GanttContainer.svelte](../../src/bases/GanttContainer.svelte) — the SVAR Gantt
   per-view composition root; it assembles lifecycle and interaction ports while
   focused modules own policies and stateful workflows. Presentation siblings are
-  `GanttToolbar`, `BarContent`, `PropertyCell`, and `DependencyTooltip`. Its
+  `GanttToolbar`, `MarkerLines`, `BarContent`, `PropertyCell`, and
+  `DependencyTooltip`. Its
   viewport-sizing boundary observes SVAR's reactive scale height and delegates
   the host-height calculation to `ganttHeight.ts`.
 - [services/BasesDataAdapter.ts](../../src/bases/services/BasesDataAdapter.ts) —
