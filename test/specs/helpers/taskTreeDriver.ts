@@ -103,8 +103,15 @@ async function waitForTasks(tasks: readonly TaskNote[], timeout: number): Promis
   );
 }
 
+/** The ids of the bars a user can see. */
 const readBarIds = (): Promise<string[]> =>
-  browser.execute((bar) => Array.from(document.querySelectorAll<HTMLElement>(bar), (el) => el.dataset.id ?? ""), BAR);
+  browser.execute(
+    (bar) =>
+      Array.from(document.querySelectorAll<HTMLElement>(bar))
+        .filter((el) => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))
+        .map((el) => el.dataset.id ?? ""),
+    BAR,
+  );
 
 /** A bar's id names its note and then the note's parents: ":Trial run.md#parent-Test.md" is "Test > Trial run". */
 function placeInTree(barId: string): string {
