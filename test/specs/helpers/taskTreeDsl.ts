@@ -13,7 +13,7 @@ export interface GanttOfTasks {
 }
 
 export async function openGanttWith({ subtasks }: { subtasks: boolean }): Promise<GanttOfTasks> {
-  // Collapsing leaves these five. With three or fewer, the Gantt is so short that another button covers the offer to expand.
+  // Collapsing leaves these five. With only two or three, the Gantt is so short that another button covers the offer to expand.
   const topTasks = ["Build", "Test", "Review", "Release", "Handover"].map((name) => ({ name }));
   const tasks = subtasks
     ? [...topTasks, { name: "Foundations", parent: "Build" }, { name: "Trial run", parent: "Test" }]
