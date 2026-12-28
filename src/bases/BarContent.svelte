@@ -103,9 +103,8 @@
   }
 
   /**
-   * Conditional {@link markBarSplit}: an occupancy ENVELOPE goes transparent so
-   * only its pieces paint (the plain scheduled→due bar is suppressed); with the
-   * family off the host bar keeps its fill and the recorded pieces overlay it.
+   * Conditional {@link markBarSplit}: a bar that does not show its plain bar goes
+   * transparent, so only its parts paint; under an overlay it keeps its fill.
    */
   function markBarSplitWhen(enabled: boolean) {
     return (node: Element): (() => void) | undefined =>
