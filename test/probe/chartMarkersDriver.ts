@@ -132,6 +132,7 @@ const nameOf = (line: HTMLElement): string => find(NAME, line).innerText.trim();
 function findLine(name: string): HTMLElement {
   const named = findLines().filter((line) => nameOf(line) === name);
   expect(named, `one marker line should be named "${name}"`).toHaveLength(1);
+  expectReadableName(named[0]);
   return named[0];
 }
 
@@ -183,6 +184,7 @@ function expectReadableName(line: HTMLElement): void {
     written.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
     `the user should see "${name}"`,
   ).toBe(true);
+  expect(backgroundColor, `"${name}" should have a colour behind it`).not.toBe(INVISIBLE);
   expect([INVISIBLE, backgroundColor], `"${name}" should stand out from the colour behind it`).not.toContain(color);
   expect(boxOf(written).bottom, `"${name}" should not be cut off at the end of its line`).toBeLessThanOrEqual(
     boxOf(line).bottom,
