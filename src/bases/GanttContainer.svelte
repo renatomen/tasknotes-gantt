@@ -5,6 +5,7 @@
   // theme around the chart (plan 002 U2) so the theme applies completely.
   import { Gantt, Tooltip, Willow, WillowDark, defaultTaskTypes, type IApi } from '@svar-ui/svelte-gantt';
   import { createMaximizeController, type MaximizeController } from './maximizeController';
+  import { describeFullScreenButton } from './fullScreenButton';
   import DependencyTooltip from './DependencyTooltip.svelte';
   import GanttToolbar from './GanttToolbar.svelte';
   import { Notice, Scope, TFile } from 'obsidian';
@@ -1182,6 +1183,7 @@
   // The state machine (toggle + Esc-to-exit + teardown) is the injectable
   // `createMaximizeController` (unit-tested); this component owns only the DOM.
   let isMaximized = $state(false);
+  const fullScreenButton = $derived(describeFullScreenButton({ inFullScreen: isMaximized }));
   let maximizeController: MaximizeController | undefined;
   // The node we promoted to `document.body` while maximized, plus where it sat
   // before, so exit/teardown restores it exactly. We capture the node itself (not
@@ -2521,11 +2523,11 @@
   <button
     class="og-fullscreen-toggle"
     onclick={toggle}
-    aria-label={inFull ? 'Exit full screen' : 'Full screen'}
-    title={inFull ? 'Exit full screen' : 'Full screen'}
+    aria-label={fullScreenButton.label}
+    title={fullScreenButton.label}
     aria-pressed={inFull}
   >
-    <span class="og-fullscreen-icon" use:lucideIcon={inFull ? 'minimize' : 'maximize'}></span>
+    <span class="og-fullscreen-icon" use:lucideIcon={fullScreenButton.icon}></span>
   </button>
 {/snippet}
 
