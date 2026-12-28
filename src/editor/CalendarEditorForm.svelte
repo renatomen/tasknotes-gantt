@@ -18,7 +18,7 @@
     type EditorFormState,
   } from './calendarEditorState';
   import type { FrontmatterValue } from './frontmatterEdit';
-  import { parseCalendarFrontmatter } from '../controller/calendar/schema';
+  import { parseCalendar } from '../controller/calendar/schema';
   import { yearLayoutFor } from './yearGridLayout';
   import YearGrid from './YearGrid.svelte';
   import { weekLayoutFor } from './weekPreviewLayout';
@@ -125,7 +125,7 @@
   ] as const;
   let activeTab = $state<(typeof TABS)[number]['id']>('edit');
   let previewYear = $state(new Date().getFullYear());
-  const definition = $derived(parseCalendarFrontmatter(frontmatterFromForm(form)));
+  const definition = $derived(parseCalendar(frontmatterFromForm(form)));
   function stepYear(delta: number): void {
     previewYear += delta;
   }

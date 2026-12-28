@@ -9,7 +9,7 @@
 
 import type {
   CalendarDefinition,
-  ParsedCalendarNote,
+  ParsedCalendar,
 } from '../controller/calendar/schema';
 import { addDaysIso } from '../controller/calendar/schema';
 import { validatePattern, type EvaluationWindow } from '../controller/calendar/patternWindow';
@@ -73,15 +73,14 @@ const STRIP_ANCHOR = '2026-01-05';
 const EMPTY_WINDOW: EvaluationWindow = { startDate: STRIP_ANCHOR, endDateExclusive: STRIP_ANCHOR };
 
 /**
- * The strip layout for a parsed note: a strip for a calendar, a flagged layout
- * carrying the reasons for an invalid definition, or null for a set.
+ * The strip layout for a single calendar: its strip, or a flagged layout
+ * carrying the reasons when its definition is invalid.
  */
-export function ganttStripLayoutFor(note: ParsedCalendarNote | null): GanttStripLayout | null {
-  if (note === null || note.kind === 'calendar-set') return null;
-  if (note.kind === 'invalid') {
-    return { cells: [], markers: [], window: EMPTY_WINDOW, invalid: note.reasons.join('; '), labelStackDepth: 0 };
+export function ganttStripLayoutFor(calendar: ParsedCalendar): GanttStripLayout {
+  if (calendar.kind === 'invalid') {
+    return { cells: [], markers: [], window: EMPTY_WINDOW, invalid: calendar.reasons.join('; '), labelStackDepth: 0 };
   }
-  return buildGanttStrip(note);
+  return buildGanttStrip(calendar);
 }
 
 export function buildGanttStrip(definition: CalendarDefinition): GanttStripLayout {

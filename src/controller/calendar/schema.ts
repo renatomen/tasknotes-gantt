@@ -67,7 +67,10 @@ export interface InvalidDefinition {
   reasons: string[];
 }
 
-export type ParsedCalendarNote = CalendarDefinition | CalendarSetDefinition | InvalidDefinition;
+/** What a single calendar's note says: its definition, or why it can't be read. */
+export type ParsedCalendar = CalendarDefinition | InvalidDefinition;
+
+export type ParsedCalendarNote = ParsedCalendar | CalendarSetDefinition;
 
 const CALENDAR_MARKER = 'calendar';
 const CALENDAR_SET_MARKER = 'calendar-set';
@@ -94,7 +97,8 @@ export function parseCalendarFrontmatter(frontmatter: unknown): ParsedCalendarNo
   return marker === 'calendar' ? parseCalendar(source) : parseCalendarSet(source);
 }
 
-function parseCalendar(source: Record<string, unknown>): CalendarDefinition | InvalidDefinition {
+/** Reads frontmatter already known to be a single calendar's; its marker is not checked. */
+export function parseCalendar(source: Record<string, unknown>): ParsedCalendar {
   const reasons: string[] = [];
   const diagnostics: CalendarDiagnostic[] = [];
 

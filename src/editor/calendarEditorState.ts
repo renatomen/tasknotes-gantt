@@ -102,8 +102,8 @@ export function changedFrontmatter(
 
 /**
  * The full frontmatter object the form currently represents — the same shape a
- * save would write. Feeding it back through `parseCalendarFrontmatter` gives the
- * live definition the preview tabs render, so a preview parses exactly as the
+ * save would write. For a calendar, feeding it back through `parseCalendar` gives
+ * the live definition the preview tabs render, so a preview parses exactly as the
  * chart does, reflecting unsaved edits without touching the note.
  */
 export function frontmatterFromForm(form: EditorFormState): Record<string, unknown> {

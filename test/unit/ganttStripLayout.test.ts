@@ -240,29 +240,13 @@ describe('buildGanttStripUnion', () => {
 
 describe('ganttStripLayoutFor', () => {
   it('builds a strip for a calendar', () => {
-    expect(ganttStripLayoutFor(base())?.cells.length).toBeGreaterThan(0);
-  });
-
-  it('returns null for a set', () => {
-    expect(
-      ganttStripLayoutFor({
-        kind: 'calendar-set',
-        description: undefined,
-        color: undefined,
-        members: [],
-        diagnostics: [],
-      }),
-    ).toBeNull();
+    expect(ganttStripLayoutFor(base()).cells.length).toBeGreaterThan(0);
   });
 
   it('surfaces an invalid definition as a flagged layout', () => {
     const layout = ganttStripLayoutFor({ kind: 'invalid', reasons: ['missing FREQ'] });
-    expect(layout?.invalid).toBe('missing FREQ');
-    expect(layout?.cells).toHaveLength(0);
-  });
-
-  it('returns null for a non-calendar note', () => {
-    expect(ganttStripLayoutFor(null)).toBeNull();
+    expect(layout.invalid).toBe('missing FREQ');
+    expect(layout.cells).toHaveLength(0);
   });
 });
 
