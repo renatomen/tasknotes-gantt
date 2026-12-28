@@ -122,7 +122,7 @@
     type RowVisibilitySource,
   } from './rowVisibility';
   import type { SourceSwitcherState } from './sourceSwitcher';
-  import { listGanttNotices } from './ganttNotices';
+  import { listGanttNotices, type GanttNotice } from './ganttNotices';
   import { buildRetainedAncestorNotice } from './retainedAncestorNotice';
   import { spanDaysToMinutes, inclusiveDaySpan, minutesToSpanDays } from '../controller/durationConversion';
   import { endFromExclusiveBoundary } from '../controller/datePolicy';
@@ -836,7 +836,14 @@
   // remaining surface SVAR's own `readonly` does not cover (drag/resize persist).
   const readOnly = $derived(!capabilities.write);
 
-  const notices = $derived(listGanttNotices({ readOnly, taskNotesPresent }));
+  const notices = $derived(
+    listGanttNotices({
+      readOnly,
+      taskNotesPresent,
+      aboutCalendars: calendarNotice,
+      openCalendarPicker: onOpenCalendarPicker,
+    }),
+  );
 
   // ── SVAR store seeding + targeted diff-sync (Bug B) ─────────────────────────
   // SVAR re-initialises its store whenever the `tasks` / `links` / `taskTypes` /
@@ -2303,12 +2310,24 @@
   </div>
 </div>
 
+{#snippet noticeContent({ icon, text }: GanttNotice)}
+  <span class="og-readonly-icon" use:lucideIcon={icon}></span>
+  <span class="og-readonly-text">{text}</span>
+{/snippet}
+
 {#snippet chartBody()}
   {#each notices as notice (notice.id)}
-    <div class="og-readonly-banner" role="status">
-      <span class="og-readonly-icon" use:lucideIcon={notice.icon}></span>
-      <span class="og-readonly-text">{notice.text}</span>
-    </div>
+    {#if notice.onPress}
+      <button
+        type="button"
+        class="og-readonly-banner og-calendar-banner"
+        onclick={() => notice.onPress?.()}
+      >
+        {@render noticeContent(notice)}
+      </button>
+    {:else}
+      <div class="og-readonly-banner" role="status">{@render noticeContent(notice)}</div>
+    {/if}
   {/each}
 
   <!-- Marker overlay: date-anchored vertical lines (calendar markers + the
@@ -2328,20 +2347,6 @@
         </div>
       {/each}
     </div>
-  {/if}
-
-  <!-- Calendar-status banner: multi-calendar display, conflicts, invalid
-       calendar notes, unresolved selection links. A button, not a passive
-       status line — it is the picker's in-view shortcut. -->
-  {#if calendarNotice && onOpenCalendarPicker}
-    <button
-      type="button"
-      class="og-readonly-banner og-calendar-banner"
-      onclick={() => onOpenCalendarPicker?.()}
-    >
-      <span class="og-readonly-icon" use:lucideIcon={'calendar-days'}></span>
-      <span class="og-readonly-text">{calendarNotice} — click to manage</span>
-    </button>
   {/if}
 
   <!-- Invalid date-mapping notice (U4/R-C): a configured start/end property
