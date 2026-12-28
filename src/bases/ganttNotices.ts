@@ -18,7 +18,7 @@ export interface GanttNoticeFacts {
   taskNotesPresent: boolean | undefined;
   aboutCalendars: string | null;
   openCalendarPicker: (() => void) | undefined;
-  /** Set when a configured start or end property cannot hold a date, so that another one is used. */
+  /** Set when a configured start or end property is not a TaskNotes date field, so that another one is used. */
   aboutDateMapping: string | undefined;
   /** Set when parents that a date filter hides stay in view, because a subtask of theirs has dates. */
   aboutKeptParents: string | undefined;
