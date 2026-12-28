@@ -433,9 +433,12 @@ export async function repeatMonthlyOn(day: number): Promise<void> {
 
 /** The working days the note says, by name, or its own words when they have no name here. */
 export function readSavedPattern(): string {
-  const saved = String(note.pattern);
-  const named = Object.entries(PATTERNS).find(([, pattern]) => pattern === saved);
-  return named?.[0] ?? saved;
+  const { pattern, pattern_start } = note;
+  const named = (Object.keys(PATTERNS) as WorkingDays[]).find((workingDays) => {
+    const calendar = calendarNote(workingDays);
+    return calendar.pattern === pattern && calendar.pattern_start === pattern_start;
+  });
+  return named ?? JSON.stringify({ pattern, pattern_start });
 }
 
 const saveButton = (): Locator => page.getByRole('button', { name: /^(Save|Saving…)$/ });
