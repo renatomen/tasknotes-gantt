@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { describeBarBody, labelLimitOf } from '../../src/bases/barBody';
+import { asPercent, describeBarBody, labelLimitOf } from '../../src/bases/barBody';
 import type { ScaleSnapshot } from '../../src/render/segmentLayout';
 
 const MS_PER_DAY = 86_400_000;
@@ -146,5 +146,11 @@ describe('labelLimitOf', () => {
 
   it('should not limit the name of an ordinary task', () => {
     expect(labelLimitOf(bodyOf({}), 400)).toBeNull();
+  });
+});
+
+describe('asPercent', () => {
+  it('should place a part of a bar to a ten-thousandth of a percent', () => {
+    expect(asPercent(1 / 3)).toBe('33.3333%');
   });
 });

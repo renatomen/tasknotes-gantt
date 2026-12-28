@@ -94,3 +94,6 @@ export function labelLimitOf(body: BarBody, barWidthPx: number): number | null {
   const first = body.pieces.find(({ width, overrun }) => overrun && fitsOverrunSquare(width, barWidthPx));
   return first ? first.left + first.width : null;
 }
+
+/** A fraction of the bar as a CSS length, so the parts follow the bar when it is resized. */
+export const asPercent = (fraction: number): string => `${(fraction * 100).toFixed(4)}%`;
