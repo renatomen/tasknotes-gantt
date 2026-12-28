@@ -266,9 +266,9 @@ describe('monthColumns', () => {
 
   it('lists the months in order, each in a later column than the last', () => {
     const cols = monthColumns(buildYearGrid(base(), 2026));
-    const columns = cols.map((c) => c.column);
+    const notAfterTheLast = cols.slice(1).filter((col, i) => !(col.column > cols[i].column));
     expect(cols.map((c) => c.month)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    expect(columns).toEqual([...new Set(columns)].sort((a, b) => a - b));
+    expect(notAfterTheLast).toEqual([]);
   });
 });
 

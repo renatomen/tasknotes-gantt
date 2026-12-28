@@ -5,7 +5,7 @@ import {
   ganttStripLayoutFor,
 } from '../../src/editor/ganttStripLayout';
 import { collectShadedDates } from '../../src/bases/calendarShading';
-import { addDaysIso, type CalendarDefinition } from '../../src/controller/calendar/schema';
+import type { CalendarDefinition } from '../../src/controller/calendar/schema';
 
 const base = (over: Partial<CalendarDefinition> = {}): CalendarDefinition => ({
   kind: 'calendar',
@@ -45,9 +45,11 @@ describe('buildGanttStrip', () => {
 
   it('emits one cell per day across the window', () => {
     const { cells, window } = buildGanttStrip(base());
-    const dates = cells.map((c) => c.date);
-    expect(dates[0]).toBe(window.startDate);
-    expect(dates.map((date) => addDaysIso(date, 1))).toEqual([...dates.slice(1), window.endDateExclusive]);
+    const fourteenWeeks = Array.from({ length: 98 }, (_, day) =>
+      new Date(Date.UTC(2026, 0, 5 + day)).toISOString().slice(0, 10),
+    );
+    expect(window).toEqual({ startDate: '2026-01-05', endDateExclusive: '2026-04-13' });
+    expect(cells.map((c) => c.date)).toEqual(fourteenWeeks);
   });
 
   it('places a named marker where its day starts, as a fraction of the strip', () => {
