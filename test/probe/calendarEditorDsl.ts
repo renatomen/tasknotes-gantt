@@ -42,6 +42,15 @@ export interface WorkingHoursInEditor extends ListInEditor {
   saved(): string[];
 }
 
+/** The timezone of the open calendar, such as "Pacific/Auckland". */
+export interface TimezoneInEditor {
+  change(timezone: string): Promise<void>;
+  /** How far the editor says the timezone is from UTC right now, such as "UTC+12:00". */
+  offset(): string | undefined;
+  /** The timezone in the calendar's note, as of the last save. */
+  saved(): unknown;
+}
+
 /** The calendars in the open set, by name. */
 export interface MembersInEditor {
   /** Adds a calendar that is in the vault to the set. */
@@ -61,8 +70,12 @@ export interface WorkingPatternInEditor {
   repeatEvery(weeks: number): Promise<void>;
   /** Asks for a pattern that works on one day of each month. */
   repeatMonthlyOn(day: number): Promise<void>;
+  /** Makes a pattern count its weeks from a "YYYY-MM-DD" date. */
+  startOn(date: string): Promise<void>;
   /** The pattern in the calendar's note, as of the last save, such as "every second Monday". */
   saved(): string;
+  /** The date in the calendar's note that the pattern counts from, as of the last save. */
+  savedStart(): unknown;
 }
 
 /** DSL for specs about editing a calendar, or a set of calendars, and previewing it. */
@@ -82,6 +95,7 @@ export interface CalendarEditor {
   readonly events: DaysInEditor;
   readonly workingHours: WorkingHoursInEditor;
   readonly workingPattern: WorkingPatternInEditor;
+  readonly timezone: TimezoneInEditor;
   /** Whether the editor offers a save, by its button and to the view around it. */
   canBeSaved(): Promise<boolean>;
   /** Whether the editor warns of edits a user could lose, on screen and to the view around it. */
@@ -141,7 +155,14 @@ const openEditor: CalendarEditor = {
     weekdays: editor.readWorkingWeekdays,
     repeatEvery: editor.repeatEvery,
     repeatMonthlyOn: editor.repeatMonthlyOn,
+    startOn: editor.startPatternOn,
     saved: editor.readSavedPattern,
+    savedStart: editor.readSavedPatternStart,
+  },
+  timezone: {
+    change: editor.changeTimezone,
+    offset: editor.readTimezoneOffset,
+    saved: editor.readSavedTimezone,
   },
   canBeSaved: editor.readCanBeSaved,
   hasUnsavedEdits: editor.readHasUnsavedEdits,
@@ -168,11 +189,21 @@ const openEditor: CalendarEditor = {
   yearShown: editor.readYear,
 };
 
-/** Opens a calendar that works from nine to five, Monday to Friday, unless the spec says otherwise. */
+/** Stops the time for this spec, just before the clocks of Auckland go forward from UTC+12:00. */
+export const stopTimeBeforeSummerTimeInAuckland = editor.stopTimeBeforeSummerTime;
+
+/** Lets the time pass until the clocks of Auckland have gone forward to UTC+13:00. */
+export const startSummerTimeInAuckland = editor.startSummerTime;
+
+/**
+ * Opens a calendar that works from nine to five, Monday to Friday, in no timezone, unless the
+ * spec says otherwise.
+ */
 export async function editCalendar(contents: Partial<CalendarContents> = {}): Promise<CalendarEditor> {
   await editor.openCalendar({
     workingDays: 'Monday to Friday',
     workingHours: ['09:00-17:00'],
+    timezone: '',
     nonWorkingDays: [],
     events: [],
     ...contents,

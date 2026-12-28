@@ -1,5 +1,6 @@
 /* global getComputedStyle, OffscreenCanvas, Element, HTMLInputElement, DOMRect */
-import { expect } from 'vitest';
+import { tick } from 'svelte';
+import { expect, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import CalendarEditorForm from '../../src/editor/CalendarEditorForm.svelte';
@@ -185,12 +186,14 @@ async function openNote(
 export interface CalendarContents extends Readonly<Record<DatedList, readonly DatedEntry[]>> {
   workingDays: WorkingDays;
   workingHours: readonly string[];
+  timezone: string;
 }
 
 export async function openCalendar(calendar: CalendarContents): Promise<void> {
   await openNote({
     ...calendarNote(calendar.workingDays),
     working_hours: calendar.workingHours,
+    timezone: calendar.timezone,
     non_working: calendar.nonWorkingDays.map(toNote),
     events: calendar.events.map(toNote),
   });
@@ -503,6 +506,45 @@ export function readSavedPattern(): string {
     return calendar.pattern === pattern && calendar.pattern_start === pattern_start;
   });
   return named ?? JSON.stringify({ pattern, pattern_start });
+}
+
+export async function startPatternOn(date: string): Promise<void> {
+  await fillIn(page.getByLabelText('Anchor date'), date);
+}
+
+export const readSavedPatternStart = (): unknown => note.pattern_start;
+
+const timezoneField = (): Locator => page.getByPlaceholder('Search a timezone');
+
+export const changeTimezone = (timezone: string): Promise<void> => fillIn(timezoneField(), timezone);
+
+export const readSavedTimezone = (): unknown => note.timezone;
+
+/** Undefined when the user sees no offset. */
+export function readTimezoneOffset(): string | undefined {
+  const hint = timezoneField().element().closest('.og-cal-field')!.querySelector('.og-cal-hint');
+  expect(hint !== null && isSeen(hint), 'the timezone should have a hint').toBe(true);
+  return /Currently (\S+)/.exec((hint as HTMLElement).innerText)?.[1];
+}
+
+const SUMMER_TIME_IN_AUCKLAND = new Date('2026-09-26T14:00:00Z');
+const ONE_MINUTE = 60_000;
+
+/** The editor reads the time from the browser, so the browser's clock and its repeating timers stop. */
+export function stopTimeBeforeSummerTime(): void {
+  vi.useFakeTimers({
+    now: SUMMER_TIME_IN_AUCKLAND.getTime() - ONE_MINUTE,
+    toFake: ['Date', 'setInterval', 'clearInterval'],
+  });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
+export async function startSummerTime(): Promise<void> {
+  vi.advanceTimersByTime(ONE_MINUTE);
+  expect(new Date(), 'the clocks should have just gone forward').toEqual(SUMMER_TIME_IN_AUCKLAND);
+  await tick();
 }
 
 const saveButton = (): Locator => page.getByRole('button', { name: /^(Save|Saving…)$/ });

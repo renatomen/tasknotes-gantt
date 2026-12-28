@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import { editCalendar } from './calendarEditorDsl';
+import {
+  editCalendar,
+  startSummerTimeInAuckland,
+  stopTimeBeforeSummerTimeInAuckland,
+} from './calendarEditorDsl';
 
 describe('The working schedule in the calendar editor', () => {
   test('working hours added to a calendar should be saved after the others', async () => {
@@ -20,5 +24,65 @@ describe('The working schedule in the calendar editor', () => {
     await editor.save();
 
     expect(editor.workingHours.saved()).toEqual(['08:00-10:00', '14:00-17:00']);
+  });
+
+  test('a pattern of every second week should be saved with the week it starts in', async () => {
+    const editor = await editCalendar({ workingDays: 'every second Monday' });
+
+    await editor.workingPattern.startOn('2026-03-02');
+    await editor.save();
+
+    expect(editor.workingPattern.savedStart()).toBe('2026-03-02');
+  });
+
+  test('a timezone given to a calendar should be saved', async () => {
+    const editor = await editCalendar();
+
+    await editor.timezone.change('Asia/Tokyo');
+    await editor.save();
+
+    expect(editor.timezone.saved()).toBe('Asia/Tokyo');
+  });
+
+  test('a timezone given to a calendar should show its offset', async () => {
+    const editor = await editCalendar();
+
+    await editor.timezone.change('Asia/Tokyo');
+
+    expect(editor.timezone.offset()).toBe('UTC+09:00');
+  });
+
+  test('a calendar without a timezone should show no offset', async () => {
+    const editor = await editCalendar({ timezone: '' });
+
+    expect(editor.timezone.offset()).toBeUndefined();
+  });
+
+  test('the offset of a timezone should be the one before summer time until that starts', async () => {
+    stopTimeBeforeSummerTimeInAuckland();
+
+    const editor = await editCalendar({ timezone: 'Pacific/Auckland' });
+
+    expect(editor.timezone.offset()).toBe('UTC+12:00');
+  });
+
+  test('the offset of a timezone should change when summer time starts', async () => {
+    stopTimeBeforeSummerTimeInAuckland();
+    const editor = await editCalendar({ timezone: 'Pacific/Auckland' });
+
+    await startSummerTimeInAuckland();
+
+    expect(editor.timezone.offset()).toBe('UTC+13:00');
+  });
+
+  test('the offset of a timezone should follow summer time that started during a preview', async () => {
+    stopTimeBeforeSummerTimeInAuckland();
+    const editor = await editCalendar({ timezone: 'Pacific/Auckland' });
+
+    await editor.preview('week');
+    await startSummerTimeInAuckland();
+    await editor.returnToForm();
+
+    expect(editor.timezone.offset()).toBe('UTC+13:00');
   });
 });
