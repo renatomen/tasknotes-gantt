@@ -64,6 +64,35 @@ check should pair the smallest height with stacked banners and confirm the
 last row can still be scrolled into view.
 Cover it with an e2e check written and reviewed with the ATDD skills.
 
+### P2 — On a chart of four rows or fewer, the floating buttons cover each other (2026-12-28)
+
+The buttons at the bottom right (focus, collapse or expand all, zoom) grow upwards from the
+bottom of the chart. The full-screen and legend buttons hang from its top. A short chart has
+no room for both, so the upper ones lie on top and take the clicks. With a two-line time
+scale and at least one task with subtasks, measured in Obsidian on main (db9121e4):
+
+| Rows shown | Buttons that cannot be clicked at their centre |
+| --- | --- |
+| 1 | Focus on task, Zoom in |
+| 2 | Collapse or Expand all, Zoom in |
+| 3 | Focus on task, Collapse or Expand all |
+| 4 | Focus on task |
+| 5 or more | none |
+
+To see it, open a Gantt on two tasks that have one subtask each and press "Collapse all".
+Two rows are left, and "Expand all" is under the full-screen button. The arrows next to the
+tasks still expand them.
+
+This is why no spec presses "Expand all": with the four tasks in
+`test/specs/helpers/taskTreeDsl.ts`, the press fails with "element click intercepted". A
+handler that does nothing on "Expand all" would therefore go unnoticed (a P2 of the
+cross-model review of the pull request that added the specs). The unit specs do check which
+tasks a press should leave collapsed.
+
+To fix it, give the two groups of buttons places that cannot overlap at any height
+(`src/bases/GanttContainer.css`), start from a failing spec that presses "Expand all" on two
+rows, and check every height that the entry above names.
+
 ### P2 — The Gantt has no way to jump to today (2026-12-10)
 
 The maintainer asked on 2026-12-10 for an easy way to bring today into view.
@@ -3239,7 +3268,7 @@ cross-model review of the pull request that added the spec (a P2).
 To fix it, load the chart's stylesheet in the legend's specs and compare the dot's place
 with the corner of the bar, or check it once in real Obsidian.
 
-### P3 — Two details of the legend that no test measures (2026-12-28)
+### P3 — Three details of the legend that no test measures (2026-12-28)
 
 - **Where the estimate's sample bar ends.** Tests read only the variable
   `--og-legend-estimate-end-inset`. If the style rule in `src/bases/LegendSample.svelte`
@@ -3250,3 +3279,23 @@ with the corner of the bar, or check it once in real Obsidian.
   reads the text that is laid out, so words made transparent would pass. Found by the
   cross-model review of the same pull request (a P2). To fix it, also check that the
   words are visible.
+- **Where the pieces of a split bar are drawn.** `test/unit/legendSampleDetails.test.ts`
+  checks the start and width that `legendCatalog.ts` gives each piece, not what is drawn.
+  Without `left:` in the pieces' style in `src/bases/LegendSample.svelte`, the pieces
+  would lie on top of each other and every test would pass. Found by the final review of
+  the same pull request (a P2). To fix it, compare in a browser spec where each piece
+  starts and ends within its bar.
+
+### P3 — The specs for the "Collapse all" button do not look at the task list (2026-12-28)
+
+`test/specs/helpers/taskTreeDriver.ts` reads which tasks show, and a subtask's parent,
+from the bars on the timeline. Two mistakes in the task list next to it would go
+unnoticed. Both were found by the cross-model review of the pull request that added the
+specs (two P2s):
+
+- The rows of the subtasks stay in the list after "Collapse all", or the arrows of their
+  parents still point down.
+- `src/bases/ganttSync.ts` puts a subtask's row under another parent and keeps its id.
+
+To fix both, read the tasks and their parents from the rows of the list, for example from
+their order and indent, and check that they agree with the bars.
