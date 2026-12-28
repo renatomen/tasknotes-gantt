@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { describeBarBody } from '../../src/bases/barBody';
+import { describeBarBody, labelLimitOf } from '../../src/bases/barBody';
 import type { ScaleSnapshot } from '../../src/render/segmentLayout';
 
 const MS_PER_DAY = 86_400_000;
@@ -120,5 +120,31 @@ describe('describeBarBody', () => {
     );
 
     expect(showsPlainBar).toBe(true);
+  });
+});
+
+describe('labelLimitOf', () => {
+  /** Two occurrences of one day each that were due later, so each has a mark at its end. */
+  const cutShort = bodyOf({
+    occupancyRuns: [
+      { startDate: '2026-04-07', days: 1, overrunEnd: '2026-04-09' },
+      { startDate: '2026-04-08', days: 1, overrunEnd: '2026-04-09' },
+    ],
+  });
+
+  it('should end the name of a row before the mark of the first occurrence that was cut short', () => {
+    expect(labelLimitOf(cutShort, 400)).toBe(0.5);
+  });
+
+  it('should not limit the name when the occurrences are too narrow for a mark', () => {
+    expect(labelLimitOf(cutShort, 40)).toBeNull();
+  });
+
+  it('should not limit the name when no occurrence was cut short', () => {
+    expect(labelLimitOf(bodyOf({ occupancyRuns: [{ startDate: '2026-04-07', days: 1 }] }), 400)).toBeNull();
+  });
+
+  it('should not limit the name of an ordinary task', () => {
+    expect(labelLimitOf(bodyOf({}), 400)).toBeNull();
   });
 });

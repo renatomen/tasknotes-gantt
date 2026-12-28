@@ -25,7 +25,7 @@
   /* global Element, HTMLElement, Event */
   import type { IInnerApi } from '@svar-ui/svelte-gantt';
   import PaletteMark from './PaletteMark.svelte';
-  import { describeBarBody } from './barBody';
+  import { describeBarBody, labelLimitOf } from './barBody';
   import type { IconSpec } from './barTreatment';
   import { drawnIcon } from './paletteIcon';
   import type { EstimateMeaning } from './viewOptions';
@@ -107,14 +107,7 @@
   const body = $derived(describeBarBody(data, () => (api ? scaleSnapshot(api) : null)));
   const showsPlainBar = $derived(body.showsPlainBar);
 
-  // The first cut end that holds an overrun square: the label stops short of it.
-  const labelLimit = $derived.by(() => {
-    if (body.kind !== 'pieces') return null;
-    const first = body.pieces.find(
-      (piece) => piece.overrun && fitsOverrunSquare(piece.width, data.$w ?? 0),
-    );
-    return first ? first.left + first.width : null;
-  });
+  const labelLimit = $derived(labelLimitOf(body, data.$w ?? 0));
 
   const pct = (fraction: number): string => `${(fraction * 100).toFixed(4)}%`;
 

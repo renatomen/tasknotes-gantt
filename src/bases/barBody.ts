@@ -8,6 +8,7 @@
 import { endFromExclusiveBoundary } from '../controller/datePolicy';
 import {
   canTileSubSpans,
+  fitsOverrunSquare,
   ghostRunSegments,
   occupancyRender,
   segmentPieces,
@@ -85,4 +86,11 @@ function stretchedParts(
     blocked: segments[index]!.blocked,
   }));
   return { kind: 'stretched', pieces };
+}
+
+/** The first cut end that holds an overrun square, as a fraction of the bar: the label stops short of it. */
+export function labelLimitOf(body: BarBody, barWidthPx: number): number | null {
+  if (body.kind !== 'pieces') return null;
+  const first = body.pieces.find(({ width, overrun }) => overrun && fitsOverrunSquare(width, barWidthPx));
+  return first ? first.left + first.width : null;
 }
