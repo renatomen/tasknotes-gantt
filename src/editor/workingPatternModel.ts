@@ -46,6 +46,21 @@ export function defaultPattern(): PatternModel {
   };
 }
 
+/**
+ * The working days after one is added or dropped, in the order of the week, or
+ * null when it is the only one: a weekly pattern needs a working day.
+ */
+export function toggleWorkingDay(
+  weekdays: readonly WeekdayCode[],
+  day: WeekdayCode
+): WeekdayCode[] | null {
+  const isWorking = weekdays.includes(day);
+  const toggled = WEEKDAY_CODES.filter((code) =>
+    code === day ? !isWorking : weekdays.includes(code)
+  );
+  return toggled.length > 0 ? toggled : null;
+}
+
 /** Parse an RRULE into the model, or null when it is not visually representable. */
 export function parsePattern(rule: string): PatternModel | null {
   const parts = parseParts(rule);

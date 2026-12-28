@@ -17,6 +17,7 @@
     defaultPattern,
     formatPattern,
     parsePattern,
+    toggleWorkingDay,
     WEEKDAY_CODES,
     type Frequency,
     type PatternModel,
@@ -75,14 +76,9 @@
   }
 
   function toggleWeekday(code: WeekdayCode): void {
-    const selected = new Set(model.weekdays);
-    if (selected.has(code)) {
-      if (selected.size === 1) return; // keep at least one working day
-      selected.delete(code);
-    } else {
-      selected.add(code);
-    }
-    model.weekdays = WEEKDAY_CODES.filter((c) => selected.has(c));
+    const weekdays = toggleWorkingDay(model.weekdays, code);
+    if (weekdays === null) return; // a commit could reword the rule in the note
+    model.weekdays = weekdays;
     commit();
   }
 
