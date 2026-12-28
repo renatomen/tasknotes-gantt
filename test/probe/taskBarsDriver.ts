@@ -1,4 +1,4 @@
-/* global DOMRect, getComputedStyle */
+/* global DOMRect, Element, getComputedStyle */
 import type { App } from 'obsidian';
 import { readable } from 'svelte/store';
 import { expect } from 'vitest';
@@ -17,6 +17,9 @@ const PART = '.og-ghost-run, .og-instance, .og-series-spine';
 const COLUMN = '.wx-scale .wx-cell';
 const LOAD_TIMEOUT_MS = 10000;
 const INVISIBLE = 'rgba(0, 0, 0, 0)';
+
+/** Blocked days have to look clearly fainter than days of work. */
+const FAINT_OPACITY = 0.3;
 
 /** The theme's background, in which finished and skipped occurrences are crossed out. */
 const THEME_BACKGROUND = 'white';
@@ -112,12 +115,19 @@ function findBar(name: string): HTMLElement {
 
 export function readBar(name: string): PartOfBar[] {
   const bar = findBar(name);
-  expect(getComputedStyle(bar).backgroundColor, `the bar of "${name}" should show nothing but its parts`).toBe(
-    INVISIBLE,
-  );
+  const besideItsParts = [bar, ...Array.from(bar.querySelectorAll(`:not(${PART})`))].filter(isPainted);
+  expect(besideItsParts, `the bar of "${name}" should show nothing but its parts`).toEqual([]);
   return Array.from(bar.querySelectorAll<HTMLElement>(PART))
     .sort((a, b) => boxOf(a).left - boxOf(b).left)
     .map((part) => readPart(part, bar));
+}
+
+const isSeen = (element: Element): boolean =>
+  element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+
+function isPainted(element: Element): boolean {
+  const { backgroundColor, backgroundImage } = getComputedStyle(element);
+  return isSeen(element) && (backgroundColor !== INVISIBLE || backgroundImage !== 'none');
 }
 
 function readPart(part: HTMLElement, bar: HTMLElement): PartOfBar {
@@ -130,7 +140,7 @@ function expectOnTheBar(part: HTMLElement, bar: HTMLElement): void {
   const name = bar.innerText.trim();
   const { top, bottom, width, height } = boxOf(part);
   expect(
-    part.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && width > 0 && height > 0,
+    isSeen(part) && width > 0 && height > 0,
     `the user should see every part of "${name}"`,
   ).toBe(true);
   expect(top, `every part of "${name}" should be on its bar`).toBeGreaterThanOrEqual(boxOf(bar).top);
@@ -144,7 +154,9 @@ function whatShows(part: HTMLElement): PartOfBar['shows'] {
   if (isDashed) return 'series';
   if (backgroundImage.startsWith('repeating-linear-gradient')) return 'skipped';
   if (backgroundImage.startsWith('linear-gradient')) return 'completed';
-  return Number(opacity) === 1 ? 'work' : 'blocked';
+  if (Number(opacity) === 1) return 'work';
+  expect(Number(opacity), 'blocked days should be clearly fainter than days of work').toBeLessThan(FAINT_OPACITY);
+  return 'blocked';
 }
 
 function columnAt(x: number): string {
