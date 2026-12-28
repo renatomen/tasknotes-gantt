@@ -6,6 +6,7 @@ import type {
   List,
   Mistake,
   Preview,
+  Weekday,
   WorkingDays,
 } from './calendarEditorDriver';
 
@@ -32,6 +33,20 @@ export interface DaysInEditor extends ListInEditor {
   saved(): DatedEntry[];
 }
 
+/** When the open calendar works. */
+export interface WorkingPatternInEditor {
+  /** Asks for a working day to become a day off. */
+  dropDay(day: Weekday): Promise<void>;
+  /** The days of the week the editor shows as working. */
+  weekdays(): Weekday[];
+  /** Asks for the pattern to repeat every so many weeks. */
+  repeatEvery(weeks: number): Promise<void>;
+  /** Asks for a pattern that works on one day of each month. */
+  repeatMonthlyOn(day: number): Promise<void>;
+  /** The pattern in the calendar's note, as of the last save, such as "every second Monday". */
+  saved(): string;
+}
+
 /** DSL for specs about editing a calendar, or a set of calendars, and previewing it. */
 export interface CalendarEditor {
   /** The views the editor offers, in order, with "(open)" after the one it shows. */
@@ -45,8 +60,11 @@ export interface CalendarEditor {
   readonly nonWorkingDays: DaysInEditor;
   readonly events: DaysInEditor;
   readonly workingHours: ListInEditor;
+  readonly workingPattern: WorkingPatternInEditor;
   /** Whether the editor offers a save, by its button and to the view around it. */
   canBeSaved(): Promise<boolean>;
+  /** Whether the editor warns of edits a user could lose, on screen and to the view around it. */
+  hasUnsavedEdits(): Promise<boolean>;
   save(): Promise<void>;
   /** Starts a save that lasts until `finishSaving`. */
   startSaving(): Promise<void>;
@@ -91,7 +109,15 @@ const openEditor: CalendarEditor = {
   nonWorkingDays: daysInEditor('nonWorkingDays'),
   events: daysInEditor('events'),
   workingHours: listInEditor('workingHours'),
+  workingPattern: {
+    dropDay: editor.askToDropDay,
+    weekdays: editor.readWorkingWeekdays,
+    repeatEvery: editor.repeatEvery,
+    repeatMonthlyOn: editor.repeatMonthlyOn,
+    saved: editor.readSavedPattern,
+  },
   canBeSaved: editor.readCanBeSaved,
+  hasUnsavedEdits: editor.readHasUnsavedEdits,
   save: editor.save,
   startSaving: editor.startSaving,
   finishSaving: editor.finishSaving,
@@ -109,12 +135,13 @@ const openEditor: CalendarEditor = {
   yearShown: editor.readYear,
 };
 
-/** Opens a calendar that works Monday to Friday, from nine to five. */
+/** Opens a calendar that works from nine to five, Monday to Friday unless the spec says otherwise. */
 export async function editCalendar({
+  workingDays = 'Monday to Friday',
   nonWorkingDays = [],
   events = [],
-}: Partial<Record<DatedList, DatedEntry[]>> = {}): Promise<CalendarEditor> {
-  await editor.openCalendar('Monday to Friday', { nonWorkingDays, events });
+}: Partial<Record<DatedList, DatedEntry[]>> & { workingDays?: WorkingDays } = {}): Promise<CalendarEditor> {
+  await editor.openCalendar(workingDays, { nonWorkingDays, events });
   return openEditor;
 }
 

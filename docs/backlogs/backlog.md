@@ -3354,10 +3354,10 @@ keep their own inert `App` (`OBSIDIAN`) and empty graph parameters (`NOT_GENERAT
 code review of the pull request that added the third. To fix it, move both into one module that the
 three drivers import. A pull request of its own, because it changes drivers of three charts.
 
-### P3 — The tests for the bar of a row miss four ways it can go wrong (2026-12-28)
+### P3 — The tests for the bar of a row miss seven ways it can go wrong (2026-12-28)
 
-The code is right today; these are gaps in its tests. All four were found by the local reviews
-of the pull request that moved the decisions out of `BarContent.svelte` (four P2s):
+The code is right today; these are gaps in its tests. All seven were found by the local reviews
+of the pull request that moved the decisions out of `BarContent.svelte` (seven P2s):
 
 - **A series drawn as a solid line would pass.** `whatShows` in `test/probe/taskBarsDriver.ts`
   looks only at the style and colour of the border, so a background that fills the gaps between
@@ -3374,3 +3374,11 @@ of the pull request that moved the decisions out of `BarContent.svelte` (four P2
   `data-og-activate-path` is dropped. The label of the row covers most of an occurrence, so this is
   narrow. To fix it, let a browser spec press an occurrence where the label does not cover it, and
   double-click one that has its own note.
+- **A strike or hatching that is fully transparent would pass.** `whatShows` in
+  `test/probe/taskBarsDriver.ts` takes any gradient for the mark of a completed or skipped
+  occurrence. To fix it, also expect the gradient to have a colour that shows.
+- **Blocked days in transparent white would pass.** The same driver takes only
+  `rgba(0, 0, 0, 0)` for invisible. To fix it, read the opacity of the colour, whatever the colour.
+- **An occurrence on a chart of months could be missing.** The unit test in
+  `test/unit/barBody.test.ts` for a chart of months would pass with no pieces at all. To fix it,
+  also expect the occurrence, and that it has a width.
