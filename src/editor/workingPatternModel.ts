@@ -16,7 +16,7 @@ export type WeekdayCode = (typeof WEEKDAY_CODES)[number];
 
 export interface PatternModel {
   frequency: Frequency;
-  /** Repeat every N periods; >= 1. */
+  /** Repeat every N periods; a whole number, >= 1. */
   interval: number;
   /** WEEKLY: the working weekdays. */
   weekdays: WeekdayCode[];
@@ -44,6 +44,24 @@ export function defaultPattern(): PatternModel {
     nthPosition: 1,
     nthWeekday: 'MO',
   };
+}
+
+const LONGEST_INTERVAL = 999;
+const LONGEST_MONTH = 31;
+
+/** The interval nearest to a number the user entered, null being an empty field. */
+export function wholeInterval(entered: number | null): number {
+  return wholeNumberUpTo(LONGEST_INTERVAL, entered);
+}
+
+/** The day of the month nearest to a number the user entered, null being an empty field. */
+export function wholeMonthDay(entered: number | null): number {
+  return wholeNumberUpTo(LONGEST_MONTH, entered);
+}
+
+function wholeNumberUpTo(max: number, entered: number | null): number {
+  if (entered === null || !Number.isFinite(entered)) return 1;
+  return Math.min(max, Math.max(1, Math.round(entered)));
 }
 
 /**
@@ -118,7 +136,7 @@ function parseMonthly(parts: Map<string, string>, model: PatternModel): PatternM
   if (byMonthDay !== undefined && byDayPart !== undefined) return null;
   if (byMonthDay !== undefined) {
     const day = Number(byMonthDay);
-    if (!Number.isInteger(day) || day < 1 || day > 31) return null;
+    if (!Number.isInteger(day) || day < 1 || day > LONGEST_MONTH) return null;
     model.monthlyMode = 'day-of-month';
     model.monthDay = day;
     return model;

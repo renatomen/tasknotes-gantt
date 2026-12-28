@@ -19,6 +19,8 @@
     parsePattern,
     toggleWorkingDay,
     WEEKDAY_CODES,
+    wholeInterval,
+    wholeMonthDay,
     type Frequency,
     type PatternModel,
     type WeekdayCode,
@@ -59,19 +61,13 @@
     value = formatPattern(model);
   }
 
-  /** Clamp a possibly-empty/invalid number input to an integer in [min, max]. */
-  function clampInt(raw: number, min: number, max: number, fallback: number): number {
-    if (!Number.isFinite(raw)) return fallback;
-    return Math.min(max, Math.max(min, Math.round(raw)));
-  }
-
   function commitInterval(): void {
-    model.interval = clampInt(model.interval, 1, 999, 1);
+    model.interval = wholeInterval(model.interval);
     commit();
   }
 
   function commitMonthDay(): void {
-    model.monthDay = clampInt(model.monthDay, 1, 31, 1);
+    model.monthDay = wholeMonthDay(model.monthDay);
     commit();
   }
 
