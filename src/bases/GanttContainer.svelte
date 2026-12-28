@@ -842,6 +842,7 @@
       taskNotesPresent,
       aboutCalendars: calendarNotice,
       openCalendarPicker: onOpenCalendarPicker,
+      aboutDateMapping: dateMappingNotice,
     }),
   );
 
@@ -2346,15 +2347,6 @@
           <span class="og-marker-label" style="top:{entry.stackIndex * 26}px">{entry.label}</span>
         </div>
       {/each}
-    </div>
-  {/if}
-
-  <!-- Invalid date-mapping notice (U4/R-C): a configured start/end property
-       isn't a writable TaskNotes date field, so it fell back to the default. -->
-  {#if dateMappingNotice}
-    <div class="og-readonly-banner" role="status">
-      <span class="og-readonly-icon" use:lucideIcon={'alert-triangle'}></span>
-      <span class="og-readonly-text">{dateMappingNotice}</span>
     </div>
   {/if}
 

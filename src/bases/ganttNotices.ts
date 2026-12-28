@@ -5,7 +5,7 @@
  */
 
 export interface GanttNotice {
-  id: 'read-only' | 'calendars';
+  id: 'read-only' | 'calendars' | 'date-mapping';
   /** Its Lucide icon. */
   icon: string;
   text: string;
@@ -18,6 +18,7 @@ export interface GanttNoticeFacts {
   taskNotesPresent: boolean | undefined;
   aboutCalendars: string | null;
   openCalendarPicker: (() => void) | undefined;
+  aboutDateMapping: string | undefined;
 }
 
 /** The notices to show, from top to bottom. */
@@ -26,6 +27,7 @@ export function listGanttNotices({
   taskNotesPresent,
   aboutCalendars,
   openCalendarPicker,
+  aboutDateMapping,
 }: GanttNoticeFacts): GanttNotice[] {
   const notices: GanttNotice[] = [];
   if (readOnly) {
@@ -44,6 +46,9 @@ export function listGanttNotices({
       text: `${aboutCalendars} — click to manage`,
       onPress: openCalendarPicker,
     });
+  }
+  if (aboutDateMapping) {
+    notices.push({ id: 'date-mapping', icon: 'alert-triangle', text: aboutDateMapping });
   }
   return notices;
 }

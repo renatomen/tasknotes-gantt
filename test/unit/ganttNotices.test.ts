@@ -7,6 +7,7 @@ const ORDINARY: GanttNoticeFacts = {
   taskNotesPresent: true,
   aboutCalendars: null,
   openCalendarPicker: () => {},
+  aboutDateMapping: undefined,
 };
 
 const noticesOf = (facts: Partial<GanttNoticeFacts>) => listGanttNotices({ ...ORDINARY, ...facts });
@@ -44,5 +45,11 @@ describe('listGanttNotices', () => {
 
   it('should keep quiet about the calendars when there is no picker to manage them', () => {
     expect(wordsOf({ aboutCalendars: 'Displaying 2 calendars', openCalendarPicker: undefined })).toEqual([]);
+  });
+
+  it('should warn about a date mapping that is not used', () => {
+    expect(noticesOf({ aboutDateMapping: 'Using "due" for the end date.' })).toEqual([
+      { id: 'date-mapping', icon: 'alert-triangle', text: 'Using "due" for the end date.' },
+    ]);
   });
 });
