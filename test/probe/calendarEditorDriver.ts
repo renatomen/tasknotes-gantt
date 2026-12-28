@@ -45,9 +45,12 @@ const LISTS = {
   nonWorkingDays: { title: 'Non-working days', entry: 'non-working day', key: 'non_working' },
   events: { title: 'Events', entry: 'event', key: 'events' },
   workingHours: { title: 'Working hours', entry: 'hours', key: 'working_hours' },
+  members: { title: 'Member calendars', entry: 'member', key: 'calendars' },
 } as const;
 export type List = keyof typeof LISTS;
-export type DatedList = Exclude<List, 'workingHours'>;
+/** A list whose entries are one text each. */
+export type TextList = 'workingHours' | 'members';
+export type DatedList = Exclude<List, TextList>;
 
 /** The Obsidian colours the editor paints with, fixed here because each Obsidian theme has its own. */
 const THEME = {
@@ -179,15 +182,17 @@ async function openNote(
   await expect.element(tabNamed('Edit')).toBeVisible();
 }
 
-export async function openCalendar(
-  workingDays: WorkingDays,
-  dated: Readonly<Record<DatedList, readonly DatedEntry[]>>
-): Promise<void> {
+export interface CalendarContents extends Readonly<Record<DatedList, readonly DatedEntry[]>> {
+  workingDays: WorkingDays;
+  workingHours: readonly string[];
+}
+
+export async function openCalendar(calendar: CalendarContents): Promise<void> {
   await openNote({
-    ...calendarNote(workingDays),
-    working_hours: ['09:00-17:00'],
-    non_working: dated.nonWorkingDays.map(toNote),
-    events: dated.events.map(toNote),
+    ...calendarNote(calendar.workingDays),
+    working_hours: calendar.workingHours,
+    non_working: calendar.nonWorkingDays.map(toNote),
+    events: calendar.events.map(toNote),
   });
 }
 
@@ -293,9 +298,10 @@ export async function showNextYear(): Promise<void> {
 
 export async function addMember(name: string, workingDays: WorkingDays): Promise<void> {
   addToVault(name, workingDays);
-  await page.getByRole('button', { name: '+ Add member' }).click();
-  await fillIn(page.getByPlaceholder('[[Calendar note]]').last(), linkTo(name));
+  await addText('members', linkTo(name));
 }
+
+export const removeMember = (name: string): Promise<void> => removeText('members', linkTo(name));
 
 async function fillIn(field: Locator, text: string): Promise<void> {
   await field.fill(text);
@@ -358,8 +364,11 @@ function pixelOf(colour: string): [number, number, number, number] {
 export const readConflicts = (): string[] =>
   Array.from(document.querySelectorAll<HTMLElement>(IN_CONFLICT), (day) => day.title.slice(0, 10));
 
+/** The list of members has no name of its own, so its button to add one tells it apart. */
 const listNamed = (list: List): Locator =>
-  page.getByRole('group', { name: LISTS[list].title, exact: true });
+  list === 'members'
+    ? page.getByRole('group').filter({ has: page.getByRole('button', { name: '+ Add member' }) })
+    : page.getByRole('group', { name: LISTS[list].title, exact: true });
 
 const dateFieldsOf = (list: DatedList): HTMLInputElement[] =>
   Array.from(listNamed(list).element().querySelectorAll<HTMLInputElement>('input[type="date"]'));
@@ -373,6 +382,30 @@ function positionOf(list: DatedList, date: string): number {
   const matches = dates.filter((shown) => shown === date);
   expect(matches, `${LISTS[list].title} should have one entry for ${date}`).toEqual([date]);
   return dates.indexOf(date);
+}
+
+const textFieldsOf = (list: TextList): HTMLInputElement[] =>
+  Array.from(listNamed(list).element().querySelectorAll('input'));
+
+const textsIn = (list: TextList): string[] => textFieldsOf(list).map((field) => field.value);
+
+export async function addText(list: TextList, text: string): Promise<void> {
+  const texts = textsIn(list);
+  await listNamed(list)
+    .getByRole('button', { name: `+ Add ${LISTS[list].entry}` })
+    .click();
+  await expect.poll(() => textFieldsOf(list).length).toBe(texts.length + 1);
+  await fillIn(page.elementLocator(textFieldsOf(list)[texts.length]!), text);
+}
+
+export async function removeText(list: TextList, text: string): Promise<void> {
+  const texts = textsIn(list);
+  expect(texts, `${LISTS[list].title} should have ${text} before it is removed`).toContain(text);
+  await listNamed(list)
+    .getByRole('button', { name: `Remove ${LISTS[list].entry}` })
+    .nth(texts.indexOf(text))
+    .click();
+  await expect.poll(() => textFieldsOf(list).length).toBe(texts.length - 1);
 }
 
 const expectDays = (list: DatedList, count: number): Promise<void> =>
@@ -528,6 +561,11 @@ export const readTimesSaved = (): number => timesSaved;
 
 export const readNote = (list: DatedList): DatedEntry[] =>
   (note[LISTS[list].key] as Record<string, unknown>[]).map(fromNote);
+
+export const readSavedTexts = (list: TextList): string[] => note[LISTS[list].key] as string[];
+
+export const readSavedMembers = (): string[] =>
+  readSavedTexts('members').map((link) => vault.get(link)?.name ?? `no calendar at ${link}`);
 
 const isSeen = (part: Element): boolean =>
   part.checkVisibility({ opacityProperty: true, visibilityProperty: true });
