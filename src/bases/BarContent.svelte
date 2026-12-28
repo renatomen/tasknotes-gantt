@@ -105,6 +105,7 @@
   // edges past day/hour; an external series row falls back to a dashed spine
   // there, never a solid continuous claim.
   const body = $derived(describeBarBody(data, () => (api ? scaleSnapshot(api) : null)));
+  const showsPlainBar = $derived(body.showsPlainBar);
 
   // The first cut end that holds an overrun square: the label stops short of it.
   const labelLimit = $derived.by(() => {
@@ -114,19 +115,6 @@
     );
     return first ? first.left + first.width : null;
   });
-
-  // Where the torn body actually paints (matrix in the re-seat plan): the plain
-  // branch and the occupancy overlay (envelope off — the body is the plain span
-  // the recorded pieces overlay). Ghost runs and envelope pieces paint
-  // themselves; the cut lands on their outermost pieces instead.
-  // Mirrors the template's own branch order (occupancy wins over ghost runs),
-  // so a row carrying BOTH still gets the body its rendered branch needs.
-  const paintedTornBody = $derived(
-    tornBody &&
-      (body.kind === 'pieces' || body.kind === 'spine'
-        ? data?.custom?.occupancyEnvelope !== true
-        : body.kind === 'whole'),
-  );
 
   const pct = (fraction: number): string => `${(fraction * 100).toFixed(4)}%`;
 
@@ -287,7 +275,7 @@
   </div>
 {/snippet}
 
-{#if paintedTornBody}
+{#if tornBody && showsPlainBar}
   <!-- Painted only where the bar has no piece surfaces of its own: on a plain
        torn bar it IS the body; on an occupancy overlay it is the plain span the
        recorded pieces sit on. Ghost/envelope pieces carry their own paints — an
@@ -296,26 +284,23 @@
 {/if}
 {#if body.kind === 'whole'}
   {@render barContent()}
-{:else if body.kind === 'stretched'}
-  <div class="og-ghost-runs" {@attach markBarSplit}>
-    {#each body.pieces as piece, index (index)}
-      <div
-        class="og-ghost-run"
-        class:og-ghost-blocked={piece.blocked}
-        class:og-piece-first={index === 0}
-        class:og-piece-last={index === body.pieces.length - 1}
-        style="left:{pct(piece.left)};width:{pct(piece.width)};"
-      ></div>
-    {/each}
-    {@render barContent()}
-  </div>
 {:else}
   <div
     class="og-ghost-runs"
-    class:og-occupancy-overlay={data?.custom?.occupancyEnvelope !== true}
-    {@attach markBarSplitWhen(data?.custom?.occupancyEnvelope === true)}
+    class:og-occupancy-overlay={showsPlainBar}
+    {@attach markBarSplitWhen(!showsPlainBar)}
   >
-    {#if body.kind === 'pieces'}
+    {#if body.kind === 'stretched'}
+      {#each body.pieces as piece, index (index)}
+        <div
+          class="og-ghost-run"
+          class:og-ghost-blocked={piece.blocked}
+          class:og-piece-first={index === 0}
+          class:og-piece-last={index === body.pieces.length - 1}
+          style="left:{pct(piece.left)};width:{pct(piece.width)};"
+        ></div>
+      {/each}
+    {:else if body.kind === 'pieces'}
       {#each body.pieces as piece, index (piece.day)}
         <div
           class={pieceClass(piece)}
@@ -327,7 +312,7 @@
           data-og-activate-path={pieceActivatePath(piece)}
           {...{ [OCCURRENCE_DAY_ATTRIBUTE]: piece.occurrenceDay }}
           style="left:{pct(piece.left)};width:{pct(piece.width)};"
-          {@attach stopDragEventsWhen(data?.custom?.occupancyEnvelope === true)}
+          {@attach stopDragEventsWhen(!showsPlainBar)}
         ></div>
         {#if piece.overrun}
           {@const squareFits = fitsOverrunSquare(piece.width, data.$w ?? 0)}
@@ -353,7 +338,7 @@
       <div
         class="og-series-spine"
         style="left:{pct(body.left)};width:{pct(body.width)};"
-        {@attach stopDragEventsWhen(data?.custom?.occupancyEnvelope === true)}
+        {@attach stopDragEventsWhen(!showsPlainBar)}
       ></div>
     {/if}
     {@render barContent()}

@@ -21,11 +21,11 @@ const bodyOf = (custom: object, scale: ScaleSnapshot | null = DAY_COLUMNS) =>
 
 describe('describeBarBody', () => {
   it('should leave the bar of an ordinary task whole', () => {
-    expect(bodyOf({})).toEqual({ kind: 'whole' });
+    expect(bodyOf({})).toMatchObject({ kind: 'whole' });
   });
 
   it('should part the bar of a task with blocked days where work stops and goes on', () => {
-    expect(bodyOf({ ghostRuns: [{ startDate: '2026-04-07', days: 2 }] })).toEqual({
+    expect(bodyOf({ ghostRuns: [{ startDate: '2026-04-07', days: 2 }] })).toMatchObject({
       kind: 'stretched',
       pieces: [
         { left: 0, width: 0.25, blocked: false },
@@ -36,11 +36,11 @@ describe('describeBarBody', () => {
   });
 
   it('should leave a bar with blocked days whole on columns too coarse to place them', () => {
-    expect(bodyOf({ ghostRuns: [{ startDate: '2026-04-07', days: 2 }] }, MONTH_COLUMNS)).toEqual({ kind: 'whole' });
+    expect(bodyOf({ ghostRuns: [{ startDate: '2026-04-07', days: 2 }] }, MONTH_COLUMNS)).toMatchObject({ kind: 'whole' });
   });
 
   it('should leave a bar with blocked days whole when the scale of the chart is unknown', () => {
-    expect(bodyOf({ ghostRuns: [{ startDate: '2026-04-07', days: 2 }] }, null)).toEqual({ kind: 'whole' });
+    expect(bodyOf({ ghostRuns: [{ startDate: '2026-04-07', days: 2 }] }, null)).toMatchObject({ kind: 'whole' });
   });
 
   it('should part the bar of a recurring task into its occurrences, blocked days or not', () => {
@@ -85,10 +85,40 @@ describe('describeBarBody', () => {
       ],
     };
 
-    expect(bodyOf(series, MONTH_COLUMNS)).toEqual({ kind: 'spine', left: 0, width: 0.75 });
+    expect(bodyOf(series, MONTH_COLUMNS)).toMatchObject({ kind: 'spine', left: 0, width: 0.75 });
   });
 
   it('should leave the bar of a recurring task whole when the scale of the chart is unknown', () => {
-    expect(bodyOf({ occupancyRuns: [{ startDate: '2026-04-06', days: 1 }] }, null)).toEqual({ kind: 'whole' });
+    expect(bodyOf({ occupancyRuns: [{ startDate: '2026-04-06', days: 1 }] }, null)).toMatchObject({ kind: 'whole' });
+  });
+
+  it("should keep a task's own bar in view under occurrences that lie inside its dates", () => {
+    const { showsPlainBar } = bodyOf({ occupancyRuns: [{ startDate: '2026-04-06', days: 1 }] });
+
+    expect(showsPlainBar).toBe(true);
+  });
+
+  it("should show the occurrences alone when the row spans them instead of the task's own dates", () => {
+    const { showsPlainBar } = bodyOf({
+      occupancyRuns: [{ startDate: '2026-04-06', days: 1 }],
+      occupancyEnvelope: true,
+    });
+
+    expect(showsPlainBar).toBe(false);
+  });
+
+  it('should show the parts of a bar with blocked days alone', () => {
+    const { showsPlainBar } = bodyOf({ ghostRuns: [{ startDate: '2026-04-07', days: 2 }] });
+
+    expect(showsPlainBar).toBe(false);
+  });
+
+  it('should show the plain bar when none of its parts can be placed', () => {
+    const { showsPlainBar } = bodyOf(
+      { occupancyRuns: [{ startDate: '2026-04-06', days: 1 }], occupancyEnvelope: true },
+      null,
+    );
+
+    expect(showsPlainBar).toBe(true);
   });
 });
