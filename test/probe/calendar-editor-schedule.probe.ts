@@ -105,4 +105,13 @@ describe('The working schedule in the calendar editor', () => {
 
     expect(editor.timezone.offset()).toBe('UTC+13:00');
   });
+
+  test('a preview of a calendar should not follow the time for its timezone', async () => {
+    stopTimeBeforeSummerTimeInAuckland();
+    const editor = await editCalendar({ timezone: 'Pacific/Auckland' });
+
+    await editor.preview('week');
+
+    expect(editor.timezone.followsTime()).toBe(false);
+  });
 });

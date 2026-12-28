@@ -575,6 +575,12 @@ export async function startSummerTime(): Promise<void> {
   await tick();
 }
 
+/** The repeating timers are the only ones that stopped with the time, so no other is counted. */
+export function readFollowsTime(): boolean {
+  expect(vi.isFakeTimers(), 'the time should have stopped before the editor opened').toBe(true);
+  return vi.getTimerCount() > 0;
+}
+
 const saveButton = (): Locator => page.getByRole('button', { name: /^(Save|Saving…)$/ });
 
 async function expectNoSaveUnderWay(): Promise<void> {

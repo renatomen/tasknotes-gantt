@@ -47,6 +47,8 @@ export interface TimezoneInEditor {
   change(timezone: string): Promise<void>;
   /** How far the editor says the timezone is from UTC right now, such as "UTC+12:00". */
   offset(): string | undefined;
+  /** Whether the editor follows the time to keep the offset right. For a spec that stops the time. */
+  followsTime(): boolean;
   /** The timezone in the calendar's note, as of the last save. */
   saved(): unknown;
 }
@@ -170,6 +172,7 @@ const openEditor: CalendarEditor = {
   timezone: {
     change: editor.changeTimezone,
     offset: editor.readTimezoneOffset,
+    followsTime: editor.readFollowsTime,
     saved: editor.readSavedTimezone,
   },
   canBeSaved: editor.readCanBeSaved,
