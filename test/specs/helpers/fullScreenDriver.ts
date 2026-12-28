@@ -11,6 +11,8 @@ export type Place = "full screen" | "its tab";
 const GANTT = ".og-bases-gantt";
 const FULL_SCREEN_BUTTON = `${GANTT} .og-fullscreen-toggle`;
 const SETTLE_TIMEOUT_MS = 10000;
+/** The window's size is a whole number of pixels; at a fractional zoom the size of the Gantt is not. */
+const ROUNDING_PX = 2;
 /** With fewer rows the Gantt is so short that its floating buttons cover each other. */
 const TASKS = ["Build", "Test", "Review", "Release", "Handover"].map((name) => ({ name }));
 
@@ -65,11 +67,15 @@ async function waitForPlace(expected: Place): Promise<void> {
 }
 
 const readPlace = (): Promise<string> =>
-  browser.execute((selector) => {
+  browser.execute((selector, rounding) => {
     const gantt = document.querySelector<HTMLElement>(selector);
     if (!gantt) return "nowhere";
     const { left, top, right, bottom } = gantt.getBoundingClientRect();
-    const fillsWindow = left <= 0 && top <= 0 && right >= window.innerWidth && bottom >= window.innerHeight;
+    const fillsWindow =
+      left <= rounding &&
+      top <= rounding &&
+      right >= window.innerWidth - rounding &&
+      bottom >= window.innerHeight - rounding;
     if (fillsWindow) return "full screen";
     return gantt.closest(".workspace-leaf") ? "its tab" : "the page, but outside its tab";
-  }, GANTT);
+  }, GANTT, ROUNDING_PX);
