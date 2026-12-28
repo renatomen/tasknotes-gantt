@@ -31,6 +31,7 @@
   import WorkingPatternEditor from './WorkingPatternEditor.svelte';
   import ColorField from './ColorField.svelte';
   import DatedEntryList from './DatedEntryList.svelte';
+  import FieldError from './FieldError.svelte';
   import { validateNoteName } from './noteName';
 
   interface Props {
@@ -218,10 +219,6 @@
   }
 </script>
 
-{#snippet fieldError(message: string | null | undefined)}
-  {#if message}<span class="og-cal-error">{message}</span>{/if}
-{/snippet}
-
 <div class="og-cal-form">
   {#if externalChanged && dirty}
     <div class="og-cal-notice" role="alert">
@@ -306,7 +303,7 @@
         placeholder="Calendar name"
         aria-label="Calendar name"
       />
-      {@render fieldError(nameError)}
+      <FieldError message={nameError} />
     </label>
 
     <label class="og-cal-field">
@@ -323,7 +320,7 @@
     <div class="og-cal-field">
       <span class="og-cal-label">Colour</span>
       <ColorField bind:value={form.color} />
-      {@render fieldError(errors.color)}
+      <FieldError message={errors.color} />
     </div>
   </section>
 
@@ -334,14 +331,14 @@
       <div class="og-cal-field">
         <span class="og-cal-label">Working pattern</span>
         <WorkingPatternEditor bind:value={form.pattern} />
-        {@render fieldError(errors.pattern)}
+        <FieldError message={errors.pattern} />
       </div>
 
       <label class="og-cal-field">
         <span class="og-cal-label">Anchor date</span>
         <input class="og-cal-control og-cal-narrow" type="date" bind:value={form.patternStart} />
         <small class="og-cal-hint">Only needed when the pattern repeats by interval or count.</small>
-        {@render fieldError(errors.patternStart)}
+        <FieldError message={errors.patternStart} />
       </label>
 
       <fieldset class="og-cal-field">
@@ -367,7 +364,7 @@
           class="og-cal-add"
           onclick={() => form.workingHours.push('09:00-17:00')}
         >+ Add hours</button>
-        {@render fieldError(errors.workingHours)}
+        <FieldError message={errors.workingHours} />
       </fieldset>
 
       <label class="og-cal-field">
@@ -383,7 +380,7 @@
           {#if timezoneOffset}Currently {timezoneOffset} · {/if}Recorded now; honoured once hour-level
           scheduling ships.
         </small>
-        {@render fieldError(errors.timezone)}
+        <FieldError message={errors.timezone} />
       </label>
     </section>
 
@@ -392,7 +389,7 @@
 
       <DatedEntryList bind:entries={form.nonWorking} label="Non-working days" entryName="non-working day" />
       <DatedEntryList bind:entries={form.events} label="Events" entryName="event" canBeMarker />
-      {@render fieldError(errors.dates)}
+      <FieldError message={errors.dates} />
 
       {#if form.availabilityRaw !== undefined}
         <div class="og-cal-readonly">
@@ -424,7 +421,7 @@
         <button type="button" class="og-cal-add" onclick={() => form.members.push('')}>
           + Add member
         </button>
-        {@render fieldError(errors.members)}
+        <FieldError message={errors.members} />
       </fieldset>
     </section>
   {/if}
