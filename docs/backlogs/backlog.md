@@ -3286,6 +3286,25 @@ review of PR 611 (a P2).
 
 To fix it, also expect `weekdays()` to be Monday to Thursday.
 
+### P3 — A set preview that hides its days behind the request for calendars would pass its specs (2026-12-29)
+
+`openPreview` in `test/probe/calendarEditorDriver.ts` accepts either the drawing of a preview
+or the request to add member calendars, also for a set that has members. `readConflicts` there
+also reads days the user cannot see. If the preview of a set with members hid its days and
+showed the request instead, the specs about conflicts would pass. Found by the cross-model
+review of PR 612 (a P2).
+
+To fix it, expect the drawing for a set with members, and read only the conflicts a user sees.
+
+### P3 — No test places a marker on the strip of a calendar with a working pattern (2026-12-29)
+
+The cases of "places a named marker on $on where that day starts" in
+`test/unit/ganttStripLayout.test.ts` all leave out the working pattern. A marker that is only
+placed wrongly on a calendar with one would go unnoticed. Found by the cross-model review of
+PR 612 (a P2).
+
+To fix it, add a case with a weekly pattern.
+
 ### P3 — No browser spec sees where the legend draws the corner dot, or how large (2026-12-28)
 
 `test/probe/legend-samples.probe.ts` checks that the estimate override's sample has the
