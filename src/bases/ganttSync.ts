@@ -264,14 +264,14 @@ export interface SvarTask {
     cellRenders?: Record<string, CellRender>;
     /**
      * Blocked-day runs inside a bar's final span (split rendering, any dated
-     * span — not only a re-projected one), read by the `BarContent` ghost branch.
+     * span — not only a re-projected one), read by `describeBarBody`.
      * Absent = solid continuous bar. Folded into {@link taskStateKey} so a moved
      * holiday re-issues the task even when the span itself is unchanged.
      */
     ghostRuns?: ReadonlyArray<{ startDate: string; days: number }>;
     /**
      * The row's per-instance occupancy as whole-day runs with state classes
-     * (calendar-view union), read by the `BarContent` occupancy branch. Absent
+     * (calendar-view union), read by `describeBarBody`. Absent
      * = no family occupies this task. Folded into {@link taskStateKey} so a
      * state flip on an unchanged span re-issues the task.
      */

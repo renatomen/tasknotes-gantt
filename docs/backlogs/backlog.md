@@ -2217,7 +2217,9 @@ website docs change.
 - Recurring-series spine overshoots its host bar at month zoom (peer P2, PR #545): SVAR sizes
   the host to the exclusive boundary end while the occupancy spine percentage is computed from
   the decoded last-day instant (~4.5px on 100px month cells). Reconcile the spine's pixel basis
-  with the host's boundary end. Source: `docs/plans/2026-11-28-0036-chore-svar-2-8-bump-plan.md`.
+  with the host's boundary end. Then let `expectOnTheBar` in `test/probe/taskBarsDriver.ts` also
+  check the left and right ends of a part; until then the spec for a series does not notice it.
+  Source: `docs/plans/2026-11-28-0036-chore-svar-2-8-bump-plan.md`.
 - CI `--check` index guard for release-index staleness. Source:
   `docs/plans/2026-06-23-001-feat-community-release-pipeline-plan.md`.
 - Generate the in-app "What's New" bundle from release **tags** instead of the working tree, so the
@@ -3332,3 +3334,43 @@ it. Found by the final review of the pull request that added the specs (a P2).
 
 To fix it, let the driver also ask the browser whether each notice can be seen, with
 `checkVisibility({ opacityProperty: true, visibilityProperty: true })`.
+
+### P3 — The specs for the marker lines miss two ways a name can go wrong (2026-12-28)
+
+Both are about `test/probe/chartMarkersDriver.ts`, and both were found by the cross-model
+review of the pull request that added the specs (two P2s):
+
+- **Names that share a day could stand beside each other.** `readNamesFromTopToBottom`
+  checks only that each name starts below the one before it. To fix it, also compare the
+  centres of the names, and of their lines.
+- **A name squeezed to no width would pass.** With `max-width: 0` the name is still laid
+  out, and `expectReadableName` does not look at its width. To fix it, compare the name's
+  `scrollWidth` with its `clientWidth`.
+
+### P3 — Three browser spec drivers each build the same stand-ins for a whole chart (2026-12-28)
+
+`chartMarkersDriver.ts`, `ganttNoticesDriver.ts` and `taskBarsDriver.ts` in `test/probe/` each
+keep their own inert `App` (`OBSIDIAN`) and empty graph parameters (`NOT_GENERATED`). Found by the
+code review of the pull request that added the third. To fix it, move both into one module that the
+three drivers import. A pull request of its own, because it changes drivers of three charts.
+
+### P3 — The tests for the bar of a row miss four ways it can go wrong (2026-12-28)
+
+The code is right today; these are gaps in its tests. All four were found by the local reviews
+of the pull request that moved the decisions out of `BarContent.svelte` (four P2s):
+
+- **A series drawn as a solid line would pass.** `whatShows` in `test/probe/taskBarsDriver.ts`
+  looks only at the style and colour of the border, so a background that fills the gaps between
+  the dashes goes unnoticed. To fix it, also expect the background of a series to be invisible.
+- **An occurrence only a few pixels wide would pass.** `readPart` in the same driver reads the
+  first and last date from two points just inside the part, and both can lie in the same day. To
+  fix it, compare the ends of a part with the edges of its columns, on a chart of days only: on a
+  chart of months the known overshoot of a series would fail it.
+- **Blocked days could be missing from a recurring task.** The unit test in
+  `test/unit/barBody.test.ts` for a task with no occurrence in its time expects only the kind
+  `stretched`. To fix it, also expect which pieces are blocked, and where.
+- **An occurrence could get the wrong drag guard or open the wrong note.** No test notices if
+  `BarContent.svelte` passes `Occurrences.svelte` the wrong `draggable` or `ownerPath`, or if
+  `data-og-activate-path` is dropped. The label of the row covers most of an occurrence, so this is
+  narrow. To fix it, let a browser spec press an occurrence where the label does not cover it, and
+  double-click one that has its own note.

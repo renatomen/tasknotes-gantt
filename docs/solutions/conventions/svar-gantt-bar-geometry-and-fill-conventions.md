@@ -69,7 +69,7 @@ export function canTileSubSpans(snapshot: ScaleSnapshot): boolean {
 }
 ```
 
-When it returns false, `BarContent` returns null and the bar renders its normal continuous form. **Principle: graceful feature-off, never silently wrong.** This is the second instance of the day/hour-only gate pattern — the first is [svar-gantt-highlighttime-header-cell-zoom-gating.md](../integration-issues/svar-gantt-highlighttime-header-cell-zoom-gating.md), where cell shading self-gates the same way.
+When it returns false, `describeBarBody` (`src/bases/barBody.ts`) keeps the bar whole, in its normal continuous form. **Principle: graceful feature-off, never silently wrong.** This is the second instance of the day/hour-only gate pattern — the first is [svar-gantt-highlighttime-header-cell-zoom-gating.md](../integration-issues/svar-gantt-highlighttime-header-cell-zoom-gating.md), where cell shading self-gates the same way.
 
 **Exception, by maintainer decision (2026-12-08):** recurring instance pieces do not switch off at coarse zoom. A Gantt row that showed one dashed spine for a series of multi-day instances hid what the row exists to show, so `occupancyRender` keeps drawing a recurring row's pieces under any scale and marks them `indicative` (edges within about a day, the same precision the coarse plain piece had). External calendar series still fall back to the dashed spine. See `docs/plans/2026-12-08-001-feat-recurring-full-length-bars-plan.md`, KTD5.
 
@@ -113,7 +113,7 @@ The definition must sit on the consuming elements, not on a bar/wrapper ancestor
 All from S1:
 
 - **End-of-day fix**: `src/controller/calendar/stretch.ts` — `applyWorkingTimeStretch` emits `isoToLocalEndOfDay(endIso)` for the forward-inferred end; covered in `test/unit/workingTimeStretch.test.ts`. Found during U7 ghost-geometry calibration against real SVAR.
-- **Tiling gate**: `src/render/segmentLayout.ts` — `canTileSubSpans` + the `BarContent.svelte` early-return; unit-tested in `test/unit/segmentLayout.test.ts` (including the full-span-piece-is-exactly-1 proof under two diff semantics).
+- **Tiling gate**: `src/render/segmentLayout.ts` — `canTileSubSpans`, asked by `stretchedParts` in `src/bases/barBody.ts`; unit-tested in `test/unit/segmentLayout.test.ts` (including the full-span-piece-is-exactly-1 proof under two diff semantics).
 - **Inherited fill**: `src/bases/barTreatment.ts` `fillBodyRule` sets `--og-ghost-fill`; `.og-ghost-run` in `src/bases/GanttContainer.svelte` consumes it; asserted in `test/unit/barTreatment.test.ts`. Caught by adversarial review, not by the geometry tests.
 
 ## Related

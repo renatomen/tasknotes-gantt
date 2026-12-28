@@ -2,8 +2,8 @@
  * Occupancy-display shaping (calendar-view union): how a row's per-instance
  * whole-day occupancy renders — the envelope span that replaces a suppressed
  * plain bar, the union envelope with its synthetic plain run when occupied
- * days overflow the plain span, the whole-day runs the `BarContent` occupancy
- * branch pieces, and piece-level click routing.
+ * days overflow the plain span, the whole-day runs that `barBody` places on
+ * the bar and `Occurrences` draws, and piece-level click routing.
  *
  * Dependency-free of Svelte/SVAR/Obsidian (mirrors the pure-module style of
  * {@link ./barTreatment}); `ganttSync` consumes it while building SVAR tasks.
