@@ -26,6 +26,7 @@ const OBSIDIAN = { workspace: { on: () => ({}), offref: () => {} } } as unknown 
 /** The tasks come from the spec, and only a generated graph has parameters. */
 const NOT_GENERATED = {} as GenerateParams;
 
+const INVISIBLE = 'rgba(0, 0, 0, 0)';
 const COLOURS: Record<string, Colour> = { 'rgb(0, 128, 128)': 'teal', 'rgb(220, 20, 60)': 'crimson' };
 
 const SCALES = { days: 'day', hours: 'hour' } as const;
@@ -171,10 +172,21 @@ function expectAcrossTheChart(line: HTMLElement): void {
   );
   expect(left, `the line of "${name}" should be in the chart`).toBeGreaterThanOrEqual(chart.left);
   expect(right, `the line of "${name}" should be in the chart`).toBeLessThanOrEqual(chart.right);
+  expectReadableName(line);
+}
+
+function expectReadableName(line: HTMLElement): void {
+  const written = find(NAME, line);
+  const name = nameOf(line);
+  const { color, backgroundColor } = getComputedStyle(written);
   expect(
-    find(NAME, line).checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+    written.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
     `the user should see "${name}"`,
   ).toBe(true);
+  expect([INVISIBLE, backgroundColor], `"${name}" should stand out from the colour behind it`).not.toContain(color);
+  expect(boxOf(written).bottom, `"${name}" should not be cut off at the end of its line`).toBeLessThanOrEqual(
+    boxOf(line).bottom,
+  );
 }
 
 /** The narrowest column that starts where the line stands: an hour rather than the day it belongs to. */
@@ -193,7 +205,9 @@ function describeColumn(column: HTMLElement): string {
 }
 
 export function readNamesFromTopToBottom(): string[] {
-  const names = findLines().map((line) => find(NAME, line));
+  const lines = findLines();
+  lines.forEach(expectReadableName);
+  const names = lines.map((line) => find(NAME, line));
   names.sort((a, b) => boxOf(a).top - boxOf(b).top);
   names.reduce((above, below) => {
     expect(
@@ -219,7 +233,9 @@ export async function readHint(name: string): Promise<string[]> {
 
 export async function readNameInFront(name: string): Promise<string> {
   const inFront = (await pointAt(name))?.closest<HTMLElement>(LINE);
-  return inFront ? nameOf(inFront) : 'nothing';
+  if (!inFront) return 'nothing';
+  expectReadableName(inFront);
+  return nameOf(inFront);
 }
 
 export async function readTaskUnder(name: string): Promise<string> {
