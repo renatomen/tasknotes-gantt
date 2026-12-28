@@ -2217,7 +2217,9 @@ website docs change.
 - Recurring-series spine overshoots its host bar at month zoom (peer P2, PR #545): SVAR sizes
   the host to the exclusive boundary end while the occupancy spine percentage is computed from
   the decoded last-day instant (~4.5px on 100px month cells). Reconcile the spine's pixel basis
-  with the host's boundary end. Source: `docs/plans/2026-11-28-0036-chore-svar-2-8-bump-plan.md`.
+  with the host's boundary end. Then let `expectOnTheBar` in `test/probe/taskBarsDriver.ts` also
+  check the left and right ends of a part; until then the spec for a series does not notice it.
+  Source: `docs/plans/2026-11-28-0036-chore-svar-2-8-bump-plan.md`.
 - CI `--check` index guard for release-index staleness. Source:
   `docs/plans/2026-06-23-001-feat-community-release-pipeline-plan.md`.
 - Generate the in-app "What's New" bundle from release **tags** instead of the working tree, so the
@@ -3344,3 +3346,10 @@ review of the pull request that added the specs (two P2s):
 - **A name squeezed to no width would pass.** With `max-width: 0` the name is still laid
   out, and `expectReadableName` does not look at its width. To fix it, compare the name's
   `scrollWidth` with its `clientWidth`.
+
+### P3 — Three browser spec drivers each build the same stand-ins for a whole chart (2026-12-28)
+
+`chartMarkersDriver.ts`, `ganttNoticesDriver.ts` and `taskBarsDriver.ts` in `test/probe/` each
+keep their own inert `App` (`OBSIDIAN`) and empty graph parameters (`NOT_GENERATED`). Found by the
+code review of the pull request that added the third. To fix it, move both into one module that the
+three drivers import. A pull request of its own, because it changes drivers of three charts.
