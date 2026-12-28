@@ -83,11 +83,9 @@ To see it, open a Gantt on two tasks that have one subtask each and press "Colla
 Two rows are left, and "Expand all" is under the full-screen button. The arrows next to the
 tasks still expand them.
 
-This is why no spec presses "Expand all": with the four tasks in
-`test/specs/helpers/taskTreeDsl.ts`, the press fails with "element click intercepted". A
-handler that does nothing on "Expand all" would therefore go unnoticed (a P2 of the
-cross-model review of the pull request that added the specs). The unit specs do check which
-tasks a press should leave collapsed.
+The spec that presses "Expand all" (`test/specs/gantt-collapse-all.e2e.ts`) avoids this: its
+tasks leave five rows after "Collapse all". With three rows left, its press fails with
+"element click intercepted".
 
 To fix it, give the two groups of buttons places that cannot overlap at any height
 (`src/bases/GanttContainer.css`), start from a failing spec that presses "Expand all" on two
