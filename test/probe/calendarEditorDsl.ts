@@ -102,6 +102,8 @@ export interface CalendarEditor {
   readonly workingHours: WorkingHoursInEditor;
   readonly workingPattern: WorkingPatternInEditor;
   readonly timezone: TimezoneInEditor;
+  /** Whether the editor tells the user of availability blocks, which only the note can change. */
+  mentionsAvailability(): boolean;
   /** Whether the editor offers a save, by its button and to the view around it. */
   canBeSaved(): Promise<boolean>;
   /** Whether the editor warns of edits a user could lose, on screen and to the view around it. */
@@ -175,6 +177,7 @@ const openEditor: CalendarEditor = {
     followsTime: editor.readFollowsTime,
     saved: editor.readSavedTimezone,
   },
+  mentionsAvailability: editor.readMentionsAvailability,
   canBeSaved: editor.readCanBeSaved,
   hasUnsavedEdits: editor.readHasUnsavedEdits,
   save: editor.save,
@@ -210,14 +213,15 @@ export const stopTimeBeforeSummerTimeInAuckland = editor.stopTimeBeforeSummerTim
 export const startSummerTimeInAuckland = editor.startSummerTime;
 
 /**
- * Opens a calendar that works from nine to five, Monday to Friday, in no timezone, unless the
- * spec says otherwise.
+ * Opens a calendar that works from nine to five, Monday to Friday, in no timezone and without
+ * availability blocks, unless the spec says otherwise.
  */
 export async function editCalendar(contents: Partial<CalendarContents> = {}): Promise<CalendarEditor> {
   await editor.openCalendar({
     workingDays: 'Monday to Friday',
     workingHours: ['09:00-17:00'],
     timezone: '',
+    availability: [],
     nonWorkingDays: [],
     events: [],
     ...contents,

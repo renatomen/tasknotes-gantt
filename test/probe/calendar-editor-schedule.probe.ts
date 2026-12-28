@@ -114,4 +114,18 @@ describe('The working schedule in the calendar editor', () => {
 
     expect(editor.timezone.followsTime()).toBe(false);
   });
+
+  test('a calendar with availability blocks should mention them to the user', async () => {
+    const editor = await editCalendar({
+      availability: [{ workingDays: 'every Friday', hours: '10:00-14:00' }],
+    });
+
+    expect(editor.mentionsAvailability()).toBe(true);
+  });
+
+  test('a calendar without availability blocks should mention none', async () => {
+    const editor = await editCalendar({ availability: [] });
+
+    expect(editor.mentionsAvailability()).toBe(false);
+  });
 });

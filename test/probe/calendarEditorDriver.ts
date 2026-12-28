@@ -204,10 +204,17 @@ async function openNote(
   await expect.element(tabNamed('Edit')).toBeVisible();
 }
 
+/** The hours a calendar works on some of its days, such as "10:00-14:00" on every Friday. */
+export interface AvailabilityBlock {
+  workingDays: WorkingDays;
+  hours: string;
+}
+
 export interface CalendarContents extends Readonly<Record<DatedList, readonly DatedEntry[]>> {
   workingDays: WorkingDays;
   workingHours: readonly string[];
   timezone: string;
+  availability: readonly AvailabilityBlock[];
 }
 
 export async function openCalendar(calendar: CalendarContents): Promise<void> {
@@ -217,6 +224,12 @@ export async function openCalendar(calendar: CalendarContents): Promise<void> {
     timezone: calendar.timezone,
     non_working: calendar.nonWorkingDays.map(toNote),
     events: calendar.events.map(toNote),
+    ...(calendar.availability.length > 0 && {
+      availability: calendar.availability.map(({ workingDays, hours }) => ({
+        pattern: PATTERNS[workingDays],
+        hours: [hours],
+      })),
+    }),
   });
 }
 
@@ -553,6 +566,11 @@ export function readTimezoneOffset(): string | undefined {
   const hint = timezoneField().element().closest('.og-cal-field')!.querySelector('.og-cal-hint');
   expect(hint !== null && isSeen(hint), 'the timezone should have a hint').toBe(true);
   return /Currently (\S+)/.exec((hint as HTMLElement).innerText)?.[1];
+}
+
+export function readMentionsAvailability(): boolean {
+  expect(isAnnounced(tabNamed('Edit').element()), 'only the form mentions it, so it should be open').toBe(true);
+  return page.getByText(/^Availability blocks/).elements().some(isSeen);
 }
 
 const SUMMER_TIME_IN_AUCKLAND = new Date('2026-09-26T14:00:00Z');
