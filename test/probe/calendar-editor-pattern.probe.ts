@@ -19,12 +19,12 @@ describe('The working pattern in the calendar editor', () => {
     expect(editor.workingPattern.weekdays()).toEqual(['Friday']);
   });
 
-  test('an attempt to drop the only working day should leave nothing to save', async () => {
+  test('an attempt to drop the only working day should leave no unsaved edits', async () => {
     const editor = await editCalendar({ workingDays: 'every Friday' });
 
     await editor.workingPattern.dropDay('Friday');
 
-    expect(await editor.canBeSaved()).toBe(false);
+    expect(await editor.hasUnsavedEdits()).toBe(false);
   });
 
   test('a pattern should repeat after a whole number of weeks', async () => {

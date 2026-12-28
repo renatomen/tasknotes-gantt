@@ -134,7 +134,7 @@ async function writeNote(changes: Record<string, unknown>): Promise<void> {
 }
 
 /** What the open editor offers the view around it, which asks a user who closes it what to do. */
-let form: Pick<ReturnType<typeof CalendarEditorForm>, 'canSave' | 'save'>;
+let form: Pick<ReturnType<typeof CalendarEditorForm>, 'canSave' | 'hasUnsavedEdits' | 'save'>;
 
 function addToVault(name: string, workingDays: WorkingDays): void {
   vault.set(linkTo(name), { name, workingDays });
@@ -481,6 +481,16 @@ export async function readCanBeSaved(): Promise<boolean> {
     })
     .toBe(offeredToView);
   return offeredToView;
+}
+
+export async function readHasUnsavedEdits(): Promise<boolean> {
+  const toldToView = form.hasUnsavedEdits();
+  await expect
+    .poll(() => page.getByText('Unsaved changes').elements().some(isSeen), {
+      message: 'the editor should warn of unsaved edits exactly when it tells the view around it',
+    })
+    .toBe(toldToView);
+  return toldToView;
 }
 
 export const readTimesSaved = (): number => timesSaved;

@@ -63,6 +63,8 @@ export interface CalendarEditor {
   readonly workingPattern: WorkingPatternInEditor;
   /** Whether the editor offers a save, by its button and to the view around it. */
   canBeSaved(): Promise<boolean>;
+  /** Whether the editor warns of edits a user could lose, on screen and to the view around it. */
+  hasUnsavedEdits(): Promise<boolean>;
   save(): Promise<void>;
   /** Starts a save that lasts until `finishSaving`. */
   startSaving(): Promise<void>;
@@ -115,6 +117,7 @@ const openEditor: CalendarEditor = {
     saved: editor.readSavedPattern,
   },
   canBeSaved: editor.readCanBeSaved,
+  hasUnsavedEdits: editor.readHasUnsavedEdits,
   save: editor.save,
   startSaving: editor.startSaving,
   finishSaving: editor.finishSaving,
