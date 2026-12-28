@@ -68,11 +68,15 @@ export async function openGantt({ expected }: { expected: readonly TaskNote[] })
   });
 }
 
-export async function collapseAll({ remaining }: { remaining: readonly TaskNote[] }): Promise<void> {
+/** Presses the button if it offers what is wanted, and waits until exactly these tasks show. */
+export async function takeOffer(
+  wanted: "collapse" | "expand",
+  { shownAfter }: { shownAfter: readonly TaskNote[] },
+): Promise<void> {
   const offer = await readOffer();
-  if (offer !== "collapse") throw new Error(`the Gantt does not offer to collapse the tasks; its offer: ${offer}`);
+  if (offer !== wanted) throw new Error(`the Gantt does not offer to ${wanted} the tasks; its offer: ${offer}`);
   await $(COLLAPSE_BUTTON).click();
-  await waitForTasks(remaining, SETTLE_TIMEOUT_MS);
+  await waitForTasks(shownAfter, SETTLE_TIMEOUT_MS);
 }
 
 export async function readOffer(): Promise<Offer> {
