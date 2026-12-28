@@ -1,7 +1,7 @@
 /* global getComputedStyle, OffscreenCanvas, Element, HTMLInputElement, DOMRect */
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { page, type Locator } from 'vitest/browser';
+import { page, userEvent, type Locator } from 'vitest/browser';
 import CalendarEditorForm from '../../src/editor/CalendarEditorForm.svelte';
 import { formFromFrontmatter } from '../../src/editor/calendarEditorState';
 import { classifyMember } from '../../src/editor/unionPreview';
@@ -9,8 +9,20 @@ import { classifyMember } from '../../src/editor/unionPreview';
 const PATTERNS = {
   'Monday to Friday': 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
   'Sunday to Thursday': 'FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH',
+  'Monday to Thursday': 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH',
+  'every second Monday': 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO',
+  'every third Monday': 'FREQ=WEEKLY;INTERVAL=3;BYDAY=MO',
+  /** In an order the editor does not write itself, so writing it again would change the note. */
+  'every Friday': 'BYDAY=FR;FREQ=WEEKLY',
+  'the 31st of every month': 'FREQ=MONTHLY;BYMONTHDAY=31',
 };
 export type WorkingDays = keyof typeof PATTERNS;
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+/** A Monday, for the patterns that need to know their first week. */
+const FIRST_WEEK = '2026-01-05';
 
 const PREVIEWS = {
   week: { tab: 'Week', drawing: '.og-week-grid' },
@@ -49,6 +61,7 @@ const THEME = {
 const calendarNote = (workingDays: WorkingDays): Record<string, unknown> => ({
   tngantt: 'calendar',
   pattern: PATTERNS[workingDays],
+  ...(PATTERNS[workingDays].includes('INTERVAL') && { pattern_start: FIRST_WEEK }),
 });
 
 /** What a note says when it has each mistake. */
@@ -374,6 +387,55 @@ export async function stopBeingMarker(list: DatedList, date: string): Promise<vo
 export function readMarkerChoices(list: DatedList): number {
   expect(dateFieldsOf(list), `${LISTS[list].title} should have a day to look at`).not.toEqual([]);
   return markerBoxesOf(list).elements().length;
+}
+
+const weekdayButton = (day: Weekday): Locator =>
+  page
+    .getByRole('group', { name: 'Working weekdays' })
+    .getByRole('button', { name: day.slice(0, 3), exact: true });
+
+/** The editor may refuse, so a spec reads the outcome itself. */
+export async function askToDropDay(day: Weekday): Promise<void> {
+  expect(readWorkingWeekdays(), `${day} should be a working day before it is dropped`).toContain(day);
+  await weekdayButton(day).click();
+}
+
+const OPAQUE = 255;
+
+/** A working day is both filled with colour and announced as pressed. */
+export const readWorkingWeekdays = (): Weekday[] =>
+  WEEKDAYS.filter((day) => {
+    const button = weekdayButton(day).element();
+    const [, , , opacity] = pixelOf(getComputedStyle(button).backgroundColor);
+    const isPressed = button.getAttribute('aria-pressed') === 'true';
+    expect(opacity, `${day} should be filled exactly when it is announced as a working day`).toBe(
+      isPressed ? OPAQUE : 0
+    );
+    return isPressed;
+  });
+
+/** Types a number and leaves the field, which is when the editor takes it. */
+async function enterNumber(field: string, number: number): Promise<void> {
+  const box = page.elementLocator(document.querySelector(field)!);
+  await box.fill(String(number));
+  await expect.element(box).toHaveValue(number);
+  await userEvent.tab();
+}
+
+export const repeatEvery = (periods: number): Promise<void> =>
+  enterNumber('.og-rrule-interval input', periods);
+
+export async function repeatMonthlyOn(day: number): Promise<void> {
+  await page.elementLocator(document.querySelector('.og-rrule-row select')!).selectOptions('Monthly');
+  await expect.poll(() => document.querySelector('.og-rrule-monthly')).not.toBeNull();
+  await enterNumber('.og-rrule-monthly input[type="number"]', day);
+}
+
+/** The working days the note says, by name, or its own words when they have no name here. */
+export function readSavedPattern(): string {
+  const saved = String(note.pattern);
+  const named = Object.entries(PATTERNS).find(([, pattern]) => pattern === saved);
+  return named?.[0] ?? saved;
 }
 
 const saveButton = (): Locator => page.getByRole('button', { name: /^(Save|Saving…)$/ });
