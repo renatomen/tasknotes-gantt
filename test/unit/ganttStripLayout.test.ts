@@ -5,7 +5,7 @@ import {
   ganttStripLayoutFor,
 } from '../../src/editor/ganttStripLayout';
 import { collectShadedDates } from '../../src/bases/calendarShading';
-import type { CalendarDefinition } from '../../src/controller/calendar/schema';
+import { addDaysIso, type CalendarDefinition } from '../../src/controller/calendar/schema';
 
 const base = (over: Partial<CalendarDefinition> = {}): CalendarDefinition => ({
   kind: 'calendar',
@@ -44,23 +44,21 @@ describe('buildGanttStrip', () => {
   });
 
   it('emits one cell per day across the window', () => {
-    const strip = buildGanttStrip(base());
-    expect(strip.cells).toHaveLength(strip.cells.length);
-    expect(strip.cells[0]?.date).toBe(strip.window.startDate);
-    // Contiguous, ascending days.
-    for (let i = 1; i < strip.cells.length; i += 1) {
-      expect(strip.cells[i]!.date > strip.cells[i - 1]!.date).toBe(true);
-    }
+    const { cells, window } = buildGanttStrip(base());
+    const dates = cells.map((c) => c.date);
+    expect(dates[0]).toBe(window.startDate);
+    expect(dates.map((date) => addDaysIso(date, 1))).toEqual([...dates.slice(1), window.endDateExclusive]);
   });
 
-  it('places markers as fractional positions with their names', () => {
+  it('places a named marker where its day starts, as a fraction of the strip', () => {
     const strip = buildGanttStrip(
-      base({ pattern: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', markers: [{ date: '2026-02-16', name: 'Launch' }] }),
+      base({
+        nonWorking: [span('2026-01-05', '2026-01-06', 'New Year')],
+        markers: [{ date: '2026-01-12', name: 'Launch' }],
+      }),
     );
-    expect(strip.markers).toHaveLength(1);
-    expect(strip.markers[0]?.name).toBe('Launch');
-    expect(strip.markers[0]?.xFraction).toBeGreaterThanOrEqual(0);
-    expect(strip.markers[0]?.xFraction).toBeLessThanOrEqual(1);
+    // The strip starts on 2026-01-05 and is 98 days long.
+    expect(strip.markers).toMatchObject([{ name: 'Launch', xFraction: 7 / 98 }]);
   });
 
   it('keeps multiple markers that share a date and stacks them by slot', () => {
@@ -79,30 +77,15 @@ describe('buildGanttStrip', () => {
     expect(strip.markers.map((m) => m.stackIndex)).toEqual([0, 1]);
   });
 
-  it('reserves label rows only for named same-date markers', () => {
-    const named = buildGanttStrip(
-      base({
-        markers: [
-          { date: '2026-02-16', name: 'Launch' },
-          { date: '2026-02-16', name: 'Freeze' },
-        ],
-      }),
+  it.each([
+    { on: 'one named marker', names: ['Launch'], rows: 0 },
+    { on: 'two named markers', names: ['Launch', 'Freeze'], rows: 1 },
+    { on: 'two unnamed markers, which draw no label', names: [undefined, undefined], rows: 0 },
+  ])('reserves $rows extra label rows for a day with $on', ({ names, rows }) => {
+    const strip = buildGanttStrip(
+      base({ markers: names.map((name) => ({ date: '2026-02-16', name })) }),
     );
-    expect(named.labelStackDepth).toBe(1);
-
-    // Both stack the line but draw no label, so no extra label row is reserved.
-    const unnamed = buildGanttStrip(
-      base({
-        markers: [
-          { date: '2026-02-16', name: undefined },
-          { date: '2026-02-16', name: undefined },
-        ],
-      }),
-    );
-    expect(unnamed.labelStackDepth).toBe(0);
-
-    const single = buildGanttStrip(base({ markers: [{ date: '2026-02-16', name: 'Launch' }] }));
-    expect(single.labelStackDepth).toBe(0);
+    expect(strip.labelStackDepth).toBe(rows);
   });
 
   it('counts a named marker in a later slot even behind an unnamed one', () => {

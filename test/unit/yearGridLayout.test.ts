@@ -61,8 +61,15 @@ describe('buildYearGrid', () => {
   it('pads the leading and trailing partial weeks with out-of-year cells', () => {
     const grid = buildYearGrid(base(), 2025);
     const padding = grid.cells.filter((c) => !c.inYear);
-    // 2025-01-01 is Wednesday, so Mon+Tue of the first column are padding.
-    expect(padding.length).toBeGreaterThan(0);
+    // 2025 starts and ends on a Wednesday.
+    expect(padding.map((c) => c.date)).toEqual([
+      '2024-12-30',
+      '2024-12-31',
+      '2026-01-01',
+      '2026-01-02',
+      '2026-01-03',
+      '2026-01-04',
+    ]);
     expect(padding.every((c) => c.dayClass === 'working')).toBe(true);
   });
 
@@ -195,7 +202,7 @@ describe('buildYearGridUnion', () => {
     expect(classOf(grid, '2025-06-14')).toBe('marker');
   });
 
-  it('holds precedence conflict > marker > blocking > event > working', () => {
+  it('lets a conflict win over a marker, a blocking day and an event', () => {
     // 2025-03-10 (Monday) is simultaneously: blocked by member B, covered by
     // member A (→ conflict), a marker on member C, and an event on member D.
     const grid = buildYearGridUnion(
@@ -273,10 +280,9 @@ describe('monthColumns', () => {
 
   it('lists the months in order, each in a later column than the last', () => {
     const cols = monthColumns(buildYearGrid(base(), 2026));
-    for (let i = 1; i < cols.length; i += 1) {
-      expect(cols[i].month).toBe(cols[i - 1].month + 1);
-      expect(cols[i].column).toBeGreaterThan(cols[i - 1].column);
-    }
+    const columns = cols.map((c) => c.column);
+    expect(cols.map((c) => c.month)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(columns).toEqual([...new Set(columns)].sort((a, b) => a - b));
   });
 });
 
