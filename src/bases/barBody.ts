@@ -33,7 +33,7 @@ export interface BarFacts {
 }
 
 /** A stretch of worked or blocked days, as fractions of the bar. */
-export interface StretchPiece {
+interface StretchPiece {
   left: number;
   width: number;
   blocked: boolean;
@@ -65,13 +65,11 @@ function partsOf({ start, end, custom = {} }: BarFacts, readScale: () => ScaleSn
   if (!snapshot) return null;
   const lastInstant = endFromExclusiveBoundary(end);
   const seriesSpine = calendarItemFamily !== undefined;
-  return (
-    occupancyRender(occupancyRuns, start, lastInstant, { snapshot, seriesSpine }) ??
-    stretchedParts(ghostRuns, start, lastInstant, snapshot)
-  );
+  const occurrences =
+    occupancyRuns.length > 0 ? occupancyRender(occupancyRuns, start, lastInstant, { snapshot, seriesSpine }) : null;
+  return occurrences ?? stretchedParts(ghostRuns, start, lastInstant, snapshot);
 }
 
-/** Null when nothing is blocked, or when the columns are too coarse to place blocked days. */
 function stretchedParts(
   ghostRuns: readonly GhostRunSpan[],
   start: Date,
