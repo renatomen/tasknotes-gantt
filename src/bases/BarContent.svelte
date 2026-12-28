@@ -22,10 +22,11 @@
   //
   // Passed once as a stable prop to `<Gantt>` (see GanttContainer) — SVAR's
   // reinitStore does not read taskTemplate, so this never re-inits the store.
-  /* global Element, HTMLElement, Event */
+  /* global Element, HTMLElement */
   import type { IInnerApi } from '@svar-ui/svelte-gantt';
   import PaletteMark from './PaletteMark.svelte';
   import { describeBarBody, labelLimitOf } from './barBody';
+  import { stopDragEvents } from './barDragGuard';
   import type { IconSpec } from './barTreatment';
   import { drawnIcon } from './paletteIcon';
   import type { EstimateMeaning } from './viewOptions';
@@ -125,22 +126,6 @@
     const sourceTaskId = data?.custom?.sourceTaskId;
     return sourceTaskId ? resolveOccupancyActivationPath(piece, sourceTaskId) : undefined;
   };
-
-  /**
-   * Swallow drag-initiating events (pointer, mouse AND touch — SVAR starts a
-   * bar drag from all three) so pressing the node — an occupancy piece or the
-   * override dot — can never move the bar's dates; click/dblclick still
-   * bubble, so selection, hover tooltips, and piece-routed activation keep
-   * working.
-   */
-  function stopDragEvents(node: Element): () => void {
-    const stop = (e: Event): void => e.stopPropagation();
-    const events = ['pointerdown', 'mousedown', 'touchstart', 'touchmove'] as const;
-    for (const evt of events) node.addEventListener(evt, stop);
-    return () => {
-      for (const evt of events) node.removeEventListener(evt, stop);
-    };
-  }
 
   function stopDragEventsWhen(enabled: boolean) {
     return (node: Element): (() => void) | undefined =>
