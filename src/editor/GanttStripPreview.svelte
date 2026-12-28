@@ -3,13 +3,13 @@
    * The gantt-strip preview: a zoomed-out day strip rendered from the pure
    * {@link GanttStripLayout}. Shaded days paint with the chart's own holiday
    * background variable and markers ride as vertical lines, so the strip reads
-   * as the live chart would. A null layout is a set; an `invalid` layout flags.
+   * as the live chart would. An `invalid` layout shows the flag state.
    */
   import { buildConflictTooltip } from './unionPreview';
   import type { GanttStripLayout, StripCell, StripMarker } from './ganttStripLayout';
 
   interface Props {
-    layout: GanttStripLayout | null;
+    layout: GanttStripLayout;
   }
 
   const { layout }: Props = $props();
@@ -42,16 +42,13 @@
   // layout) — otherwise labels beyond the first slot overrun the fixed
   // reservation and clip at the scrollport.
   const LABEL_SLOT_EM = 1.4;
-  const labelStackDepth = $derived(layout !== null && !layout.invalid ? layout.labelStackDepth : 0);
 </script>
 
 <div class="og-strip">
-  {#if layout === null}
-    <p class="og-strip-note">The gantt-strip preview applies to a calendar, not a set.</p>
-  {:else if layout.invalid}
+  {#if layout.invalid}
     <p class="og-strip-flag">Can’t preview — {layout.invalid}</p>
   {:else}
-    <div class="og-strip-track" style="margin-block-start: calc(1.5rem + {labelStackDepth * LABEL_SLOT_EM}em)">
+    <div class="og-strip-track" style="margin-block-start: calc(1.5rem + {layout.labelStackDepth * LABEL_SLOT_EM}em)">
       <div class="og-strip-cells">
         {#each layout.cells as cell (cell.date)}
           <div
@@ -79,16 +76,10 @@
     gap: 1rem;
   }
 
-  .og-strip-note,
   .og-strip-flag {
     margin: 0;
     font-size: var(--font-ui-small, 0.8125rem);
-  }
-  .og-strip-flag {
     color: var(--text-error);
-  }
-  .og-strip-note {
-    color: var(--text-muted);
   }
 
   .og-strip-track {
