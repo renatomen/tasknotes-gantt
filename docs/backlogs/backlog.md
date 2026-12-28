@@ -3305,16 +3305,20 @@ PR 612 (a P2).
 
 To fix it, add a case with a weekly pattern.
 
-### P2 — The fields and buttons of the calendar form have their look written three times (2026-12-29)
+### P2 — The fields and buttons of the calendar form have their look written several times (2026-12-29)
 
-`DatedEntryList.svelte`, `CalendarFields.svelte` and `MemberCalendars.svelte` in `src/editor/`
-each hold the same rules for a field, "+ Add" and "Remove", because Svelte scopes styles per
-component. A change to one has to be made in all three. Specs notice when working hours, the
-lists of days or the members stop looking alike. Found by the review of the split of
-`CalendarEditorForm.svelte`.
+Svelte scopes styles per component, so these components in `src/editor/` repeat the same rules,
+and a change to one copy has to be made in all of them:
+
+- "+ Add" and "Remove": `DatedEntryList.svelte`, `CalendarFields.svelte`, `MemberCalendars.svelte`.
+- The place and the input of a field: those three and `CalendarEditorForm.svelte`. The input also
+  in `WorkingPatternEditor.svelte`.
+
+Specs notice when working hours, the lists of days or the members stop looking alike. Found by
+the review of the split of `CalendarEditorForm.svelte`.
 
 To fix it, give the row of a list, with its Remove, and the "+ Add" button a component each,
-or let the three share one style file, as `GanttContainer.svelte` takes its styles from a file.
+or let all five share one style file, as `GanttContainer.svelte` takes its styles from a file.
 
 ### P3 — No browser spec sees where the legend draws the corner dot, or how large (2026-12-28)
 
