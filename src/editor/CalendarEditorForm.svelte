@@ -31,6 +31,7 @@
   import CalendarFields from './CalendarFields.svelte';
   import FieldError from './FieldError.svelte';
   import FormSection from './FormSection.svelte';
+  import MemberCalendars from './MemberCalendars.svelte';
   import { validateNoteName } from './noteName';
 
   interface Props {
@@ -177,17 +178,6 @@
   function reload(): void {
     onReload?.();
   }
-
-  /** Svelte action: wire the vault `[[` suggester onto a member input, and
-      close it when the input unmounts so no popover or keymap scope lingers. */
-  function memberSuggest(node: HTMLInputElement, index: number) {
-    const dispose = attachMemberSuggest?.(node, index);
-    return {
-      destroy() {
-        dispose?.();
-      },
-    };
-  }
 </script>
 
 <div class="og-cal-form">
@@ -296,31 +286,11 @@
   {#if form.kind === 'calendar'}
     <CalendarFields bind:form {errors} {attachTimezoneSuggest} />
   {:else}
-    <FormSection title="Member calendars">
-      <fieldset class="og-cal-field">
-        {#each form.members as _member, i (i)}
-          <div class="og-cal-entry og-cal-entry-member">
-            <input
-              class="og-cal-control"
-              type="text"
-              bind:value={form.members[i]}
-              placeholder="[[Calendar note]]"
-              use:memberSuggest={i}
-            />
-            <button
-              type="button"
-              class="og-cal-remove"
-              aria-label="Remove member"
-              onclick={() => form.members.splice(i, 1)}
-            >Remove</button>
-          </div>
-        {/each}
-        <button type="button" class="og-cal-add" onclick={() => form.members.push('')}>
-          + Add member
-        </button>
-        <FieldError message={errors.members} />
-      </fieldset>
-    </FormSection>
+    <MemberCalendars
+      bind:members={form.members}
+      error={errors.members}
+      {attachMemberSuggest}
+    />
   {/if}
   {/if}
 </div>
@@ -462,43 +432,6 @@
     color: var(--text-error);
   }
 
-  /* Aligned entry grid, so that a list reads as the rows of one table. */
-  .og-cal-entry {
-    display: grid;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .og-cal-entry-member {
-    grid-template-columns: minmax(0, 1fr) max-content;
-  }
-
-  .og-cal-add {
-    align-self: flex-start;
-    margin-top: 0.15rem;
-    padding: 0.3rem 0.6rem;
-    font-size: var(--font-ui-smaller, 0.75rem);
-    color: var(--text-muted);
-    background: transparent;
-    border: 1px dashed var(--background-modifier-border);
-    border-radius: var(--radius-s, 4px);
-    cursor: pointer;
-  }
-  .og-cal-add:hover {
-    color: var(--text-normal);
-    border-color: var(--background-modifier-border-hover);
-  }
-  .og-cal-remove {
-    padding: 0.3rem 0.5rem;
-    font-size: var(--font-ui-smaller, 0.75rem);
-    color: var(--text-muted);
-    background: transparent;
-    border: none;
-    cursor: pointer;
-  }
-  .og-cal-remove:hover {
-    color: var(--text-error);
-  }
-
   .og-cal-notice {
     display: flex;
     flex-wrap: wrap;
@@ -583,11 +516,5 @@
         transparent 4px
       ),
       color-mix(in srgb, var(--background-modifier-error, #e5534b) 40%, var(--background-primary));
-  }
-
-  @media (max-width: 30rem) {
-    .og-cal-entry-member {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 </style>
