@@ -3332,3 +3332,15 @@ it. Found by the final review of the pull request that added the specs (a P2).
 
 To fix it, let the driver also ask the browser whether each notice can be seen, with
 `checkVisibility({ opacityProperty: true, visibilityProperty: true })`.
+
+### P3 — The specs for the marker lines miss two ways a name can go wrong (2026-12-28)
+
+Both are about `test/probe/chartMarkersDriver.ts`, and both were found by the cross-model
+review of the pull request that added the specs (two P2s):
+
+- **Names that share a day could stand beside each other.** `readNamesFromTopToBottom`
+  checks only that each name starts below the one before it. To fix it, also compare the
+  centres of the names, and of their lines.
+- **A name squeezed to no width would pass.** With `max-width: 0` the name is still laid
+  out, and `expectReadableName` does not look at its width. To fix it, compare the name's
+  `scrollWidth` with its `clientWidth`.
