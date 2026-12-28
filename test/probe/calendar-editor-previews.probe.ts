@@ -71,7 +71,7 @@ describe('Previews in the calendar editor', () => {
   test('a set without calendars should stop asking once it has its first one', async () => {
     const editor = await editCalendarSet({ members: {} });
 
-    await editor.addMember('Auckland', 'Monday to Friday');
+    await editor.members.add('Auckland', 'Monday to Friday');
     await editor.preview('week');
 
     expect(editor.guidance()).toEqual([]);

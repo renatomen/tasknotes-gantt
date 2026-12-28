@@ -3286,6 +3286,40 @@ review of PR 611 (a P2).
 
 To fix it, also expect `weekdays()` to be Monday to Thursday.
 
+### P3 — A set preview that hides its days behind the request for calendars would pass its specs (2026-12-29)
+
+`openPreview` in `test/probe/calendarEditorDriver.ts` accepts either the drawing of a preview
+or the request to add member calendars, also for a set that has members. `readConflicts` there
+also reads days the user cannot see. If the preview of a set with members hid its days and
+showed the request instead, the specs about conflicts would pass. Found by the cross-model
+review of PR 612 (a P2).
+
+To fix it, expect the drawing for a set with members, and read only the conflicts a user sees.
+
+### P3 — No test places a marker on the strip of a calendar with a working pattern (2026-12-29)
+
+The cases of "places a named marker on $on where that day starts" in
+`test/unit/ganttStripLayout.test.ts` all leave out the working pattern. A marker that is only
+placed wrongly on a calendar with one would go unnoticed. Found by the cross-model review of
+PR 612 (a P2).
+
+To fix it, add a case with a weekly pattern.
+
+### P2 — The fields and buttons of the calendar form have their look written several times (2026-12-29)
+
+Svelte scopes styles per component, so these components in `src/editor/` repeat the same rules,
+and a change to one copy has to be made in all of them:
+
+- "+ Add" and "Remove": `DatedEntryList.svelte`, `CalendarFields.svelte`, `MemberCalendars.svelte`.
+- The place and the input of a field: those three and `CalendarEditorForm.svelte`. The input also
+  in `WorkingPatternEditor.svelte`.
+
+Specs notice when working hours, the lists of days or the members stop looking alike. Found by
+the review of the split of `CalendarEditorForm.svelte`.
+
+To fix it, give the row of a list, with its Remove, and the "+ Add" button a component each,
+or let all five share one style file, as `GanttContainer.svelte` takes its styles from a file.
+
 ### P3 — No browser spec sees where the legend draws the corner dot, or how large (2026-12-28)
 
 `test/probe/legend-samples.probe.ts` checks that the estimate override's sample has the

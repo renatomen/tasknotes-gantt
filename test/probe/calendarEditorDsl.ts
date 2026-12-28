@@ -1,5 +1,6 @@
 import * as editor from './calendarEditorDriver';
 import type {
+  CalendarContents,
   ColourKey,
   DatedEntry,
   DatedList,
@@ -13,6 +14,8 @@ import type {
 export interface ListInEditor {
   /** How the list is painted, to compare it with another list. */
   look(): ReturnType<typeof editor.readLook>;
+  /** What breaks the table of entries, such as "Remove of 2026-04-03 is on another line". */
+  outOfLine(): string[];
 }
 
 /** A list of days in the open calendar. A day is named by its "YYYY-MM-DD" date. */
@@ -27,10 +30,40 @@ export interface DaysInEditor extends ListInEditor {
   canHaveMarkers(): boolean;
   /** What the editor shows for each entry: "2026-04-14 Release", or why it can't be edited here. */
   shown(): string[];
-  /** What breaks the table of days, such as "Remove of 2026-04-03 is on another line". */
-  outOfLine(): string[];
   /** The entries in the calendar's note, as of the last save. */
   saved(): DatedEntry[];
+}
+
+/** The hours the open calendar works on a working day, such as "09:00-17:00". */
+export interface WorkingHoursInEditor extends ListInEditor {
+  add(hours: string): Promise<void>;
+  remove(hours: string): Promise<void>;
+  /** The hours in the calendar's note, as of the last save. */
+  saved(): string[];
+}
+
+/** The timezone of the open calendar, such as "Pacific/Auckland". */
+export interface TimezoneInEditor {
+  change(timezone: string): Promise<void>;
+  /** How far the editor says the timezone is from UTC right now, such as "UTC+12:00". */
+  offset(): string | undefined;
+  /** Whether the editor follows the time to keep the offset right. For a spec that stops the time. */
+  followsTime(): boolean;
+  /** The timezone in the calendar's note, as of the last save. */
+  saved(): unknown;
+}
+
+/** The calendars in the open set, by name. */
+export interface MembersInEditor {
+  /** Adds a calendar that is in the vault to the set. */
+  add(name: string, workingDays: WorkingDays): Promise<void>;
+  remove(name: string): Promise<void>;
+  /** The calendars in the set's note, as of the last save. */
+  saved(): string[];
+  /** How the members are painted, to compare them with the entries of another list. */
+  look(): ReturnType<typeof editor.readEntriesLook>;
+  /** What breaks the table of members, such as "Remove of [[Cairo]] is on another line". */
+  outOfLine(): string[];
 }
 
 /** When the open calendar works. */
@@ -43,8 +76,12 @@ export interface WorkingPatternInEditor {
   repeatEvery(weeks: number): Promise<void>;
   /** Asks for a pattern that works on one day of each month. */
   repeatMonthlyOn(day: number): Promise<void>;
+  /** Makes a pattern count its weeks from a "YYYY-MM-DD" date. */
+  startOn(date: string): Promise<void>;
   /** The pattern in the calendar's note, as of the last save, such as "every second Monday". */
   saved(): string;
+  /** The date in the calendar's note that the pattern counts from, as of the last save. */
+  savedStart(): unknown;
 }
 
 /** DSL for specs about editing a calendar, or a set of calendars, and previewing it. */
@@ -62,8 +99,11 @@ export interface CalendarEditor {
   toFix(): string[];
   readonly nonWorkingDays: DaysInEditor;
   readonly events: DaysInEditor;
-  readonly workingHours: ListInEditor;
+  readonly workingHours: WorkingHoursInEditor;
   readonly workingPattern: WorkingPatternInEditor;
+  readonly timezone: TimezoneInEditor;
+  /** Whether the editor tells the user of availability blocks, which only the note can change. */
+  mentionsAvailability(): boolean;
   /** Whether the editor offers a save, by its button and to the view around it. */
   canBeSaved(): Promise<boolean>;
   /** Whether the editor warns of edits a user could lose, on screen and to the view around it. */
@@ -78,14 +118,15 @@ export interface CalendarEditor {
   timesSaved(): number;
   /** Moves the year preview on by one year. */
   showNextYear(): Promise<void>;
-  /** Adds a calendar that is in the vault to the set. */
-  addMember(name: string, workingDays: WorkingDays): Promise<void>;
+  readonly members: MembersInEditor;
   /** What the editor asks the user to do before there is anything to preview. */
   guidance(): string[];
   /** Why a preview draws no days, such as "Can’t preview — pattern must be a literal RRULE string". */
   problems(): string[];
   /** What the editor says each colour of a preview means, in the order it explains them. */
   explainedColours(): ColourKey[];
+  /** What the editor suggests for which field, such as "calendars for Auckland". */
+  suggestions(): string[];
   /** The names of the calendars the editor looked up in the vault, once for each time it did. */
   calendarsLookedUp(): string[];
   /** The "YYYY-MM-DD" dates of the days a preview marks as in conflict. */
@@ -94,7 +135,10 @@ export interface CalendarEditor {
   yearShown(): number;
 }
 
-const listInEditor = (list: List): ListInEditor => ({ look: () => editor.readLook(list) });
+const listInEditor = (list: Exclude<List, 'members'>): ListInEditor => ({
+  look: () => editor.readLook(list),
+  outOfLine: () => editor.readOutOfLine(list),
+});
 
 const daysInEditor = (list: DatedList): DaysInEditor => ({
   ...listInEditor(list),
@@ -104,7 +148,6 @@ const daysInEditor = (list: DatedList): DaysInEditor => ({
   stopBeingMarker: (date) => editor.stopBeingMarker(list, date),
   canHaveMarkers: () => editor.readMarkerChoices(list) > 0,
   shown: () => editor.readEntries(list),
-  outOfLine: () => editor.readOutOfLine(list),
   saved: () => editor.readNote(list),
 });
 
@@ -113,14 +156,28 @@ const openEditor: CalendarEditor = {
   toFix: editor.readMistakes,
   nonWorkingDays: daysInEditor('nonWorkingDays'),
   events: daysInEditor('events'),
-  workingHours: listInEditor('workingHours'),
+  workingHours: {
+    ...listInEditor('workingHours'),
+    add: (hours) => editor.addText('workingHours', hours),
+    remove: (hours) => editor.removeText('workingHours', hours),
+    saved: () => editor.readSavedTexts('workingHours'),
+  },
   workingPattern: {
     dropDay: editor.askToDropDay,
     weekdays: editor.readWorkingWeekdays,
     repeatEvery: editor.repeatEvery,
     repeatMonthlyOn: editor.repeatMonthlyOn,
+    startOn: editor.startPatternOn,
     saved: editor.readSavedPattern,
+    savedStart: editor.readSavedPatternStart,
   },
+  timezone: {
+    change: editor.changeTimezone,
+    offset: editor.readTimezoneOffset,
+    followsTime: editor.readFollowsTime,
+    saved: editor.readSavedTimezone,
+  },
+  mentionsAvailability: editor.readMentionsAvailability,
   canBeSaved: editor.readCanBeSaved,
   hasUnsavedEdits: editor.readHasUnsavedEdits,
   save: editor.save,
@@ -133,22 +190,42 @@ const openEditor: CalendarEditor = {
   tryToPreview: editor.openPreviewWithProblem,
   returnToForm: editor.openForm,
   showNextYear: editor.showNextYear,
-  addMember: editor.addMember,
+  members: {
+    add: editor.addMember,
+    remove: editor.removeMember,
+    saved: editor.readSavedMembers,
+    look: () => editor.readEntriesLook('members'),
+    outOfLine: () => editor.readOutOfLine('members'),
+  },
   guidance: editor.readGuidance,
   problems: editor.readProblems,
   explainedColours: editor.readColourKeys,
+  suggestions: editor.readSuggestions,
   calendarsLookedUp: editor.readLookups,
   conflicts: editor.readConflicts,
   yearShown: editor.readYear,
 };
 
-/** Opens a calendar that works from nine to five, Monday to Friday unless the spec says otherwise. */
-export async function editCalendar({
-  workingDays = 'Monday to Friday',
-  nonWorkingDays = [],
-  events = [],
-}: Partial<Record<DatedList, DatedEntry[]>> & { workingDays?: WorkingDays } = {}): Promise<CalendarEditor> {
-  await editor.openCalendar(workingDays, { nonWorkingDays, events });
+/** Stops the time for this spec, just before the clocks of Auckland go forward from UTC+12:00. */
+export const stopTimeBeforeSummerTimeInAuckland = editor.stopTimeBeforeSummerTime;
+
+/** Lets the time pass until the clocks of Auckland have gone forward to UTC+13:00. */
+export const startSummerTimeInAuckland = editor.startSummerTime;
+
+/**
+ * Opens a calendar that works from nine to five, Monday to Friday, in no timezone and without
+ * availability blocks, unless the spec says otherwise.
+ */
+export async function editCalendar(contents: Partial<CalendarContents> = {}): Promise<CalendarEditor> {
+  await editor.openCalendar({
+    workingDays: 'Monday to Friday',
+    workingHours: ['09:00-17:00'],
+    timezone: '',
+    availability: [],
+    nonWorkingDays: [],
+    events: [],
+    ...contents,
+  });
   return openEditor;
 }
 

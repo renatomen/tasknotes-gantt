@@ -1,6 +1,7 @@
 /* global getComputedStyle, OffscreenCanvas, Element, HTMLInputElement, DOMRect */
-import { expect } from 'vitest';
-import { render } from 'vitest-browser-svelte';
+import { tick } from 'svelte';
+import { expect, onTestFinished, vi } from 'vitest';
+import { cleanup, render } from 'vitest-browser-svelte';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import CalendarEditorForm from '../../src/editor/CalendarEditorForm.svelte';
 import { formFromFrontmatter } from '../../src/editor/calendarEditorState';
@@ -45,9 +46,13 @@ const LISTS = {
   nonWorkingDays: { title: 'Non-working days', entry: 'non-working day', key: 'non_working' },
   events: { title: 'Events', entry: 'event', key: 'events' },
   workingHours: { title: 'Working hours', entry: 'hours', key: 'working_hours' },
+  members: { title: 'Member calendars', entry: 'member', key: 'calendars' },
 } as const;
 export type List = keyof typeof LISTS;
-export type DatedList = Exclude<List, 'workingHours'>;
+/** The lists whose entries are one text each. */
+const TEXT_LISTS = ['workingHours', 'members'] as const;
+export type TextList = (typeof TEXT_LISTS)[number];
+export type DatedList = Exclude<List, TextList>;
 
 /** The Obsidian colours the editor paints with, fixed here because each Obsidian theme has its own. */
 const THEME = {
@@ -117,6 +122,22 @@ let vault = new Map<string, Calendar>();
 /** The name of the calendar found by each lookup the open editor made. */
 let lookups: string[] = [];
 
+interface Suggestions {
+  of: 'calendars' | 'timezones';
+  field: HTMLInputElement;
+}
+
+/** The suggestions the open editor asked Obsidian for, until it ends them. */
+let suggestions = new Set<Suggestions>();
+
+const suggest =
+  (of: Suggestions['of']) =>
+  (field: HTMLInputElement): (() => void) => {
+    const added = { of, field };
+    suggestions.add(added);
+    return () => suggestions.delete(added);
+  };
+
 /** What the note of the open editor says. */
 let note: Record<string, unknown> = {};
 
@@ -151,8 +172,10 @@ async function openNote(
   frontmatter: Record<string, unknown>,
   calendars: Readonly<Record<string, WorkingDays>> = {}
 ): Promise<void> {
+  await cleanup();
   vault = new Map();
   lookups = [];
+  suggestions = new Set();
   note = { ...frontmatter };
   timesSaved = 0;
   vaultReady = Promise.resolve();
@@ -166,6 +189,8 @@ async function openNote(
       initial: formFromFrontmatter(frontmatter),
       initialName: 'Team',
       onSave: writeNote,
+      attachMemberSuggest: suggest('calendars'),
+      attachTimezoneSuggest: suggest('timezones'),
       resolveMember: (link: string) =>
         classifyMember(link, (target) => {
           const calendar = vault.get(target);
@@ -179,15 +204,32 @@ async function openNote(
   await expect.element(tabNamed('Edit')).toBeVisible();
 }
 
-export async function openCalendar(
-  workingDays: WorkingDays,
-  dated: Readonly<Record<DatedList, readonly DatedEntry[]>>
-): Promise<void> {
+/** The hours a calendar works on some of its days, such as "10:00-14:00" on every Friday. */
+export interface AvailabilityBlock {
+  workingDays: WorkingDays;
+  hours: string;
+}
+
+export interface CalendarContents extends Readonly<Record<DatedList, readonly DatedEntry[]>> {
+  workingDays: WorkingDays;
+  workingHours: readonly string[];
+  timezone: string;
+  availability: readonly AvailabilityBlock[];
+}
+
+export async function openCalendar(calendar: CalendarContents): Promise<void> {
   await openNote({
-    ...calendarNote(workingDays),
-    working_hours: ['09:00-17:00'],
-    non_working: dated.nonWorkingDays.map(toNote),
-    events: dated.events.map(toNote),
+    ...calendarNote(calendar.workingDays),
+    working_hours: calendar.workingHours,
+    timezone: calendar.timezone,
+    non_working: calendar.nonWorkingDays.map(toNote),
+    events: calendar.events.map(toNote),
+    ...(calendar.availability.length > 0 && {
+      availability: calendar.availability.map(({ workingDays, hours }) => ({
+        pattern: PATTERNS[workingDays],
+        hours: [hours],
+      })),
+    }),
   });
 }
 
@@ -293,9 +335,10 @@ export async function showNextYear(): Promise<void> {
 
 export async function addMember(name: string, workingDays: WorkingDays): Promise<void> {
   addToVault(name, workingDays);
-  await page.getByRole('button', { name: '+ Add member' }).click();
-  await fillIn(page.getByPlaceholder('[[Calendar note]]').last(), linkTo(name));
+  await addText('members', linkTo(name));
 }
+
+export const removeMember = (name: string): Promise<void> => removeText('members', linkTo(name));
 
 async function fillIn(field: Locator, text: string): Promise<void> {
   await field.fill(text);
@@ -311,6 +354,13 @@ const textsOf = (selector: string): string[] =>
 export const readGuidance = (): string[] => textsOf(GUIDANCE);
 
 export const readProblems = (): string[] => textsOf(PROBLEMS);
+
+/** Names every field that has suggestions, also one that has left the editor and should have none. */
+export const readSuggestions = (): string[] =>
+  Array.from(suggestions, ({ of, field }) => {
+    const place = vault.get(field.value)?.name ?? field.value;
+    return `${of} for ${field.isConnected ? place : 'a field that is gone'}`;
+  });
 
 export const readLookups = (): string[] => [...lookups];
 
@@ -358,8 +408,11 @@ function pixelOf(colour: string): [number, number, number, number] {
 export const readConflicts = (): string[] =>
   Array.from(document.querySelectorAll<HTMLElement>(IN_CONFLICT), (day) => day.title.slice(0, 10));
 
+/** The list of members has no name of its own, so its button to add one tells it apart. */
 const listNamed = (list: List): Locator =>
-  page.getByRole('group', { name: LISTS[list].title, exact: true });
+  list === 'members'
+    ? page.getByRole('group').filter({ has: page.getByRole('button', { name: '+ Add member' }) })
+    : page.getByRole('group', { name: LISTS[list].title, exact: true });
 
 const dateFieldsOf = (list: DatedList): HTMLInputElement[] =>
   Array.from(listNamed(list).element().querySelectorAll<HTMLInputElement>('input[type="date"]'));
@@ -373,6 +426,30 @@ function positionOf(list: DatedList, date: string): number {
   const matches = dates.filter((shown) => shown === date);
   expect(matches, `${LISTS[list].title} should have one entry for ${date}`).toEqual([date]);
   return dates.indexOf(date);
+}
+
+const textFieldsOf = (list: TextList): HTMLInputElement[] =>
+  Array.from(listNamed(list).element().querySelectorAll('input'));
+
+const textsIn = (list: TextList): string[] => textFieldsOf(list).map((field) => field.value);
+
+export async function addText(list: TextList, text: string): Promise<void> {
+  const texts = textsIn(list);
+  await listNamed(list)
+    .getByRole('button', { name: `+ Add ${LISTS[list].entry}` })
+    .click();
+  await expect.poll(() => textFieldsOf(list).length).toBe(texts.length + 1);
+  await fillIn(page.elementLocator(textFieldsOf(list)[texts.length]!), text);
+}
+
+export async function removeText(list: TextList, text: string): Promise<void> {
+  const texts = textsIn(list);
+  expect(texts, `${LISTS[list].title} should have ${text} before it is removed`).toContain(text);
+  await listNamed(list)
+    .getByRole('button', { name: `Remove ${LISTS[list].entry}` })
+    .nth(texts.indexOf(text))
+    .click();
+  await expect.poll(() => textFieldsOf(list).length).toBe(texts.length - 1);
 }
 
 const expectDays = (list: DatedList, count: number): Promise<void> =>
@@ -472,6 +549,56 @@ export function readSavedPattern(): string {
   return named ?? JSON.stringify({ pattern, pattern_start });
 }
 
+export async function startPatternOn(date: string): Promise<void> {
+  await fillIn(page.getByLabelText('Anchor date'), date);
+}
+
+export const readSavedPatternStart = (): unknown => note.pattern_start;
+
+const timezoneField = (): Locator => page.getByPlaceholder('Search a timezone');
+
+export const changeTimezone = (timezone: string): Promise<void> => fillIn(timezoneField(), timezone);
+
+export const readSavedTimezone = (): unknown => note.timezone;
+
+/** Undefined when the user sees no offset. */
+export function readTimezoneOffset(): string | undefined {
+  const hint = timezoneField().element().closest('.og-cal-field')!.querySelector('.og-cal-hint');
+  expect(hint !== null && isSeen(hint), 'the timezone should have a hint').toBe(true);
+  return /Currently (\S+)/.exec((hint as HTMLElement).innerText)?.[1];
+}
+
+export function readMentionsAvailability(): boolean {
+  expect(isAnnounced(tabNamed('Edit').element()), 'only the form mentions it, so it should be open').toBe(true);
+  return page.getByText(/^Availability blocks/).elements().some(isSeen);
+}
+
+const SUMMER_TIME_IN_AUCKLAND = new Date('2026-09-26T14:00:00Z');
+const ONE_MINUTE = 60_000;
+
+/** The editor reads the time from the browser, so the browser's clock and its repeating timers stop. */
+export function stopTimeBeforeSummerTime(): void {
+  vi.useFakeTimers({
+    now: SUMMER_TIME_IN_AUCKLAND.getTime() - ONE_MINUTE,
+    toFake: ['Date', 'setInterval', 'clearInterval'],
+  });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
+export async function startSummerTime(): Promise<void> {
+  vi.advanceTimersByTime(ONE_MINUTE);
+  expect(new Date(), 'the clocks should have just gone forward').toEqual(SUMMER_TIME_IN_AUCKLAND);
+  await tick();
+}
+
+/** The repeating timers are the only ones that stopped with the time, so no other is counted. */
+export function readFollowsTime(): boolean {
+  expect(vi.isFakeTimers(), 'the time should have stopped before the editor opened').toBe(true);
+  return vi.getTimerCount() > 0;
+}
+
 const saveButton = (): Locator => page.getByRole('button', { name: /^(Save|Saving…)$/ });
 
 async function expectNoSaveUnderWay(): Promise<void> {
@@ -529,6 +656,11 @@ export const readTimesSaved = (): number => timesSaved;
 export const readNote = (list: DatedList): DatedEntry[] =>
   (note[LISTS[list].key] as Record<string, unknown>[]).map(fromNote);
 
+export const readSavedTexts = (list: TextList): string[] => note[LISTS[list].key] as string[];
+
+export const readSavedMembers = (): string[] =>
+  readSavedTexts('members').map((link) => vault.get(link)?.name ?? `no calendar at ${link}`);
+
 const isSeen = (part: Element): boolean =>
   part.checkVisibility({ opacityProperty: true, visibilityProperty: true });
 
@@ -560,9 +692,19 @@ export const readEntries = (list: DatedList): string[] =>
       return date && name ? `${date.value} ${name.value}` : row.innerText.trim();
     });
 
-/** What the user sees of a day, from left to right. Only an event has a choice to be a marker. */
-function partsOf(list: DatedList, position: number): Record<string, Element> {
+const isTextList = (list: List): list is TextList =>
+  (TEXT_LISTS as readonly List[]).includes(list);
+
+/** The field that tells the entries of a list apart. */
+const firstFieldsOf = (list: List): HTMLInputElement[] =>
+  isTextList(list) ? textFieldsOf(list) : dateFieldsOf(list);
+
+/** What the user sees of an entry, from left to right. Only an event has a choice to be a marker. */
+function partsOf(list: List, position: number): Record<string, Element> {
   const remove = listNamed(list).getByRole('button', { name: `Remove ${LISTS[list].entry}` });
+  if (isTextList(list)) {
+    return { Text: textFieldsOf(list)[position]!, Remove: remove.nth(position).element() };
+  }
   const markerBox = markerBoxesOf(list).elements()[position];
   return {
     Date: dateFieldsOf(list)[position]!,
@@ -577,29 +719,29 @@ const ONE_PIXEL = 1;
 
 const middleOf = ({ top, bottom }: DOMRect): number => (top + bottom) / 2;
 
-/** The days not below the one before, and their parts that leave the date's line or their column. */
-export function readOutOfLine(list: DatedList): string[] {
-  const days = dateFieldsOf(list);
-  expect(days.length, `${LISTS[list].title} should have days to compare`).toBeGreaterThan(1);
-  const firstDay = partsOf(list, 0);
-  return days.flatMap((day, position) => {
-    const line = day.getBoundingClientRect();
-    const dayAbove = days[position - 1];
-    if (dayAbove && line.top < dayAbove.getBoundingClientRect().bottom) {
-      return [`${day.value} is not below ${dayAbove.value}`];
+/** The entries not below the one before, and their parts that leave their line or their column. */
+export function readOutOfLine(list: List): string[] {
+  const entries = firstFieldsOf(list);
+  expect(entries.length, `${LISTS[list].title} should have entries to compare`).toBeGreaterThan(1);
+  const firstEntry = partsOf(list, 0);
+  return entries.flatMap((entry, position) => {
+    const line = entry.getBoundingClientRect();
+    const entryAbove = entries[position - 1];
+    if (entryAbove && line.top < entryAbove.getBoundingClientRect().bottom) {
+      return [`${entry.value} is not below ${entryAbove.value}`];
     }
     const parts = Object.entries(partsOf(list, position));
     return parts.flatMap(([name, part], index) => {
       const box = part.getBoundingClientRect();
       if (Math.abs(middleOf(box) - middleOf(line)) > ONE_PIXEL) {
-        return [`${name} of ${day.value} is on another line`];
+        return [`${name} of ${entry.value} is on another line`];
       }
       const [nameBefore, partBefore] = parts[index - 1] ?? [];
       if (partBefore && box.left < partBefore.getBoundingClientRect().right) {
-        return [`${name} of ${day.value} overlaps ${nameBefore}`];
+        return [`${name} of ${entry.value} overlaps ${nameBefore}`];
       }
-      const inColumn = box.left === firstDay[name]!.getBoundingClientRect().left;
-      return inColumn ? [] : [`${name} of ${day.value} is in another column`];
+      const inColumn = box.left === firstEntry[name]!.getBoundingClientRect().left;
+      return inColumn ? [] : [`${name} of ${entry.value} is in another column`];
     });
   });
 }
@@ -621,13 +763,19 @@ function lookOf(part: Element): Look {
   return Object.fromEntries(LOOK.map((property) => [property, style[property]])) as Look;
 }
 
+type EntriesLook = Record<'field' | 'add' | 'remove', Look>;
+
+export const readLook = (list: Exclude<List, 'members'>): EntriesLook & { title: Look } => ({
+  title: lookOf(listNamed(list).element().querySelector('legend')!),
+  ...readEntriesLook(list),
+});
+
 /** How the parts that every list of the form has are painted. The field and Remove are the first entry's. */
-export function readLook(list: List): Record<'title' | 'field' | 'add' | 'remove', Look> {
+export function readEntriesLook(list: List): EntriesLook {
   const group = listNamed(list);
   const buttonNamed = (name: string): Element =>
     group.getByRole('button', { name }).first().element();
   return {
-    title: lookOf(group.element().querySelector('legend')!),
     field: lookOf(group.element().querySelector('input[type="text"]')!),
     add: lookOf(buttonNamed(`+ Add ${LISTS[list].entry}`)),
     remove: lookOf(buttonNamed(`Remove ${LISTS[list].entry}`)),
