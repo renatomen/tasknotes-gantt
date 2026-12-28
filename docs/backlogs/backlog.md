@@ -64,6 +64,35 @@ check should pair the smallest height with stacked banners and confirm the
 last row can still be scrolled into view.
 Cover it with an e2e check written and reviewed with the ATDD skills.
 
+### P2 — On a chart of four rows or fewer, the floating buttons cover each other (2026-12-28)
+
+The buttons at the bottom right (focus, collapse or expand all, zoom) grow upwards from the
+bottom of the chart. The full-screen and legend buttons hang from its top. A short chart has
+no room for both, so the upper ones lie on top and take the clicks. With a two-line time
+scale and at least one task with subtasks, measured in Obsidian on main (db9121e4):
+
+| Rows shown | Buttons that cannot be clicked at their centre |
+| --- | --- |
+| 1 | Focus on task, Zoom in |
+| 2 | Collapse or Expand all, Zoom in |
+| 3 | Focus on task, Collapse or Expand all |
+| 4 | Focus on task |
+| 5 or more | none |
+
+To see it, open a Gantt on two tasks that have one subtask each and press "Collapse all".
+Two rows are left, and "Expand all" is under the full-screen button. The arrows next to the
+tasks still expand them.
+
+This is why no spec presses "Expand all": with the four tasks in
+`test/specs/helpers/taskTreeDsl.ts`, the press fails with "element click intercepted". A
+handler that does nothing on "Expand all" would therefore go unnoticed (a P2 of the
+cross-model review of the pull request that added the specs). The unit specs do check which
+tasks a press should leave collapsed.
+
+To fix it, give the two groups of buttons places that cannot overlap at any height
+(`src/bases/GanttContainer.css`), start from a failing spec that presses "Expand all" on two
+rows, and check every height that the entry above names.
+
 ### P2 — The Gantt has no way to jump to today (2026-12-10)
 
 The maintainer asked on 2026-12-10 for an easy way to bring today into view.
