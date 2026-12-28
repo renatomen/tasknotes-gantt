@@ -122,6 +122,7 @@
     type RowVisibilitySource,
   } from './rowVisibility';
   import type { SourceSwitcherState } from './sourceSwitcher';
+  import { listGanttNotices, type GanttNotice } from './ganttNotices';
   import { buildRetainedAncestorNotice } from './retainedAncestorNotice';
   import { spanDaysToMinutes, inclusiveDaySpan, minutesToSpanDays } from '../controller/durationConversion';
   import { endFromExclusiveBoundary } from '../controller/datePolicy';
@@ -835,12 +836,15 @@
   // remaining surface SVAR's own `readonly` does not cover (drag/resize persist).
   const readOnly = $derived(!capabilities.write);
 
-  // Read-only banner copy (U7 Design/UX spec). Distinguishes "install TaskNotes"
-  // from "TaskNotes write access unavailable" when we can tell them apart.
-  const readOnlyBannerText = $derived(
-    taskNotesPresent
-      ? 'Read-only — TaskNotes write access unavailable'
-      : 'Read-only — install TaskNotes to edit'
+  const notices = $derived(
+    listGanttNotices({
+      readOnly,
+      taskNotesPresent,
+      aboutCalendars: calendarNotice,
+      openCalendarPicker: onOpenCalendarPicker,
+      aboutDateMapping: dateMappingNotice,
+      aboutKeptParents: retainedAncestorNotice,
+    }),
   );
 
   // ── SVAR store seeding + targeted diff-sync (Bug B) ─────────────────────────
@@ -2308,16 +2312,25 @@
   </div>
 </div>
 
+{#snippet noticeContent({ icon, text }: GanttNotice)}
+  <span class="og-readonly-icon" use:lucideIcon={icon}></span>
+  <span class="og-readonly-text">{text}</span>
+{/snippet}
+
 {#snippet chartBody()}
-  <!-- Read-only banner (R5/R11): shown whenever the active source has no
-       write capability, regardless of which source is active. Copy varies on
-       whether TaskNotes is present (see readOnlyBannerText). -->
-  {#if readOnly}
-    <div class="og-readonly-banner" role="status">
-      <span class="og-readonly-icon" use:lucideIcon={'lock'}></span>
-      <span class="og-readonly-text">{readOnlyBannerText}</span>
-    </div>
-  {/if}
+  {#each notices as notice (notice.id)}
+    {#if notice.onPress}
+      <button
+        type="button"
+        class="og-readonly-banner og-calendar-banner"
+        onclick={() => notice.onPress?.()}
+      >
+        {@render noticeContent(notice)}
+      </button>
+    {:else}
+      <div class="og-readonly-banner" role="status">{@render noticeContent(notice)}</div>
+    {/if}
+  {/each}
 
   <!-- Marker overlay: date-anchored vertical lines (calendar markers + the
        generated today line), reparented into SVAR's own chart content area so
@@ -2335,38 +2348,6 @@
           <span class="og-marker-label" style="top:{entry.stackIndex * 26}px">{entry.label}</span>
         </div>
       {/each}
-    </div>
-  {/if}
-
-  <!-- Calendar-status banner: multi-calendar display, conflicts, invalid
-       calendar notes, unresolved selection links. A button, not a passive
-       status line — it is the picker's in-view shortcut. -->
-  {#if calendarNotice && onOpenCalendarPicker}
-    <button
-      type="button"
-      class="og-readonly-banner og-calendar-banner"
-      onclick={() => onOpenCalendarPicker?.()}
-    >
-      <span class="og-readonly-icon" use:lucideIcon={'calendar-days'}></span>
-      <span class="og-readonly-text">{calendarNotice} — click to manage</span>
-    </button>
-  {/if}
-
-  <!-- Invalid date-mapping notice (U4/R-C): a configured start/end property
-       isn't a writable TaskNotes date field, so it fell back to the default. -->
-  {#if dateMappingNotice}
-    <div class="og-readonly-banner" role="status">
-      <span class="og-readonly-icon" use:lucideIcon={'alert-triangle'}></span>
-      <span class="og-readonly-text">{dateMappingNotice}</span>
-    </div>
-  {/if}
-
-  <!-- Retained incomplete-date-parent notice (#161 U8/R8): a date filter is OFF but
-       some undated/partial-date parents stay visible because a dated child keeps them. -->
-  {#if retainedAncestorNotice}
-    <div class="og-readonly-banner" role="status">
-      <span class="og-readonly-icon" use:lucideIcon={'info'}></span>
-      <span class="og-readonly-text">{retainedAncestorNotice}</span>
     </div>
   {/if}
 
