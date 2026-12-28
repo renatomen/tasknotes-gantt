@@ -38,7 +38,7 @@ describe('The working schedule in the calendar editor', () => {
     await editor.workingPattern.startOn('2026-03-02');
     await editor.save();
 
-    expect(editor.workingPattern.savedStart()).toBe('2026-03-02');
+    expect(editor.workingPattern.saved()).toBe('every second Monday from 2026-03-02');
   });
 
   test('a timezone given to a calendar should be saved', async () => {

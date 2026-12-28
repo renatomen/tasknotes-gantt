@@ -539,21 +539,23 @@ export async function repeatMonthlyOn(day: number): Promise<void> {
   await enterNumber('.og-rrule-monthly input[type="number"]', day);
 }
 
-/** The working days the note says, by name, or its own words when they have no name here. */
+/**
+ * The working days the note says, by name, or its own words when they have no name here.
+ * A start other than the one a calendar opens with follows the name.
+ */
 export function readSavedPattern(): string {
   const { pattern, pattern_start } = note;
-  const named = (Object.keys(PATTERNS) as WorkingDays[]).find((workingDays) => {
-    const calendar = calendarNote(workingDays);
-    return calendar.pattern === pattern && calendar.pattern_start === pattern_start;
-  });
-  return named ?? JSON.stringify({ pattern, pattern_start });
+  const named = (Object.keys(PATTERNS) as WorkingDays[]).find(
+    (workingDays) => PATTERNS[workingDays] === pattern
+  );
+  if (!named) return JSON.stringify({ pattern, pattern_start });
+  const hasUsualStart = pattern_start === calendarNote(named).pattern_start;
+  return hasUsualStart ? named : `${named} from ${String(pattern_start)}`;
 }
 
 export async function startPatternOn(date: string): Promise<void> {
   await fillIn(page.getByLabelText('Anchor date'), date);
 }
-
-export const readSavedPatternStart = (): unknown => note.pattern_start;
 
 const timezoneField = (): Locator => page.getByPlaceholder('Search a timezone');
 
