@@ -19,6 +19,7 @@ vi.mock('obsidian', async (importOriginal) => ({
 }));
 
 const NOTICE = '.og-readonly-banner';
+const CHART = '.gtcell';
 const LOAD_TIMEOUT_MS = 10000;
 
 const OBSIDIAN = { workspace: { on: () => ({}), offref: () => {} } } as unknown as App;
@@ -76,10 +77,22 @@ export async function open({ keepsUndatedParent, aboutCalendars, aboutDateMappin
 }
 
 export function readNotices(): Notice[] {
-  return Array.from(document.querySelectorAll<HTMLElement>(NOTICE))
-    .map((notice) => ({ notice, top: notice.getBoundingClientRect().top }))
-    .sort((a, b) => a.top - b.top)
-    .map(({ notice }) => readNotice(notice));
+  const notices = Array.from(document.querySelectorAll<HTMLElement>(NOTICE));
+  expectStackedAboveTheChart(notices);
+  return notices.map(readNotice);
+}
+
+function expectStackedAboveTheChart(notices: HTMLElement[]): void {
+  let endOfOneBefore = -Infinity;
+  for (const notice of notices) {
+    const { top, bottom, height } = notice.getBoundingClientRect();
+    const says = notice.innerText.trim();
+    expect(height, `"${says}" should take up room`).toBeGreaterThan(0);
+    expect(top, `"${says}" should stand below the notice before it`).toBeGreaterThanOrEqual(endOfOneBefore);
+    endOfOneBefore = bottom;
+  }
+  const chartTop = document.querySelector(CHART)?.getBoundingClientRect().top;
+  expect(chartTop, 'the chart should stand below all notices').toBeGreaterThanOrEqual(endOfOneBefore);
 }
 
 function readNotice(notice: HTMLElement): Notice {
@@ -91,6 +104,7 @@ function readNotice(notice: HTMLElement): Notice {
 }
 
 export async function pressNotice(words: string): Promise<void> {
+  expect(readOpened(), 'nothing should open before the user presses the notice').toBe('nothing');
   await page.getByRole('button', { name: words }).click();
 }
 
