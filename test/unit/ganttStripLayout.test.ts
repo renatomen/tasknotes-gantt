@@ -52,15 +52,18 @@ describe('buildGanttStrip', () => {
     expect(cells.map((c) => c.date)).toEqual(fourteenWeeks);
   });
 
-  it('places a named marker where its day starts, as a fraction of the strip', () => {
+  // The strip starts on 2026-01-05 and is 98 days long.
+  it.each([
+    { on: 'the first day of the strip', date: '2026-01-05', xFraction: 0 },
+    { on: 'a later day', date: '2026-01-12', xFraction: 7 / 98 },
+  ])('places a named marker on $on where that day starts, as a fraction of the strip', ({ date, xFraction }) => {
     const strip = buildGanttStrip(
       base({
         nonWorking: [span('2026-01-05', '2026-01-06', 'New Year')],
-        markers: [{ date: '2026-01-12', name: 'Launch' }],
+        markers: [{ date, name: 'Launch' }],
       }),
     );
-    // The strip starts on 2026-01-05 and is 98 days long.
-    expect(strip.markers).toMatchObject([{ name: 'Launch', xFraction: 7 / 98 }]);
+    expect(strip.markers).toMatchObject([{ name: 'Launch', xFraction }]);
   });
 
   it('keeps multiple markers that share a date and stacks them by slot', () => {
