@@ -25,17 +25,15 @@
   /* global Element, HTMLElement, Event */
   import type { IInnerApi } from '@svar-ui/svelte-gantt';
   import PaletteMark from './PaletteMark.svelte';
+  import { describeBarBody } from './barBody';
   import type { IconSpec } from './barTreatment';
   import { drawnIcon } from './paletteIcon';
   import type { EstimateMeaning } from './viewOptions';
   import { scaleSnapshot } from '../render/svarContract';
   import { endFromExclusiveBoundary } from '../controller/datePolicy';
   import {
-    canTileSubSpans,
     fitsOverrunSquare,
-    ghostRunSegments,
     occupancyRender,
-    segmentPieces,
     type GhostRunSpan,
     type OccupancyPiece,
     type OccupancyRunSpan,
@@ -105,21 +103,7 @@
     }
   });
 
-  const ghostPieces = $derived.by(() => {
-    const runs = data?.custom?.ghostRuns;
-    if (!runs?.length || !(data.start instanceof Date) || !(data.end instanceof Date) || !api) {
-      return null;
-    }
-    const snapshot = scaleSnapshot(api);
-    if (!snapshot || !canTileSubSpans(snapshot)) return null;
-    const end = endFromExclusiveBoundary(data.end);
-    const segments = ghostRunSegments(runs, data.start, end);
-    return segmentPieces(segments, data.start, end, 0, snapshot).map((piece, index) => ({
-      left: piece.left,
-      width: piece.width,
-      blocked: segments[index]?.blocked ?? false,
-    }));
-  });
+  const body = $derived(describeBarBody(data, () => (api ? scaleSnapshot(api) : null)));
 
   // Per-instance occupancy: recurring rows draw their instance pieces at every
   // zoom (indicative edges past day/hour); an external series row falls back to
@@ -155,7 +139,7 @@
   // so a row carrying BOTH still gets the body its rendered branch needs.
   const paintedTornBody = $derived(
     tornBody &&
-      (occupancyView ? data?.custom?.occupancyEnvelope !== true : !ghostPieces),
+      (occupancyView ? data?.custom?.occupancyEnvelope !== true : body.kind === 'whole'),
   );
 
   const pct = (fraction: number): string => `${(fraction * 100).toFixed(4)}%`;
@@ -302,7 +286,7 @@
 {#snippet barContent()}
   <div
     class="wx-content"
-    class:og-ghost-label={Boolean(ghostPieces) || Boolean(occupancyView)}
+    class:og-ghost-label={body.kind === 'stretched' || Boolean(occupancyView)}
     class:og-label-limited={labelLimit !== null}
     style:--og-label-limit={labelLimit === null ? undefined : pct(labelLimit)}
     {@attach colorCalendarItemBar(data?.custom?.calendarItemColor)}
@@ -373,14 +357,14 @@
     {/if}
     {@render barContent()}
   </div>
-{:else if ghostPieces}
+{:else if body.kind === 'stretched'}
   <div class="og-ghost-runs" {@attach markBarSplit}>
-    {#each ghostPieces as piece, index (index)}
+    {#each body.pieces as piece, index (index)}
       <div
         class="og-ghost-run"
         class:og-ghost-blocked={piece.blocked}
         class:og-piece-first={index === 0}
-        class:og-piece-last={index === ghostPieces.length - 1}
+        class:og-piece-last={index === body.pieces.length - 1}
         style="left:{pct(piece.left)};width:{pct(piece.width)};"
       ></div>
     {/each}
