@@ -215,25 +215,30 @@ export async function openForm(): Promise<void> {
   await expect.element(nameField()).toBeVisible();
 }
 
-function partsShownBy(preview: Preview): string[] {
-  const { drawing, problem } = PREVIEWS[preview];
-  const parts = { drawing, problem, guidance: GUIDANCE };
-  return Object.entries(parts)
-    .filter(([, part]) => shows(part))
-    .map(([name]) => name);
+/** Looks for the parts of every preview, because one can wrongly stay beside another. */
+function partsShown(): string[] {
+  const parts = Object.entries(PREVIEWS).flatMap(([preview, { drawing, problem }]) => [
+    { name: `${preview} drawing`, part: drawing },
+    { name: `${preview} problem`, part: problem },
+  ]);
+  return [...parts, { name: 'guidance', part: GUIDANCE }]
+    .filter(({ part }) => shows(part))
+    .map(({ name }) => name);
 }
 
 export async function openPreview(preview: Preview): Promise<void> {
   await openTab(PREVIEWS[preview].tab);
   expect(
-    [['drawing'], ['guidance']],
-    `the ${preview} preview should show either a drawing or guidance`
-  ).toContainEqual(partsShownBy(preview));
+    [[`${preview} drawing`], ['guidance']],
+    `the ${preview} preview should show only its drawing or only guidance`
+  ).toContainEqual(partsShown());
 }
 
 export async function openPreviewWithProblem(preview: Preview): Promise<void> {
   await openTab(PREVIEWS[preview].tab);
-  expect(partsShownBy(preview), `the ${preview} preview should show only a problem`).toEqual(['problem']);
+  expect(partsShown(), `the ${preview} preview should show only its problem`).toEqual([
+    `${preview} problem`,
+  ]);
 }
 
 /** What only one view of a calendar shows, by the name of its tab. */
