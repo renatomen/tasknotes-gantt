@@ -3277,6 +3277,15 @@ edit as unsaved. No spec does that today. Found by the cross-model review of PR 
 
 To fix it, let the spec say whether a change is still unsaved after the save.
 
+### P3 — A dropped working day that still looks selected would pass its spec (2026-12-28)
+
+"a working day that is dropped should become a day off" in
+`test/probe/calendar-editor-pattern.probe.ts` reads only the saved note. If the button of
+the dropped day still looked selected, the spec would pass. Found by the cross-model
+review of PR 611 (a P2).
+
+To fix it, also expect `weekdays()` to be Monday to Thursday.
+
 ### P3 — No browser spec sees where the legend draws the corner dot, or how large (2026-12-28)
 
 `test/probe/legend-samples.probe.ts` checks that the estimate override's sample has the
