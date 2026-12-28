@@ -51,7 +51,10 @@ export interface WorkingPatternInEditor {
 export interface CalendarEditor {
   /** The views the editor offers, in order, with "(open)" after the one it shows. */
   views(): string[];
+  /** Opens a preview that has days to draw, or that asks for calendars first. */
   preview(preview: Preview): Promise<void>;
+  /** Opens a preview of a calendar that has a mistake, so the preview can only say what is wrong. */
+  tryToPreview(preview: Preview): Promise<void>;
   /** Leaves a preview for the form. */
   returnToForm(): Promise<void>;
   rename(name: string): Promise<void>;
@@ -127,6 +130,7 @@ const openEditor: CalendarEditor = {
   timesSaved: editor.readTimesSaved,
   views: editor.readViews,
   preview: editor.openPreview,
+  tryToPreview: editor.openPreviewWithProblem,
   returnToForm: editor.openForm,
   showNextYear: editor.showNextYear,
   addMember: editor.addMember,

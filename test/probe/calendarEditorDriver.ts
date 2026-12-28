@@ -215,11 +215,25 @@ export async function openForm(): Promise<void> {
   await expect.element(nameField()).toBeVisible();
 }
 
+function partsShownBy(preview: Preview): string[] {
+  const { drawing, problem } = PREVIEWS[preview];
+  const parts = { drawing, problem, guidance: GUIDANCE };
+  return Object.entries(parts)
+    .filter(([, part]) => shows(part))
+    .map(([name]) => name);
+}
+
 export async function openPreview(preview: Preview): Promise<void> {
-  const { tab, drawing, problem } = PREVIEWS[preview];
-  await openTab(tab);
-  const shown = [drawing, problem, GUIDANCE].filter(shows);
-  expect(shown, `the ${preview} preview should show a drawing, a problem or guidance`).toHaveLength(1);
+  await openTab(PREVIEWS[preview].tab);
+  expect(
+    [['drawing'], ['guidance']],
+    `the ${preview} preview should show either a drawing or guidance`
+  ).toContainEqual(partsShownBy(preview));
+}
+
+export async function openPreviewWithProblem(preview: Preview): Promise<void> {
+  await openTab(PREVIEWS[preview].tab);
+  expect(partsShownBy(preview), `the ${preview} preview should show only a problem`).toEqual(['problem']);
 }
 
 /** What only one view of a calendar shows, by the name of its tab. */
@@ -284,9 +298,9 @@ async function fillIn(field: Locator, text: string): Promise<void> {
 
 /** What the user sees, so without the words of a hidden part. */
 const textsOf = (selector: string): string[] =>
-  Array.from(document.querySelectorAll(selector))
+  Array.from(document.querySelectorAll<HTMLElement>(selector))
     .filter(isSeen)
-    .map((element) => element.textContent?.trim() ?? '');
+    .map((element) => element.innerText.trim());
 
 export const readGuidance = (): string[] => textsOf(GUIDANCE);
 

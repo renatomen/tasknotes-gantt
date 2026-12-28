@@ -31,7 +31,7 @@ describe('Views of the calendar editor', () => {
   test('a preview should be the only view open, also when it can only say what is wrong', async () => {
     const editor = await editCalendarWith('a pattern that does not say how often it repeats');
 
-    await editor.preview('week');
+    await editor.tryToPreview('week');
 
     expect(editor.views()).toEqual(['Edit', 'Week (open)', 'Gantt strip', 'Year']);
   });

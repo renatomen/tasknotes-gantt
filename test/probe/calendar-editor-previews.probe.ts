@@ -97,7 +97,7 @@ describe('Previews in the calendar editor', () => {
     async (preview, problem) => {
       const editor = await editCalendarWith('a pattern that does not say how often it repeats');
 
-      await editor.preview(preview);
+      await editor.tryToPreview(preview);
 
       expect(editor.problems()).toEqual([problem]);
     },
