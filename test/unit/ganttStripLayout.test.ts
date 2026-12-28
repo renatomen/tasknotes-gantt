@@ -55,7 +55,7 @@ describe('buildGanttStrip', () => {
   // The strip starts on 2026-01-05 and is 98 days long.
   it.each([
     { on: 'the first day of the strip', date: '2026-01-05', xFraction: 0 },
-    { on: 'a later day', date: '2026-01-12', xFraction: 7 / 98 },
+    { on: 'a day in the middle of a week', date: '2026-01-14', xFraction: 9 / 98 },
   ])('places a named marker on $on where that day starts, as a fraction of the strip', ({ date, xFraction }) => {
     const strip = buildGanttStrip(
       base({
