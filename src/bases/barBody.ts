@@ -1,6 +1,6 @@
 /**
- * What the body of a bar is drawn as: whole, or parted where work stops for
- * blocked days.
+ * What the body of a bar is drawn as: whole, parted where work stops for
+ * blocked days, or as the occurrences of a recurring task or calendar series.
  *
  * @module bases/barBody
  */
@@ -9,8 +9,11 @@ import { endFromExclusiveBoundary } from '../controller/datePolicy';
 import {
   canTileSubSpans,
   ghostRunSegments,
+  occupancyRender,
   segmentPieces,
   type GhostRunSpan,
+  type OccupancyRender,
+  type OccupancyRunSpan,
   type ScaleSnapshot,
 } from '../render/segmentLayout';
 
@@ -21,6 +24,8 @@ export interface BarFacts {
   end?: Date | null;
   custom?: {
     ghostRuns?: readonly GhostRunSpan[];
+    occupancyRuns?: readonly OccupancyRunSpan[];
+    calendarItemFamily?: string;
   };
 }
 
@@ -31,35 +36,45 @@ export interface StretchPiece {
   blocked: boolean;
 }
 
-export type BarBody = { kind: 'whole' } | { kind: 'stretched'; pieces: StretchPiece[] };
+export type BarBody = { kind: 'whole' } | { kind: 'stretched'; pieces: StretchPiece[] } | OccupancyRender;
 
 const WHOLE: BarBody = { kind: 'whole' };
 
 /**
- * `readScale` is asked only for a bar that has parts to place. Without a scale,
- * or with columns too coarse to place blocked days, the bar stays whole.
+ * Occurrences win over blocked days. `readScale` is asked only for a bar that
+ * has parts to place, and a bar whose parts cannot be placed stays whole.
  */
 export function describeBarBody(
-  { start, end, custom }: BarFacts,
+  { start, end, custom = {} }: BarFacts,
   readScale: () => ScaleSnapshot | null,
 ): BarBody {
-  const ghostRuns = custom?.ghostRuns;
-  if (!ghostRuns?.length || !(start instanceof Date) || !(end instanceof Date)) return WHOLE;
-  const scale = readScale();
-  if (!scale || !canTileSubSpans(scale)) return WHOLE;
-  return { kind: 'stretched', pieces: stretchPieces(ghostRuns, start, endFromExclusiveBoundary(end), scale) };
+  const { occupancyRuns = [], ghostRuns = [], calendarItemFamily } = custom;
+  if (occupancyRuns.length === 0 && ghostRuns.length === 0) return WHOLE;
+  if (!(start instanceof Date) || !(end instanceof Date)) return WHOLE;
+  const snapshot = readScale();
+  if (!snapshot) return WHOLE;
+  const lastInstant = endFromExclusiveBoundary(end);
+  const seriesSpine = calendarItemFamily !== undefined;
+  return (
+    occupancyRender(occupancyRuns, start, lastInstant, { snapshot, seriesSpine }) ??
+    stretchedBody(ghostRuns, start, lastInstant, snapshot) ??
+    WHOLE
+  );
 }
 
-function stretchPieces(
+/** Null when nothing is blocked, or when the columns are too coarse to place blocked days. */
+function stretchedBody(
   ghostRuns: readonly GhostRunSpan[],
   start: Date,
   end: Date,
   scale: ScaleSnapshot,
-): StretchPiece[] {
+): BarBody | null {
+  if (ghostRuns.length === 0 || !canTileSubSpans(scale)) return null;
   const segments = ghostRunSegments(ghostRuns, start, end);
-  return segmentPieces(segments, start, end, 0, scale).map(({ left, width }, index) => ({
+  const pieces = segmentPieces(segments, start, end, 0, scale).map(({ left, width }, index) => ({
     left,
     width,
     blocked: segments[index]!.blocked,
   }));
+  return { kind: 'stretched', pieces };
 }

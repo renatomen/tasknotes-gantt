@@ -30,10 +30,8 @@
   import { drawnIcon } from './paletteIcon';
   import type { EstimateMeaning } from './viewOptions';
   import { scaleSnapshot } from '../render/svarContract';
-  import { endFromExclusiveBoundary } from '../controller/datePolicy';
   import {
     fitsOverrunSquare,
-    occupancyRender,
     type GhostRunSpan,
     type OccupancyPiece,
     type OccupancyRunSpan,
@@ -103,29 +101,15 @@
     }
   });
 
+  // Recurring rows draw their occurrences at every zoom, with only indicative
+  // edges past day/hour; an external series row falls back to a dashed spine
+  // there, never a solid continuous claim.
   const body = $derived(describeBarBody(data, () => (api ? scaleSnapshot(api) : null)));
-
-  // Per-instance occupancy: recurring rows draw their instance pieces at every
-  // zoom (indicative edges past day/hour); an external series row falls back to
-  // a dashed series spine at coarser zooms — never a solid continuous claim.
-  // Null (no runs / no usable scale) falls through to the other branches.
-  const occupancyView = $derived.by(() => {
-    const runs = data?.custom?.occupancyRuns;
-    if (!runs?.length || !(data.start instanceof Date) || !(data.end instanceof Date) || !api) {
-      return null;
-    }
-    const snapshot = scaleSnapshot(api);
-    if (!snapshot) return null;
-    return occupancyRender(runs, data.start, endFromExclusiveBoundary(data.end), {
-      snapshot,
-      seriesSpine: data.custom?.calendarItemFamily !== undefined,
-    });
-  });
 
   // The first cut end that holds an overrun square: the label stops short of it.
   const labelLimit = $derived.by(() => {
-    if (occupancyView?.kind !== 'pieces') return null;
-    const first = occupancyView.pieces.find(
+    if (body.kind !== 'pieces') return null;
+    const first = body.pieces.find(
       (piece) => piece.overrun && fitsOverrunSquare(piece.width, data.$w ?? 0),
     );
     return first ? first.left + first.width : null;
@@ -139,7 +123,9 @@
   // so a row carrying BOTH still gets the body its rendered branch needs.
   const paintedTornBody = $derived(
     tornBody &&
-      (occupancyView ? data?.custom?.occupancyEnvelope !== true : body.kind === 'whole'),
+      (body.kind === 'pieces' || body.kind === 'spine'
+        ? data?.custom?.occupancyEnvelope !== true
+        : body.kind === 'whole'),
   );
 
   const pct = (fraction: number): string => `${(fraction * 100).toFixed(4)}%`;
@@ -286,7 +272,7 @@
 {#snippet barContent()}
   <div
     class="wx-content"
-    class:og-ghost-label={body.kind === 'stretched' || Boolean(occupancyView)}
+    class:og-ghost-label={body.kind !== 'whole'}
     class:og-label-limited={labelLimit !== null}
     style:--og-label-limit={labelLimit === null ? undefined : pct(labelLimit)}
     {@attach colorCalendarItemBar(data?.custom?.calendarItemColor)}
@@ -308,19 +294,34 @@
        opaque body under them would flood the piece gaps. -->
   <div class="og-bar-body"></div>
 {/if}
-{#if occupancyView}
+{#if body.kind === 'whole'}
+  {@render barContent()}
+{:else if body.kind === 'stretched'}
+  <div class="og-ghost-runs" {@attach markBarSplit}>
+    {#each body.pieces as piece, index (index)}
+      <div
+        class="og-ghost-run"
+        class:og-ghost-blocked={piece.blocked}
+        class:og-piece-first={index === 0}
+        class:og-piece-last={index === body.pieces.length - 1}
+        style="left:{pct(piece.left)};width:{pct(piece.width)};"
+      ></div>
+    {/each}
+    {@render barContent()}
+  </div>
+{:else}
   <div
     class="og-ghost-runs"
     class:og-occupancy-overlay={data?.custom?.occupancyEnvelope !== true}
     {@attach markBarSplitWhen(data?.custom?.occupancyEnvelope === true)}
   >
-    {#if occupancyView.kind === 'pieces'}
-      {#each occupancyView.pieces as piece, index (piece.day)}
+    {#if body.kind === 'pieces'}
+      {#each body.pieces as piece, index (piece.day)}
         <div
           class={pieceClass(piece)}
           class:og-piece-first={index === 0}
-          class:og-piece-last={index === occupancyView.pieces.length - 1}
-          class:og-indicative={occupancyView.indicative}
+          class:og-piece-last={index === body.pieces.length - 1}
+          class:og-indicative={body.indicative}
           title={occupancyPieceTitle(piece)}
           data-og-instance={piece.day}
           data-og-activate-path={pieceActivatePath(piece)}
@@ -351,25 +352,10 @@
            stays editable and passes the gesture through to its bar). -->
       <div
         class="og-series-spine"
-        style="left:{pct(occupancyView.left)};width:{pct(occupancyView.width)};"
+        style="left:{pct(body.left)};width:{pct(body.width)};"
         {@attach stopDragEventsWhen(data?.custom?.occupancyEnvelope === true)}
       ></div>
     {/if}
     {@render barContent()}
   </div>
-{:else if body.kind === 'stretched'}
-  <div class="og-ghost-runs" {@attach markBarSplit}>
-    {#each body.pieces as piece, index (index)}
-      <div
-        class="og-ghost-run"
-        class:og-ghost-blocked={piece.blocked}
-        class:og-piece-first={index === 0}
-        class:og-piece-last={index === body.pieces.length - 1}
-        style="left:{pct(piece.left)};width:{pct(piece.width)};"
-      ></div>
-    {/each}
-    {@render barContent()}
-  </div>
-{:else}
-  {@render barContent()}
 {/if}
