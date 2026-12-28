@@ -35,6 +35,7 @@ const PROBLEMS = Object.values(PREVIEWS)
   .map(({ problem }) => problem)
   .join(', ');
 
+const FORM = '.og-cal-group';
 const GUIDANCE = '.og-cal-empty';
 const IN_CONFLICT = '.og-week-conflict, .og-strip-conflict, .og-year-cell.og-year-conflict';
 const COLOUR_KEYS = '.og-cal-legend-key, .og-year-key';
@@ -215,13 +216,13 @@ export async function openForm(): Promise<void> {
   await expect.element(nameField()).toBeVisible();
 }
 
-/** Looks for the parts of every preview, because one can wrongly stay beside another. */
+/** Looks for the parts of every view, because one can wrongly stay beside another. */
 function partsShown(): string[] {
   const parts = Object.entries(PREVIEWS).flatMap(([preview, { drawing, problem }]) => [
     { name: `${preview} drawing`, part: drawing },
     { name: `${preview} problem`, part: problem },
   ]);
-  return [...parts, { name: 'guidance', part: GUIDANCE }]
+  return [...parts, { name: 'guidance', part: GUIDANCE }, { name: 'form', part: FORM }]
     .filter(({ part }) => shows(part))
     .map(({ name }) => name);
 }
@@ -243,7 +244,7 @@ export async function openPreviewWithProblem(preview: Preview): Promise<void> {
 
 /** What only one view of a calendar shows, by the name of its tab. */
 const CONTENTS: Record<string, string> = {
-  Edit: '.og-cal-group',
+  Edit: FORM,
   ...Object.fromEntries(
     Object.values(PREVIEWS).map(({ tab, drawing, problem }) => [tab, `${drawing}, ${problem}`])
   ),
