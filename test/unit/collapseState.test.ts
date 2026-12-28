@@ -29,17 +29,17 @@ describe('toggleCollapseAll', () => {
 });
 
 describe('describeCollapseAllButton', () => {
-  const parents = new Set(['p1', 'p2']);
+  const parents = new Set(['p1', 'p2', 'p3']);
 
   it('should offer to collapse while a parent is still open', () => {
-    expect(describeCollapseAllButton(parents, new Set(['p1']))).toEqual({
+    expect(describeCollapseAllButton(parents, new Set(['p1', 'p3']))).toEqual({
       label: 'Collapse all',
       icon: 'chevrons-down-up',
     });
   });
 
   it('should offer to expand once every parent is collapsed', () => {
-    expect(describeCollapseAllButton(parents, new Set(['p1', 'p2']))).toEqual({
+    expect(describeCollapseAllButton(parents, new Set(['p1', 'p2', 'p3']))).toEqual({
       label: 'Expand all',
       icon: 'chevrons-up-down',
     });
