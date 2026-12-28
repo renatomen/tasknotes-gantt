@@ -105,6 +105,18 @@ that the later spec demands
 To fix it, let the AE4/AE5 spec wait after zooming until the recorder has noted
 "viewport-terminal" for the zoom, and only then scroll.
 
+### P2 — The full-screen button tells a screen reader its state twice (2026-12-28)
+
+In full screen the button's name changes from "Full screen" to "Exit full screen", and it
+also reports itself as pressed (`aria-pressed` in `src/bases/GanttContainer.svelte`). A
+screen reader can then announce "Exit full screen, pressed", which sounds as if full screen
+had just been left. The ARIA guidance for toggle buttons is to use one of the two: a name
+that stays the same with a pressed state, or a name that changes without one.
+
+To fix it, drop `aria-pressed` and keep the changing name, which the tooltip shows as well.
+Start from the signs in `test/specs/helpers/fullScreenDriver.ts`, which describe the button
+as it is today.
+
 ### P2 — The Gantt has no way to jump to today (2026-12-10)
 
 The maintainer asked on 2026-12-10 for an easy way to bring today into view.
