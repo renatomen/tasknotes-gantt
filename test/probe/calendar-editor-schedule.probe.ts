@@ -26,6 +26,12 @@ describe('The working schedule in the calendar editor', () => {
     expect(editor.workingHours.saved()).toEqual(['08:00-10:00', '14:00-17:00']);
   });
 
+  test('the working hours should line up like the rows of a table', async () => {
+    const editor = await editCalendar({ workingHours: ['09:00-12:00', '13:00-17:00'] });
+
+    expect(editor.workingHours.outOfLine()).toEqual([]);
+  });
+
   test('a pattern of every second week should be saved with the week it starts in', async () => {
     const editor = await editCalendar({ workingDays: 'every second Monday' });
 
@@ -50,6 +56,20 @@ describe('The working schedule in the calendar editor', () => {
     await editor.timezone.change('Asia/Tokyo');
 
     expect(editor.timezone.offset()).toBe('UTC+09:00');
+  });
+
+  test('the timezone of a calendar should get suggestions of timezones', async () => {
+    const editor = await editCalendar({ timezone: 'Asia/Tokyo' });
+
+    expect(editor.suggestions()).toEqual(['timezones for Asia/Tokyo']);
+  });
+
+  test('a preview of a calendar should end the suggestions for its timezone', async () => {
+    const editor = await editCalendar({ timezone: 'Asia/Tokyo' });
+
+    await editor.preview('week');
+
+    expect(editor.suggestions()).toEqual([]);
   });
 
   test('a calendar without a timezone should show no offset', async () => {

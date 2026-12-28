@@ -14,6 +14,8 @@ import type {
 export interface ListInEditor {
   /** How the list is painted, to compare it with another list. */
   look(): ReturnType<typeof editor.readLook>;
+  /** What breaks the table of entries, such as "Remove of 2026-04-03 is on another line". */
+  outOfLine(): string[];
 }
 
 /** A list of days in the open calendar. A day is named by its "YYYY-MM-DD" date. */
@@ -28,8 +30,6 @@ export interface DaysInEditor extends ListInEditor {
   canHaveMarkers(): boolean;
   /** What the editor shows for each entry: "2026-04-14 Release", or why it can't be edited here. */
   shown(): string[];
-  /** What breaks the table of days, such as "Remove of 2026-04-03 is on another line". */
-  outOfLine(): string[];
   /** The entries in the calendar's note, as of the last save. */
   saved(): DatedEntry[];
 }
@@ -58,6 +58,10 @@ export interface MembersInEditor {
   remove(name: string): Promise<void>;
   /** The calendars in the set's note, as of the last save. */
   saved(): string[];
+  /** How the members are painted, to compare them with the entries of another list. */
+  look(): ReturnType<typeof editor.readEntriesLook>;
+  /** What breaks the table of members, such as "Remove of [[Cairo]] is on another line". */
+  outOfLine(): string[];
 }
 
 /** When the open calendar works. */
@@ -117,6 +121,8 @@ export interface CalendarEditor {
   problems(): string[];
   /** What the editor says each colour of a preview means, in the order it explains them. */
   explainedColours(): ColourKey[];
+  /** What the editor suggests for which field, such as "calendars for Auckland". */
+  suggestions(): string[];
   /** The names of the calendars the editor looked up in the vault, once for each time it did. */
   calendarsLookedUp(): string[];
   /** The "YYYY-MM-DD" dates of the days a preview marks as in conflict. */
@@ -125,7 +131,10 @@ export interface CalendarEditor {
   yearShown(): number;
 }
 
-const listInEditor = (list: List): ListInEditor => ({ look: () => editor.readLook(list) });
+const listInEditor = (list: Exclude<List, 'members'>): ListInEditor => ({
+  look: () => editor.readLook(list),
+  outOfLine: () => editor.readOutOfLine(list),
+});
 
 const daysInEditor = (list: DatedList): DaysInEditor => ({
   ...listInEditor(list),
@@ -135,7 +144,6 @@ const daysInEditor = (list: DatedList): DaysInEditor => ({
   stopBeingMarker: (date) => editor.stopBeingMarker(list, date),
   canHaveMarkers: () => editor.readMarkerChoices(list) > 0,
   shown: () => editor.readEntries(list),
-  outOfLine: () => editor.readOutOfLine(list),
   saved: () => editor.readNote(list),
 });
 
@@ -180,10 +188,13 @@ const openEditor: CalendarEditor = {
     add: editor.addMember,
     remove: editor.removeMember,
     saved: editor.readSavedMembers,
+    look: () => editor.readEntriesLook('members'),
+    outOfLine: () => editor.readOutOfLine('members'),
   },
   guidance: editor.readGuidance,
   problems: editor.readProblems,
   explainedColours: editor.readColourKeys,
+  suggestions: editor.readSuggestions,
   calendarsLookedUp: editor.readLookups,
   conflicts: editor.readConflicts,
   yearShown: editor.readYear,

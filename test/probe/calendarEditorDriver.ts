@@ -1,7 +1,7 @@
 /* global getComputedStyle, OffscreenCanvas, Element, HTMLInputElement, DOMRect */
 import { tick } from 'svelte';
 import { expect, onTestFinished, vi } from 'vitest';
-import { render } from 'vitest-browser-svelte';
+import { cleanup, render } from 'vitest-browser-svelte';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import CalendarEditorForm from '../../src/editor/CalendarEditorForm.svelte';
 import { formFromFrontmatter } from '../../src/editor/calendarEditorState';
@@ -49,8 +49,9 @@ const LISTS = {
   members: { title: 'Member calendars', entry: 'member', key: 'calendars' },
 } as const;
 export type List = keyof typeof LISTS;
-/** A list whose entries are one text each. */
-export type TextList = 'workingHours' | 'members';
+/** The lists whose entries are one text each. */
+const TEXT_LISTS = ['workingHours', 'members'] as const;
+export type TextList = (typeof TEXT_LISTS)[number];
 export type DatedList = Exclude<List, TextList>;
 
 /** The Obsidian colours the editor paints with, fixed here because each Obsidian theme has its own. */
@@ -121,6 +122,22 @@ let vault = new Map<string, Calendar>();
 /** The name of the calendar found by each lookup the open editor made. */
 let lookups: string[] = [];
 
+interface Suggestions {
+  of: 'calendars' | 'timezones';
+  field: HTMLInputElement;
+}
+
+/** The suggestions the open editor asked Obsidian for, until it ends them. */
+let suggestions = new Set<Suggestions>();
+
+const suggest =
+  (of: Suggestions['of']) =>
+  (field: HTMLInputElement): (() => void) => {
+    const added = { of, field };
+    suggestions.add(added);
+    return () => suggestions.delete(added);
+  };
+
 /** What the note of the open editor says. */
 let note: Record<string, unknown> = {};
 
@@ -155,8 +172,10 @@ async function openNote(
   frontmatter: Record<string, unknown>,
   calendars: Readonly<Record<string, WorkingDays>> = {}
 ): Promise<void> {
+  await cleanup();
   vault = new Map();
   lookups = [];
+  suggestions = new Set();
   note = { ...frontmatter };
   timesSaved = 0;
   vaultReady = Promise.resolve();
@@ -170,6 +189,8 @@ async function openNote(
       initial: formFromFrontmatter(frontmatter),
       initialName: 'Team',
       onSave: writeNote,
+      attachMemberSuggest: suggest('calendars'),
+      attachTimezoneSuggest: suggest('timezones'),
       resolveMember: (link: string) =>
         classifyMember(link, (target) => {
           const calendar = vault.get(target);
@@ -320,6 +341,13 @@ const textsOf = (selector: string): string[] =>
 export const readGuidance = (): string[] => textsOf(GUIDANCE);
 
 export const readProblems = (): string[] => textsOf(PROBLEMS);
+
+/** Names every field that has suggestions, also one that has left the editor and should have none. */
+export const readSuggestions = (): string[] =>
+  Array.from(suggestions, ({ of, field }) => {
+    const place = vault.get(field.value)?.name ?? field.value;
+    return `${of} for ${field.isConnected ? place : 'a field that is gone'}`;
+  });
 
 export const readLookups = (): string[] => [...lookups];
 
@@ -640,9 +668,19 @@ export const readEntries = (list: DatedList): string[] =>
       return date && name ? `${date.value} ${name.value}` : row.innerText.trim();
     });
 
-/** What the user sees of a day, from left to right. Only an event has a choice to be a marker. */
-function partsOf(list: DatedList, position: number): Record<string, Element> {
+const isTextList = (list: List): list is TextList =>
+  (TEXT_LISTS as readonly List[]).includes(list);
+
+/** The field that tells the entries of a list apart. */
+const firstFieldsOf = (list: List): HTMLInputElement[] =>
+  isTextList(list) ? textFieldsOf(list) : dateFieldsOf(list);
+
+/** What the user sees of an entry, from left to right. Only an event has a choice to be a marker. */
+function partsOf(list: List, position: number): Record<string, Element> {
   const remove = listNamed(list).getByRole('button', { name: `Remove ${LISTS[list].entry}` });
+  if (isTextList(list)) {
+    return { Text: textFieldsOf(list)[position]!, Remove: remove.nth(position).element() };
+  }
   const markerBox = markerBoxesOf(list).elements()[position];
   return {
     Date: dateFieldsOf(list)[position]!,
@@ -657,29 +695,29 @@ const ONE_PIXEL = 1;
 
 const middleOf = ({ top, bottom }: DOMRect): number => (top + bottom) / 2;
 
-/** The days not below the one before, and their parts that leave the date's line or their column. */
-export function readOutOfLine(list: DatedList): string[] {
-  const days = dateFieldsOf(list);
-  expect(days.length, `${LISTS[list].title} should have days to compare`).toBeGreaterThan(1);
-  const firstDay = partsOf(list, 0);
-  return days.flatMap((day, position) => {
-    const line = day.getBoundingClientRect();
-    const dayAbove = days[position - 1];
-    if (dayAbove && line.top < dayAbove.getBoundingClientRect().bottom) {
-      return [`${day.value} is not below ${dayAbove.value}`];
+/** The entries not below the one before, and their parts that leave their line or their column. */
+export function readOutOfLine(list: List): string[] {
+  const entries = firstFieldsOf(list);
+  expect(entries.length, `${LISTS[list].title} should have entries to compare`).toBeGreaterThan(1);
+  const firstEntry = partsOf(list, 0);
+  return entries.flatMap((entry, position) => {
+    const line = entry.getBoundingClientRect();
+    const entryAbove = entries[position - 1];
+    if (entryAbove && line.top < entryAbove.getBoundingClientRect().bottom) {
+      return [`${entry.value} is not below ${entryAbove.value}`];
     }
     const parts = Object.entries(partsOf(list, position));
     return parts.flatMap(([name, part], index) => {
       const box = part.getBoundingClientRect();
       if (Math.abs(middleOf(box) - middleOf(line)) > ONE_PIXEL) {
-        return [`${name} of ${day.value} is on another line`];
+        return [`${name} of ${entry.value} is on another line`];
       }
       const [nameBefore, partBefore] = parts[index - 1] ?? [];
       if (partBefore && box.left < partBefore.getBoundingClientRect().right) {
-        return [`${name} of ${day.value} overlaps ${nameBefore}`];
+        return [`${name} of ${entry.value} overlaps ${nameBefore}`];
       }
-      const inColumn = box.left === firstDay[name]!.getBoundingClientRect().left;
-      return inColumn ? [] : [`${name} of ${day.value} is in another column`];
+      const inColumn = box.left === firstEntry[name]!.getBoundingClientRect().left;
+      return inColumn ? [] : [`${name} of ${entry.value} is in another column`];
     });
   });
 }
@@ -701,13 +739,19 @@ function lookOf(part: Element): Look {
   return Object.fromEntries(LOOK.map((property) => [property, style[property]])) as Look;
 }
 
+type EntriesLook = Record<'field' | 'add' | 'remove', Look>;
+
+export const readLook = (list: Exclude<List, 'members'>): EntriesLook & { title: Look } => ({
+  title: lookOf(listNamed(list).element().querySelector('legend')!),
+  ...readEntriesLook(list),
+});
+
 /** How the parts that every list of the form has are painted. The field and Remove are the first entry's. */
-export function readLook(list: List): Record<'title' | 'field' | 'add' | 'remove', Look> {
+export function readEntriesLook(list: List): EntriesLook {
   const group = listNamed(list);
   const buttonNamed = (name: string): Element =>
     group.getByRole('button', { name }).first().element();
   return {
-    title: lookOf(group.element().querySelector('legend')!),
     field: lookOf(group.element().querySelector('input[type="text"]')!),
     add: lookOf(buttonNamed(`+ Add ${LISTS[list].entry}`)),
     remove: lookOf(buttonNamed(`Remove ${LISTS[list].entry}`)),
