@@ -719,6 +719,13 @@ const ONE_PIXEL = 1;
 
 const middleOf = ({ top, bottom }: DOMRect): number => (top + bottom) / 2;
 
+/** Whether every part of an entry starts where all parts of the entry above it have ended. */
+function isBelow(parts: Element[], partsAbove: Element[]): boolean {
+  const top = Math.min(...parts.map((part) => part.getBoundingClientRect().top));
+  const bottomAbove = Math.max(...partsAbove.map((part) => part.getBoundingClientRect().bottom));
+  return top >= bottomAbove;
+}
+
 /** The entries not below the one before, and their parts that leave their line or their column. */
 export function readOutOfLine(list: List): string[] {
   const entries = firstFieldsOf(list);
@@ -726,11 +733,12 @@ export function readOutOfLine(list: List): string[] {
   const firstEntry = partsOf(list, 0);
   return entries.flatMap((entry, position) => {
     const line = entry.getBoundingClientRect();
+    const entryParts = partsOf(list, position);
     const entryAbove = entries[position - 1];
-    if (entryAbove && line.top < entryAbove.getBoundingClientRect().bottom) {
+    if (entryAbove && !isBelow(Object.values(entryParts), Object.values(partsOf(list, position - 1)))) {
       return [`${entry.value} is not below ${entryAbove.value}`];
     }
-    const parts = Object.entries(partsOf(list, position));
+    const parts = Object.entries(entryParts);
     return parts.flatMap(([name, part], index) => {
       const box = part.getBoundingClientRect();
       if (Math.abs(middleOf(box) - middleOf(line)) > ONE_PIXEL) {
