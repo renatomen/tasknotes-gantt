@@ -32,6 +32,7 @@
   import ColorField from './ColorField.svelte';
   import DatedEntryList from './DatedEntryList.svelte';
   import FieldError from './FieldError.svelte';
+  import FormSection from './FormSection.svelte';
   import { validateNoteName } from './noteName';
 
   interface Props {
@@ -291,9 +292,7 @@
   {:else if activeTab === 'year'}
     <YearGrid layout={yearLayout} year={previewYear} onYear={stepYear} />
   {:else}
-  <section class="og-cal-group">
-    <h3 class="og-cal-group-title">Identity</h3>
-
+  <FormSection title="Identity">
     <label class="og-cal-field">
       <span class="og-cal-label">Name</span>
       <input
@@ -322,12 +321,10 @@
       <ColorField bind:value={form.color} />
       <FieldError message={errors.color} />
     </div>
-  </section>
+  </FormSection>
 
   {#if form.kind === 'calendar'}
-    <section class="og-cal-group">
-      <h3 class="og-cal-group-title">Working schedule</h3>
-
+    <FormSection title="Working schedule">
       <div class="og-cal-field">
         <span class="og-cal-label">Working pattern</span>
         <WorkingPatternEditor bind:value={form.pattern} />
@@ -382,11 +379,9 @@
         </small>
         <FieldError message={errors.timezone} />
       </label>
-    </section>
+    </FormSection>
 
-    <section class="og-cal-group">
-      <h3 class="og-cal-group-title">Exceptions</h3>
-
+    <FormSection title="Exceptions">
       <DatedEntryList bind:entries={form.nonWorking} label="Non-working days" entryName="non-working day" />
       <DatedEntryList bind:entries={form.events} label="Events" entryName="event" canBeMarker />
       <FieldError message={errors.dates} />
@@ -396,10 +391,9 @@
           Availability blocks are set on this calendar — edit them as markdown for now.
         </div>
       {/if}
-    </section>
+    </FormSection>
   {:else}
-    <section class="og-cal-group">
-      <h3 class="og-cal-group-title">Member calendars</h3>
+    <FormSection title="Member calendars">
       <fieldset class="og-cal-field">
         {#each form.members as _member, i (i)}
           <div class="og-cal-entry og-cal-entry-member">
@@ -423,7 +417,7 @@
         </button>
         <FieldError message={errors.members} />
       </fieldset>
-    </section>
+    </FormSection>
   {/if}
   {/if}
 </div>
@@ -517,24 +511,6 @@
   .og-cal-tab-active {
     color: var(--text-normal);
     border-bottom-color: var(--interactive-accent);
-  }
-
-  .og-cal-group {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  /* Eyebrow section labels — quiet, so the fields are the focus. */
-  .og-cal-group-title {
-    margin: 0;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--background-modifier-border);
-    font-size: var(--font-ui-smaller, 0.75rem);
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--text-muted);
   }
 
   .og-cal-field {
