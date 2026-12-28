@@ -3,13 +3,13 @@
    * The week preview: seven day columns (Mon..Sun) rendered from the pure
    * {@link WeekPreviewLayout}. Each working day shows its authored hour ranges
    * (split shifts as stacked blocks) or an all-day marker; non-working days
-   * recede. A null layout is a set; an `invalid` layout shows the flag state.
+   * recede. An `invalid` layout shows the flag state.
    */
   import { buildConflictTooltip } from './unionPreview';
   import type { DayColumn, WeekPreviewLayout } from './weekPreviewLayout';
 
   interface Props {
-    layout: WeekPreviewLayout | null;
+    layout: WeekPreviewLayout;
   }
 
   const { layout }: Props = $props();
@@ -21,9 +21,7 @@
 </script>
 
 <div class="og-week">
-  {#if layout === null}
-    <p class="og-week-note">The week preview applies to a calendar, not a set.</p>
-  {:else if layout.invalid}
+  {#if layout.invalid}
     <p class="og-week-flag">Can’t preview the week — {layout.invalid}</p>
   {:else}
     <div class="og-week-grid">
@@ -58,16 +56,10 @@
     gap: 1rem;
   }
 
-  .og-week-note,
   .og-week-flag {
     margin: 0;
     font-size: var(--font-ui-small, 0.8125rem);
-  }
-  .og-week-flag {
     color: var(--text-error);
-  }
-  .og-week-note {
-    color: var(--text-muted);
   }
 
   .og-week-grid {

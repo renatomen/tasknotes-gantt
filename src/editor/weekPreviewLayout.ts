@@ -13,7 +13,7 @@
 
 import type {
   CalendarDefinition,
-  ParsedCalendarNote,
+  ParsedCalendar,
   TimeRange,
 } from '../controller/calendar/schema';
 import { addDaysIso } from '../controller/calendar/schema';
@@ -54,14 +54,12 @@ const WEEK_ANCHOR = '2026-01-05';
 const SEARCH_DAYS = 4 * 366 + 1;
 
 /**
- * The week layout for a parsed note: columns for a calendar, a flagged layout
- * carrying the reasons for an invalid definition, or null for a set (no working
- * pattern) — which the tab renders as the "not a calendar" message.
+ * The week layout for a single calendar: its columns, or a flagged layout
+ * carrying the reasons when its definition is invalid.
  */
-export function weekLayoutFor(note: ParsedCalendarNote | null): WeekPreviewLayout | null {
-  if (note === null || note.kind === 'calendar-set') return null;
-  if (note.kind === 'invalid') return { days: [], invalid: note.reasons.join('; ') };
-  return buildWeekPreview(note);
+export function weekLayoutFor(calendar: ParsedCalendar): WeekPreviewLayout {
+  if (calendar.kind === 'invalid') return { days: [], invalid: calendar.reasons.join('; ') };
+  return buildWeekPreview(calendar);
 }
 
 export function buildWeekPreview(definition: CalendarDefinition): WeekPreviewLayout {

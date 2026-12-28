@@ -51,7 +51,10 @@ export interface WorkingPatternInEditor {
 export interface CalendarEditor {
   /** The views the editor offers, in order, with "(open)" after the one it shows. */
   views(): string[];
+  /** Opens a preview that has days to draw, or that asks for calendars first. */
   preview(preview: Preview): Promise<void>;
+  /** Opens a preview of a calendar that has a mistake, so the preview can only say what is wrong. */
+  tryToPreview(preview: Preview): Promise<void>;
   /** Leaves a preview for the form. */
   returnToForm(): Promise<void>;
   rename(name: string): Promise<void>;
@@ -79,6 +82,8 @@ export interface CalendarEditor {
   addMember(name: string, workingDays: WorkingDays): Promise<void>;
   /** What the editor asks the user to do before there is anything to preview. */
   guidance(): string[];
+  /** Why a preview draws no days, such as "Can’t preview — pattern must be a literal RRULE string". */
+  problems(): string[];
   /** What the editor says each colour of a preview means, in the order it explains them. */
   explainedColours(): ColourKey[];
   /** The names of the calendars the editor looked up in the vault, once for each time it did. */
@@ -125,10 +130,12 @@ const openEditor: CalendarEditor = {
   timesSaved: editor.readTimesSaved,
   views: editor.readViews,
   preview: editor.openPreview,
+  tryToPreview: editor.openPreviewWithProblem,
   returnToForm: editor.openForm,
   showNextYear: editor.showNextYear,
   addMember: editor.addMember,
   guidance: editor.readGuidance,
+  problems: editor.readProblems,
   explainedColours: editor.readColourKeys,
   calendarsLookedUp: editor.readLookups,
   conflicts: editor.readConflicts,

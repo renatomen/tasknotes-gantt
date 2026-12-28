@@ -44,23 +44,27 @@ describe('buildGanttStrip', () => {
   });
 
   it('emits one cell per day across the window', () => {
-    const strip = buildGanttStrip(base());
-    expect(strip.cells).toHaveLength(strip.cells.length);
-    expect(strip.cells[0]?.date).toBe(strip.window.startDate);
-    // Contiguous, ascending days.
-    for (let i = 1; i < strip.cells.length; i += 1) {
-      expect(strip.cells[i]!.date > strip.cells[i - 1]!.date).toBe(true);
-    }
+    const { cells, window } = buildGanttStrip(base());
+    const fourteenWeeks = Array.from({ length: 98 }, (_, day) =>
+      new Date(Date.UTC(2026, 0, 5 + day)).toISOString().slice(0, 10),
+    );
+    expect(window).toEqual({ startDate: '2026-01-05', endDateExclusive: '2026-04-13' });
+    expect(cells.map((c) => c.date)).toEqual(fourteenWeeks);
   });
 
-  it('places markers as fractional positions with their names', () => {
+  // The holiday makes every strip start on 2026-02-16, a Monday.
+  it.each([
+    { on: 'the first day of a strip', date: '2026-02-16', day: 0, stripDays: 98 },
+    { on: 'a day in the middle of a week', date: '2026-02-18', day: 2, stripDays: 98 },
+    { on: 'a late day of a longer strip', date: '2026-06-10', day: 114, stripDays: 119 },
+  ])('places a named marker on $on where that day starts', ({ date, day, stripDays }) => {
     const strip = buildGanttStrip(
-      base({ pattern: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', markers: [{ date: '2026-02-16', name: 'Launch' }] }),
+      base({
+        nonWorking: [span('2026-02-16', '2026-02-17', 'Holiday')],
+        markers: [{ date, name: 'Launch' }],
+      }),
     );
-    expect(strip.markers).toHaveLength(1);
-    expect(strip.markers[0]?.name).toBe('Launch');
-    expect(strip.markers[0]?.xFraction).toBeGreaterThanOrEqual(0);
-    expect(strip.markers[0]?.xFraction).toBeLessThanOrEqual(1);
+    expect(strip.markers).toMatchObject([{ name: 'Launch', xFraction: day / stripDays }]);
   });
 
   it('keeps multiple markers that share a date and stacks them by slot', () => {
@@ -79,30 +83,15 @@ describe('buildGanttStrip', () => {
     expect(strip.markers.map((m) => m.stackIndex)).toEqual([0, 1]);
   });
 
-  it('reserves label rows only for named same-date markers', () => {
-    const named = buildGanttStrip(
-      base({
-        markers: [
-          { date: '2026-02-16', name: 'Launch' },
-          { date: '2026-02-16', name: 'Freeze' },
-        ],
-      }),
+  it.each([
+    { on: 'one named marker', names: ['Launch'], rows: 0 },
+    { on: 'two named markers', names: ['Launch', 'Freeze'], rows: 1 },
+    { on: 'two unnamed markers, which draw no label', names: [undefined, undefined], rows: 0 },
+  ])('reserves $rows extra label rows for a day with $on', ({ names, rows }) => {
+    const strip = buildGanttStrip(
+      base({ markers: names.map((name) => ({ date: '2026-02-16', name })) }),
     );
-    expect(named.labelStackDepth).toBe(1);
-
-    // Both stack the line but draw no label, so no extra label row is reserved.
-    const unnamed = buildGanttStrip(
-      base({
-        markers: [
-          { date: '2026-02-16', name: undefined },
-          { date: '2026-02-16', name: undefined },
-        ],
-      }),
-    );
-    expect(unnamed.labelStackDepth).toBe(0);
-
-    const single = buildGanttStrip(base({ markers: [{ date: '2026-02-16', name: 'Launch' }] }));
-    expect(single.labelStackDepth).toBe(0);
+    expect(strip.labelStackDepth).toBe(rows);
   });
 
   it('counts a named marker in a later slot even behind an unnamed one', () => {
@@ -257,29 +246,13 @@ describe('buildGanttStripUnion', () => {
 
 describe('ganttStripLayoutFor', () => {
   it('builds a strip for a calendar', () => {
-    expect(ganttStripLayoutFor(base())?.cells.length).toBeGreaterThan(0);
-  });
-
-  it('returns null for a set', () => {
-    expect(
-      ganttStripLayoutFor({
-        kind: 'calendar-set',
-        description: undefined,
-        color: undefined,
-        members: [],
-        diagnostics: [],
-      }),
-    ).toBeNull();
+    expect(ganttStripLayoutFor(base()).cells.length).toBeGreaterThan(0);
   });
 
   it('surfaces an invalid definition as a flagged layout', () => {
     const layout = ganttStripLayoutFor({ kind: 'invalid', reasons: ['missing FREQ'] });
-    expect(layout?.invalid).toBe('missing FREQ');
-    expect(layout?.cells).toHaveLength(0);
-  });
-
-  it('returns null for a non-calendar note', () => {
-    expect(ganttStripLayoutFor(null)).toBeNull();
+    expect(layout.invalid).toBe('missing FREQ');
+    expect(layout.cells).toHaveLength(0);
   });
 });
 

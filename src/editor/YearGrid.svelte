@@ -6,15 +6,15 @@
    * presentation. The grid compresses to the available width (no horizontal
    * scroll), with month labels across the top, weekday labels down the left, and
    * a stepped divider tracing each month boundary (it jogs mid-week where a month
-   * breaks between weekdays). A null layout means the note is a set; an `invalid`
-   * layout shows the flag state rather than a stale grid.
+   * breaks between weekdays). An `invalid` layout shows the flag state rather than
+   * a stale grid.
    */
   import { addDaysIso } from '../controller/calendar/schema';
   import { buildConflictTooltip } from './unionPreview';
   import { monthColumns, type YearGridCell, type YearGridLayout } from './yearGridLayout';
 
   interface Props {
-    layout: YearGridLayout | null;
+    layout: YearGridLayout;
     year: number;
     onYear: (delta: number) => void;
   }
@@ -24,8 +24,8 @@
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const months = $derived(layout === null ? [] : monthColumns(layout));
-  const lastColumn = $derived(layout === null ? 0 : layout.columns - 1);
+  const months = $derived(monthColumns(layout));
+  const lastColumn = $derived(layout.columns - 1);
 
   const cellTitle = (cell: YearGridCell): string => {
     if (cell.conflictSources !== undefined && cell.conflictSources.length > 0) {
@@ -58,9 +58,7 @@
     <button type="button" class="og-year-step" aria-label="Next year" onclick={() => onYear(1)}>›</button>
   </div>
 
-  {#if layout === null}
-    <p class="og-year-note">The year preview applies to a calendar, not a set.</p>
-  {:else if layout.invalid}
+  {#if layout.invalid}
     <p class="og-year-flag">Can’t preview this year — {layout.invalid}</p>
   {:else}
     <div class="og-year-cal" style="--cols: {layout.columns}">
@@ -133,16 +131,10 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .og-year-note,
   .og-year-flag {
     margin: 0;
     font-size: var(--font-ui-small, 0.8125rem);
-  }
-  .og-year-flag {
     color: var(--text-error);
-  }
-  .og-year-note {
-    color: var(--text-muted);
   }
 
   /* The whole year fits the available width: week columns share the space as

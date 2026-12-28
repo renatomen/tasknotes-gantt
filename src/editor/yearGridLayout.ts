@@ -8,7 +8,7 @@
  * @module editor/yearGridLayout
  */
 
-import type { CalendarDefinition, ParsedCalendarNote } from '../controller/calendar/schema';
+import type { CalendarDefinition, ParsedCalendar } from '../controller/calendar/schema';
 import { addDaysIso } from '../controller/calendar/schema';
 import { validatePattern, type EvaluationWindow } from '../controller/calendar/patternWindow';
 import { blockingDays, eventDays, markerDays, type ClassifiedDays } from './calendarDayFacts';
@@ -45,16 +45,14 @@ export interface YearGridLayout {
 }
 
 /**
- * The year layout for a parsed note: the grid for a calendar, an invalid-flag
- * layout for an unparseable definition (so the author sees why), or null for a
- * set — which has no working pattern and gets the "not a calendar" message.
+ * The year layout for a single calendar: its grid, or a flagged layout
+ * carrying the reasons when its definition is invalid.
  */
-export function yearLayoutFor(note: ParsedCalendarNote | null, year: number): YearGridLayout | null {
-  if (note === null || note.kind === 'calendar-set') return null;
-  if (note.kind === 'invalid') {
-    return { year, columns: 0, cells: [], invalid: note.reasons.join('; ') };
+export function yearLayoutFor(calendar: ParsedCalendar, year: number): YearGridLayout {
+  if (calendar.kind === 'invalid') {
+    return { year, columns: 0, cells: [], invalid: calendar.reasons.join('; ') };
   }
-  return buildYearGrid(note, year);
+  return buildYearGrid(calendar, year);
 }
 
 export interface MonthColumn {

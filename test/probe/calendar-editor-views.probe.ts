@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { editCalendar, editCalendarSet } from './calendarEditorDsl';
+import { editCalendar, editCalendarSet, editCalendarWith } from './calendarEditorDsl';
 
 describe('Views of the calendar editor', () => {
   test('a calendar should open in its form, with each preview on offer', async () => {
@@ -24,6 +24,14 @@ describe('Views of the calendar editor', () => {
     const editor = await editCalendarSet({ members: {} });
 
     await editor.preview('week');
+
+    expect(editor.views()).toEqual(['Edit', 'Week (open)', 'Gantt strip', 'Year']);
+  });
+
+  test('a preview should be the only view open, also when it can only say what is wrong', async () => {
+    const editor = await editCalendarWith('a pattern that does not say how often it repeats');
+
+    await editor.tryToPreview('week');
 
     expect(editor.views()).toEqual(['Edit', 'Week (open)', 'Gantt strip', 'Year']);
   });
