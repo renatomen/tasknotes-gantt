@@ -274,21 +274,23 @@
   {/if}
 
   {#snippet setLegend()}
-    <div class="og-cal-legend">
-      <span class="og-cal-legend-key"><i class="og-cal-legend-swatch og-cal-legend-working"></i> Working</span>
-      <span class="og-cal-legend-key"><i class="og-cal-legend-swatch og-cal-legend-off"></i> Non-working</span>
-      <span class="og-cal-legend-key"><i class="og-cal-legend-swatch og-cal-legend-conflict"></i> Conflict</span>
-    </div>
+    {#if setPreview}
+      <div class="og-cal-legend">
+        <span class="og-cal-legend-key"><i class="og-cal-legend-swatch og-cal-legend-working"></i> Working</span>
+        <span class="og-cal-legend-key"><i class="og-cal-legend-swatch og-cal-legend-off"></i> Non-working</span>
+        <span class="og-cal-legend-key"><i class="og-cal-legend-swatch og-cal-legend-conflict"></i> Conflict</span>
+      </div>
+    {/if}
   {/snippet}
 
   {#if nothingToPreview}
     <p class="og-cal-empty">Add member calendars to preview the set’s combined working time.</p>
   {:else if activeTab === 'week'}
     <WeekPreview layout={weekLayout} />
-    {#if setPreview}{@render setLegend()}{/if}
+    {@render setLegend()}
   {:else if activeTab === 'strip'}
     <GanttStripPreview layout={stripLayout} />
-    {#if setPreview}{@render setLegend()}{/if}
+    {@render setLegend()}
   {:else if activeTab === 'year'}
     <YearGrid layout={yearLayout} year={previewYear} onYear={stepYear} />
   {:else}
