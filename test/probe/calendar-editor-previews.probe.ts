@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { editCalendar, editCalendarSet, fridaysAndSundays, wholeYear } from './calendarEditorDsl';
+import {
+  editCalendar,
+  editCalendarSet,
+  editCalendarWith,
+  fridaysAndSundays,
+  wholeYear,
+} from './calendarEditorDsl';
 
 describe('Previews in the calendar editor', () => {
   test.each([
@@ -79,6 +85,21 @@ describe('Previews in the calendar editor', () => {
       await editor.preview(preview);
 
       expect(editor.guidance()).toEqual([]);
+    },
+  );
+
+  test.each([
+    ['week', 'Can’t preview the week — pattern is not a valid RRULE: missing FREQ'],
+    ['Gantt strip', 'Can’t preview — pattern is not a valid RRULE: missing FREQ'],
+    ['year', 'Can’t preview this year — pattern is not a valid RRULE: missing FREQ'],
+  ] as const)(
+    'the %s preview of a calendar with a pattern nobody can follow should say why it draws no days',
+    async (preview, problem) => {
+      const editor = await editCalendarWith('a pattern that does not say how often it repeats');
+
+      await editor.preview(preview);
+
+      expect(editor.problems()).toEqual([problem]);
     },
   );
 

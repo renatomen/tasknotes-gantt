@@ -25,11 +25,15 @@ export type Weekday = (typeof WEEKDAYS)[number];
 const FIRST_WEEK = '2026-01-05';
 
 const PREVIEWS = {
-  week: { tab: 'Week', drawing: '.og-week-grid' },
-  'Gantt strip': { tab: 'Gantt strip', drawing: '.og-strip-track' },
-  year: { tab: 'Year', drawing: '.og-year-grid' },
+  week: { tab: 'Week', drawing: '.og-week-grid', problem: '.og-week-flag' },
+  'Gantt strip': { tab: 'Gantt strip', drawing: '.og-strip-track', problem: '.og-strip-flag' },
+  year: { tab: 'Year', drawing: '.og-year-grid', problem: '.og-year-flag' },
 };
 export type Preview = keyof typeof PREVIEWS;
+
+const PROBLEMS = Object.values(PREVIEWS)
+  .map(({ problem }) => problem)
+  .join(', ');
 
 const GUIDANCE = '.og-cal-empty';
 const IN_CONFLICT = '.og-week-conflict, .og-strip-conflict, .og-year-cell.og-year-conflict';
@@ -212,16 +216,18 @@ export async function openForm(): Promise<void> {
 }
 
 export async function openPreview(preview: Preview): Promise<void> {
-  const { tab, drawing } = PREVIEWS[preview];
+  const { tab, drawing, problem } = PREVIEWS[preview];
   await openTab(tab);
-  const shown = [drawing, GUIDANCE].filter((part) => document.querySelector(part) !== null);
-  expect(shown, `the ${preview} preview should show either a drawing or guidance`).toHaveLength(1);
+  const shown = [drawing, problem, GUIDANCE].filter(shows);
+  expect(shown, `the ${preview} preview should show a drawing, a problem or guidance`).toHaveLength(1);
 }
 
 /** What only one view of a calendar shows, by the name of its tab. */
 const CONTENTS: Record<string, string> = {
   Edit: '.og-cal-group',
-  ...Object.fromEntries(Object.values(PREVIEWS).map(({ tab, drawing }) => [tab, drawing])),
+  ...Object.fromEntries(
+    Object.values(PREVIEWS).map(({ tab, drawing, problem }) => [tab, `${drawing}, ${problem}`])
+  ),
 };
 
 function isUnderlined(tab: Element): boolean {
@@ -276,10 +282,15 @@ async function fillIn(field: Locator, text: string): Promise<void> {
   await expect.element(field).toHaveValue(text);
 }
 
+/** What the user sees, so without the words of a hidden part. */
 const textsOf = (selector: string): string[] =>
-  Array.from(document.querySelectorAll(selector), (element) => element.textContent?.trim() ?? '');
+  Array.from(document.querySelectorAll(selector))
+    .filter(isSeen)
+    .map((element) => element.textContent?.trim() ?? '');
 
 export const readGuidance = (): string[] => textsOf(GUIDANCE);
+
+export const readProblems = (): string[] => textsOf(PROBLEMS);
 
 export const readLookups = (): string[] => [...lookups];
 

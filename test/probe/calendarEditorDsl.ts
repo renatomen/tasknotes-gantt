@@ -79,6 +79,8 @@ export interface CalendarEditor {
   addMember(name: string, workingDays: WorkingDays): Promise<void>;
   /** What the editor asks the user to do before there is anything to preview. */
   guidance(): string[];
+  /** Why a preview draws no days, such as "Can’t preview — pattern must be a literal RRULE string". */
+  problems(): string[];
   /** What the editor says each colour of a preview means, in the order it explains them. */
   explainedColours(): ColourKey[];
   /** The names of the calendars the editor looked up in the vault, once for each time it did. */
@@ -129,6 +131,7 @@ const openEditor: CalendarEditor = {
   showNextYear: editor.showNextYear,
   addMember: editor.addMember,
   guidance: editor.readGuidance,
+  problems: editor.readProblems,
   explainedColours: editor.readColourKeys,
   calendarsLookedUp: editor.readLookups,
   conflicts: editor.readConflicts,

@@ -3269,19 +3269,13 @@ To fix the first, compare every part of a day with the day above it. To fix the
 second, find the entries in a way that does not name an element, once a change to the
 list gives a reason to touch it.
 
-### P3 — The calendar editor's test driver misses the week's message and an edit during a save (2026-12-28)
+### P3 — The calendar editor's test driver misses an edit during a save (2026-12-28)
 
-`test/probe/calendarEditorDriver.ts` has two more known limits, both found by the
-cross-model review of PR 602 (two P2s). No spec meets them today:
+`finishSaving` in `test/probe/calendarEditorDriver.ts` expects no unsaved changes. A spec
+that edits the calendar during a save would fail although the editor rightly keeps that
+edit as unsaved. No spec does that today. Found by the cross-model review of PR 602 (a P2).
 
-- The week preview shows a message (`.og-week-flag`) for a pattern it cannot read.
-  `openPreview` and `readViews` do not know that message, so a spec that opens the
-  week of such a calendar would fail although the editor is right.
-- `finishSaving` expects no unsaved changes. A spec that edits the calendar during a
-  save would fail although the editor rightly keeps that edit as unsaved.
-
-To fix the first, count the message as something the week preview shows. To fix the
-second, let the spec say whether a change is still unsaved after the save.
+To fix it, let the spec say whether a change is still unsaved after the save.
 
 ### P3 — No browser spec sees where the legend draws the corner dot, or how large (2026-12-28)
 
