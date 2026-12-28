@@ -5,7 +5,7 @@
  */
 
 export interface GanttNotice {
-  id: 'read-only' | 'calendars' | 'date-mapping';
+  id: 'read-only' | 'calendars' | 'date-mapping' | 'kept-parents';
   /** Its Lucide icon. */
   icon: string;
   text: string;
@@ -18,7 +18,10 @@ export interface GanttNoticeFacts {
   taskNotesPresent: boolean | undefined;
   aboutCalendars: string | null;
   openCalendarPicker: (() => void) | undefined;
+  /** Set when a configured start or end property cannot hold a date, so that another one is used. */
   aboutDateMapping: string | undefined;
+  /** Set when parents that a date filter hides stay in view, because a subtask of theirs has dates. */
+  aboutKeptParents: string | undefined;
 }
 
 /** The notices to show, from top to bottom. */
@@ -28,6 +31,7 @@ export function listGanttNotices({
   aboutCalendars,
   openCalendarPicker,
   aboutDateMapping,
+  aboutKeptParents,
 }: GanttNoticeFacts): GanttNotice[] {
   const notices: GanttNotice[] = [];
   if (readOnly) {
@@ -49,6 +53,9 @@ export function listGanttNotices({
   }
   if (aboutDateMapping) {
     notices.push({ id: 'date-mapping', icon: 'alert-triangle', text: aboutDateMapping });
+  }
+  if (aboutKeptParents) {
+    notices.push({ id: 'kept-parents', icon: 'info', text: aboutKeptParents });
   }
   return notices;
 }

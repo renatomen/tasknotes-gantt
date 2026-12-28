@@ -843,6 +843,7 @@
       aboutCalendars: calendarNotice,
       openCalendarPicker: onOpenCalendarPicker,
       aboutDateMapping: dateMappingNotice,
+      aboutKeptParents: retainedAncestorNotice,
     }),
   );
 
@@ -2347,15 +2348,6 @@
           <span class="og-marker-label" style="top:{entry.stackIndex * 26}px">{entry.label}</span>
         </div>
       {/each}
-    </div>
-  {/if}
-
-  <!-- Retained incomplete-date-parent notice (#161 U8/R8): a date filter is OFF but
-       some undated/partial-date parents stay visible because a dated child keeps them. -->
-  {#if retainedAncestorNotice}
-    <div class="og-readonly-banner" role="status">
-      <span class="og-readonly-icon" use:lucideIcon={'info'}></span>
-      <span class="og-readonly-text">{retainedAncestorNotice}</span>
     </div>
   {/if}
 

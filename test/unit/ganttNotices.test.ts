@@ -8,6 +8,7 @@ const ORDINARY: GanttNoticeFacts = {
   aboutCalendars: null,
   openCalendarPicker: () => {},
   aboutDateMapping: undefined,
+  aboutKeptParents: undefined,
 };
 
 const noticesOf = (facts: Partial<GanttNoticeFacts>) => listGanttNotices({ ...ORDINARY, ...facts });
@@ -50,6 +51,23 @@ describe('listGanttNotices', () => {
   it('should warn about a date mapping that is not used', () => {
     expect(noticesOf({ aboutDateMapping: 'Using "due" for the end date.' })).toEqual([
       { id: 'date-mapping', icon: 'alert-triangle', text: 'Using "due" for the end date.' },
+    ]);
+  });
+
+  it('should explain parents that stay in view for their subtasks', () => {
+    expect(noticesOf({ aboutKeptParents: '2 undated parents kept.' })).toEqual([
+      { id: 'kept-parents', icon: 'info', text: '2 undated parents kept.' },
+    ]);
+  });
+
+  it('should tell first whether the Gantt can be edited, then about calendars, date mapping and kept parents', () => {
+    const everything = { readOnly: true, aboutCalendars: 'A', aboutDateMapping: 'B', aboutKeptParents: 'C' };
+
+    expect(wordsOf(everything)).toEqual([
+      'Read-only — TaskNotes write access unavailable',
+      'A — click to manage',
+      'B',
+      'C',
     ]);
   });
 });
