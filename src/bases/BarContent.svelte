@@ -81,9 +81,6 @@
     }
   });
 
-  // Recurring rows draw their occurrences at every zoom, with only indicative
-  // edges past day/hour; an external series row falls back to a dashed spine
-  // there, never a solid continuous claim.
   const body = $derived(describeBarBody(data, () => (api ? scaleSnapshot(api) : null)));
   const showsPlainBar = $derived(body.showsPlainBar);
 

@@ -4,7 +4,6 @@
    * each, the marks of an occurrence that the next one cut short, or a dashed
    * line where the columns are too coarse. What to draw is decided in barBody.ts.
    */
-  /* global Element */
   import { fitsOverrunSquare, type OccupancyPiece, type OccupancyRender } from '../render/segmentLayout';
   import { asPercent } from './barBody';
   import { stopDragEvents } from './barDragGuard';
@@ -35,11 +34,10 @@
     return `${occurrence} ${stateToken}`;
   };
 
-  /** Its own note once it has one, else the owning task's. */
   const activatePath = (piece: OccupancyPiece): string | undefined =>
     ownerPath ? resolveOccupancyActivationPath(piece, ownerPath) : undefined;
 
-  const guardFromDrag = $derived(draggable ? undefined : (node: Element) => stopDragEvents(node));
+  const guardFromDrag = $derived(draggable ? undefined : stopDragEvents);
 </script>
 
 {#if drawn.kind === 'spine'}
