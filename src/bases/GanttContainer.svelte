@@ -122,6 +122,7 @@
     type RowVisibilitySource,
   } from './rowVisibility';
   import type { SourceSwitcherState } from './sourceSwitcher';
+  import { listGanttNotices } from './ganttNotices';
   import { buildRetainedAncestorNotice } from './retainedAncestorNotice';
   import { spanDaysToMinutes, inclusiveDaySpan, minutesToSpanDays } from '../controller/durationConversion';
   import { endFromExclusiveBoundary } from '../controller/datePolicy';
@@ -835,13 +836,7 @@
   // remaining surface SVAR's own `readonly` does not cover (drag/resize persist).
   const readOnly = $derived(!capabilities.write);
 
-  // Read-only banner copy (U7 Design/UX spec). Distinguishes "install TaskNotes"
-  // from "TaskNotes write access unavailable" when we can tell them apart.
-  const readOnlyBannerText = $derived(
-    taskNotesPresent
-      ? 'Read-only — TaskNotes write access unavailable'
-      : 'Read-only — install TaskNotes to edit'
-  );
+  const notices = $derived(listGanttNotices({ readOnly, taskNotesPresent }));
 
   // ── SVAR store seeding + targeted diff-sync (Bug B) ─────────────────────────
   // SVAR re-initialises its store whenever the `tasks` / `links` / `taskTypes` /
@@ -2309,15 +2304,12 @@
 </div>
 
 {#snippet chartBody()}
-  <!-- Read-only banner (R5/R11): shown whenever the active source has no
-       write capability, regardless of which source is active. Copy varies on
-       whether TaskNotes is present (see readOnlyBannerText). -->
-  {#if readOnly}
+  {#each notices as notice (notice.id)}
     <div class="og-readonly-banner" role="status">
-      <span class="og-readonly-icon" use:lucideIcon={'lock'}></span>
-      <span class="og-readonly-text">{readOnlyBannerText}</span>
+      <span class="og-readonly-icon" use:lucideIcon={notice.icon}></span>
+      <span class="og-readonly-text">{notice.text}</span>
     </div>
-  {/if}
+  {/each}
 
   <!-- Marker overlay: date-anchored vertical lines (calendar markers + the
        generated today line), reparented into SVAR's own chart content area so
