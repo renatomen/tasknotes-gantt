@@ -68,6 +68,12 @@ describe('describeBarBody', () => {
     expect(bodyOf(blockedDays({ from: '2026-04-07', days: 2 }), UNKNOWN_COLUMNS)).toMatchObject({ kind: 'whole' });
   });
 
+  it('should leave the bar of a row without dates whole', () => {
+    const row = { start: null, end: null, custom: blockedDays({ from: '2026-04-07', days: 2 }) };
+
+    expect(describeBarBody(row, () => DAY_COLUMNS)).toMatchObject({ kind: 'whole' });
+  });
+
   it('should part the bar of a recurring task into its occurrences', () => {
     const row = occurrences(
       { on: '2026-04-06', state: 'completed' },
