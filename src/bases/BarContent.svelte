@@ -87,7 +87,8 @@
   const body = $derived(describeBarBody(data, () => (api ? scaleSnapshot(api) : null)));
   const showsPlainBar = $derived(body.showsPlainBar);
 
-  const labelLimit = $derived(labelLimitOf(body, data.$w ?? 0));
+  const barWidthPx = $derived(data.$w ?? 0);
+  const labelLimit = $derived(labelLimitOf(body, barWidthPx));
 
   /**
    * Stamp SVAR's own `wx-split` class on the host bar so its
@@ -239,7 +240,7 @@
       <Occurrences
         drawn={body}
         draggable={showsPlainBar}
-        barWidthPx={data.$w ?? 0}
+        {barWidthPx}
         ownerPath={data.custom?.sourceTaskId}
       />
     {/if}
