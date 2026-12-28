@@ -83,15 +83,27 @@ To see it, open a Gantt on two tasks that have one subtask each and press "Colla
 Two rows are left, and "Expand all" is under the full-screen button. The arrows next to the
 tasks still expand them.
 
-This is why no spec presses "Expand all": with the four tasks in
-`test/specs/helpers/taskTreeDsl.ts`, the press fails with "element click intercepted". A
-handler that does nothing on "Expand all" would therefore go unnoticed (a P2 of the
-cross-model review of the pull request that added the specs). The unit specs do check which
-tasks a press should leave collapsed.
+The spec that presses "Expand all" (`test/specs/gantt-collapse-all.e2e.ts`) avoids this: its
+tasks leave five rows after "Collapse all". With three rows left, its press fails with
+"element click intercepted".
 
 To fix it, give the two groups of buttons places that cannot overlap at any height
 (`src/bases/GanttContainer.css`), start from a failing spec that presses "Expand all" on two
 rows, and check every height that the entry above names.
+
+### P2 — Two legend specs race when the test machine is slow (2026-12-28)
+
+"captures the bounded real mount spine" in `test/specs/gantt-legend.e2e.ts` failed once on
+GitHub (`Expected: > 12, Received: -1`, for `viewportTerminalIndex`) and passed when that part
+ran again. The cause is the spec just before it, "switches live without reflow…" (AE4/AE5). It
+zooms in, waits only until the new scale shows, and then scrolls. On the slow run the scroll
+arrived one frame after the zoom, while the lifecycle recorder was still following the zoom.
+The recorder then noted "viewport-pending" for the zoom instead of the "viewport-terminal"
+that the later spec demands
+(`src/bases/ganttLifecycleDiagnostics.ts`).
+
+To fix it, let the AE4/AE5 spec wait after zooming until the recorder has noted
+"viewport-terminal" for the zoom, and only then scroll.
 
 ### P2 — The Gantt has no way to jump to today (2026-12-10)
 

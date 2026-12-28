@@ -16,6 +16,15 @@ describe("Collapsing or expanding every task at once", () => {
     expect(await gantt.offered()).toBe("expand");
   });
 
+  it("should offer to collapse the tasks again once all of them are expanded", async () => {
+    const gantt = await openGanttWith({ subtasks: true });
+    await gantt.collapseAll();
+
+    await gantt.expandAll();
+
+    expect(await gantt.offered()).toBe("collapse");
+  });
+
   it("should offer neither when no task has subtasks", async () => {
     const gantt = await openGanttWith({ subtasks: false });
 
