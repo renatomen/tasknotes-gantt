@@ -3323,16 +3323,6 @@ the review of the split of `CalendarEditorForm.svelte`.
 To fix it, give the row of a list, with its Remove, and the "+ Add" button a component each,
 or let them all share one style file, as `GanttContainer.svelte` takes its styles from a file.
 
-### P3 — The previews of the calendar form could be a component of their own (2026-12-29)
-
-`CalendarEditorForm.svelte` holds the form's fields, tabs and Save, and also chooses which
-preview to draw and says why there is nothing to preview. The previews change for other
-reasons than the fields. The form's template scores 17, over the limit of 15, and nobody has
-shown that this is unavoidable. Left open by the split of the form's fields.
-
-To fix it, move the choice of the preview and its notices into a component. Judge the split
-by whether each part then has one reason to change, not by the score.
-
 ### P3 — No spec opens the calendar editor at a narrow width (2026-12-29)
 
 Below 30rem the parts of a list entry stack in one column. `CalendarFields.svelte`,
