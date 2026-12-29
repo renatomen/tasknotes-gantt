@@ -14,7 +14,6 @@
     definition: ParsedCalendar;
     /** The member calendars of a set combined, or null for a single calendar. */
     setPreview: CalendarSetPreview | null;
-    /** The year the year preview shows. */
     year: number;
   }
 
