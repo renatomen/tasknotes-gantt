@@ -45,6 +45,15 @@ describe('Previews in the calendar editor', () => {
     expect(editor.conflicts()).toEqual(fridaysAndSundays(wholeYear(editor.yearShown())));
   });
 
+  test('the year preview of a single calendar should draw the days of the next year when it shows that year', async () => {
+    const editor = await editCalendar();
+
+    await editor.preview('year');
+    await editor.showNextYear();
+
+    expect(editor.daysDrawn()).toEqual(wholeYear(editor.yearShown()));
+  });
+
   test.each(['week', 'Gantt strip', 'year'] as const)(
     'the %s preview of a set without calendars should ask for some',
     async (preview) => {

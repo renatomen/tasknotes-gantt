@@ -136,6 +136,8 @@ export interface CalendarEditor {
   conflicts(): string[];
   /** The year the year preview says it shows. */
   yearShown(): number;
+  /** The first and the last day the year preview draws. */
+  daysDrawn(): Period;
 }
 
 const listInEditor = (list: Exclude<List, 'members'>): ListInEditor => ({
@@ -207,6 +209,7 @@ const openEditor: CalendarEditor = {
   calendarsLookedUp: editor.readLookups,
   conflicts: editor.readConflicts,
   yearShown: editor.readYear,
+  daysDrawn: editor.readDaysOfYear,
 };
 
 /** Stops the time for this spec, just before the clocks of Auckland go forward from UTC+12:00. */
