@@ -549,9 +549,9 @@ export function readSavedPattern(): string {
   const named = (Object.keys(PATTERNS) as WorkingDays[]).find(
     (workingDays) => PATTERNS[workingDays] === pattern
   );
-  if (!named) return JSON.stringify({ pattern, pattern_start });
-  const hasUsualStart = pattern_start === calendarNote(named).pattern_start;
-  return hasUsualStart ? named : `${named} from ${String(pattern_start)}`;
+  if (named && pattern_start === calendarNote(named).pattern_start) return named;
+  if (named && typeof pattern_start === 'string') return `${named} from ${pattern_start}`;
+  return JSON.stringify({ pattern, pattern_start });
 }
 
 export async function startPatternOn(date: string): Promise<void> {
