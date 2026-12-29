@@ -1,5 +1,6 @@
 import { browser, $ } from "@wdio/globals";
 import type { Offer } from "./fullScreenDsl";
+import * as elements from "./elementsInFrame";
 import * as taskTree from "./taskTreeDriver";
 import { waitUntilOrExplain } from "./waitReady";
 
@@ -53,6 +54,9 @@ export async function readOffer(): Promise<Offer> {
   if (!offer) throw new Error(`the button's name, tooltip, pressed state and icon make no offer together: ${signs}`);
   return offer;
 }
+
+/** In full screen the Gantt is as large as the window, so what it cuts off the window cuts off too. */
+export const readButtonsCutOff = (): Promise<string[]> => elements.readButtonsCutOff(GANTT, { frame: GANTT });
 
 async function waitForPlace(expected: Place): Promise<void> {
   let place = "";
