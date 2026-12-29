@@ -4,6 +4,7 @@ import {
   fieldErrors,
   formFromFrontmatter,
   frontmatterFromForm,
+  hasAvailabilityBlocks,
   isDirty,
   type EditorFormState,
 } from '../../src/editor/calendarEditorState';
@@ -48,6 +49,17 @@ describe('formFromFrontmatter', () => {
     });
     expect(form.kind).toBe('calendar-set');
     expect(form.members).toEqual(['[[NZ Holidays]]', '[[AU Holidays]]']);
+  });
+});
+
+describe('hasAvailabilityBlocks', () => {
+  it.each([
+    ['a key with nothing after it', null],
+    ['a text, which no calendar can use', 'Fridays'],
+  ])('finds no blocks in %s', (_description, availability) => {
+    const form = formFromFrontmatter({ ...CALENDAR, availability });
+
+    expect(hasAvailabilityBlocks(form)).toBe(false);
   });
 });
 

@@ -70,6 +70,11 @@ export function formFromFrontmatter(frontmatter: Record<string, unknown>): Edito
   };
 }
 
+/** Whether the note lists availability blocks. An empty key or an empty list has none. */
+export function hasAvailabilityBlocks({ availabilityRaw }: EditorFormState): boolean {
+  return Array.isArray(availabilityRaw) && availabilityRaw.length > 0;
+}
+
 export function isDirty(original: EditorFormState, current: EditorFormState): boolean {
   return Object.keys(changedFrontmatter(original, current)).length > 0;
 }
