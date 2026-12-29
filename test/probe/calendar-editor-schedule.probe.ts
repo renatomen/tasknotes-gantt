@@ -141,6 +141,9 @@ describe('The working schedule in the calendar editor', () => {
     await editor.timezone.change('Asia/Tokyo');
     await editor.save();
 
-    expect(editor.savedAvailability()).toEqual([]);
+    expect({
+      timezone: editor.timezone.saved(),
+      availability: editor.savedAvailability(),
+    }).toEqual({ timezone: 'Asia/Tokyo', availability: [] });
   });
 });
