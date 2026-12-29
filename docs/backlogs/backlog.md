@@ -3313,12 +3313,34 @@ and a change to one copy has to be made in all of them:
 - "+ Add" and "Remove": `DatedEntryList.svelte`, `CalendarFields.svelte`, `MemberCalendars.svelte`.
 - The place and the input of a field: those three and `CalendarEditorForm.svelte`. The input also
   in `WorkingPatternEditor.svelte`.
+- The label of a field: `CalendarEditorForm.svelte`, `CalendarFields.svelte` and
+  `DatedEntryList.svelte`.
+- The text of a mistake: `CalendarEditorForm.svelte` and `FieldError.svelte`.
 
 Specs notice when working hours, the lists of days or the members stop looking alike. Found by
 the review of the split of `CalendarEditorForm.svelte`.
 
 To fix it, give the row of a list, with its Remove, and the "+ Add" button a component each,
-or let all five share one style file, as `GanttContainer.svelte` takes its styles from a file.
+or let them all share one style file, as `GanttContainer.svelte` takes its styles from a file.
+
+### P3 — The previews of the calendar form could be a component of their own (2026-12-29)
+
+`CalendarEditorForm.svelte` holds the form's fields, tabs and Save, and also chooses which
+preview to draw and says why there is nothing to preview. The previews change for other
+reasons than the fields. The form's template scores 17, over the limit of 15, and nobody has
+shown that this is unavoidable. Left open by the split of the form's fields.
+
+To fix it, move the choice of the preview and its notices into a component. Judge the split
+by whether each part then has one reason to change, not by the score.
+
+### P3 — No spec opens the calendar editor at a narrow width (2026-12-29)
+
+Below 30rem the parts of a list entry stack in one column. `CalendarFields.svelte`,
+`DatedEntryList.svelte` and `MemberCalendars.svelte` each have that rule, and no spec would
+notice if one lost it. Found by the review of the split of `CalendarEditorForm.svelte`.
+
+To fix it, open the editor in a narrow window and expect the parts of an entry below each
+other, for the working hours, the days and events, and the members.
 
 ### P3 — No browser spec sees where the legend draws the corner dot, or how large (2026-12-28)
 
