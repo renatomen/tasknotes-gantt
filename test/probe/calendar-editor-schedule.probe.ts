@@ -124,7 +124,7 @@ describe('The working schedule in the calendar editor', () => {
   });
 
   test('a calendar without availability blocks should mention none', async () => {
-    const editor = await editCalendar({ availability: [] });
+    const editor = await editCalendar();
 
     expect(editor.mentionsAvailability()).toBe(false);
   });

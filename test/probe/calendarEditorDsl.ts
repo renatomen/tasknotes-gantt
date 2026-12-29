@@ -221,7 +221,6 @@ export async function editCalendar(contents: Partial<CalendarContents> = {}): Pr
     workingDays: 'Monday to Friday',
     workingHours: ['09:00-17:00'],
     timezone: '',
-    availability: [],
     nonWorkingDays: [],
     events: [],
     ...contents,

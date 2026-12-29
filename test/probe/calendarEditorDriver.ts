@@ -214,7 +214,8 @@ export interface CalendarContents extends Readonly<Record<DatedList, readonly Da
   workingDays: WorkingDays;
   workingHours: readonly string[];
   timezone: string;
-  availability: readonly AvailabilityBlock[];
+  /** Left out, the note says nothing about availability. */
+  availability?: readonly AvailabilityBlock[];
 }
 
 export async function openCalendar(calendar: CalendarContents): Promise<void> {
@@ -224,7 +225,7 @@ export async function openCalendar(calendar: CalendarContents): Promise<void> {
     timezone: calendar.timezone,
     non_working: calendar.nonWorkingDays.map(toNote),
     events: calendar.events.map(toNote),
-    ...(calendar.availability.length > 0 && {
+    ...(calendar.availability && {
       availability: calendar.availability.map(({ workingDays, hours }) => ({
         pattern: PATTERNS[workingDays],
         hours: [hours],
