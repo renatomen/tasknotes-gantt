@@ -1,9 +1,9 @@
 import { browser, $ } from "@wdio/globals";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Offer } from "./taskTreeDsl";
+import { launchVault, note, openInNewTab } from "./vaultLauncher";
 import { waitUntilOrExplain } from "./waitReady";
 
 /** Protocol driver for tasks and their subtasks in a Gantt in real Obsidian. */
@@ -29,38 +29,18 @@ export interface TaskNote {
   parent?: string;
 }
 
-/** Starts Obsidian on a vault that holds only these tasks. Obsidian runs on a copy, so the vault made here is only its source. */
+/** Starts Obsidian on a vault that holds only these tasks. */
 export async function launchVaultWithTasks(tasks: readonly TaskNote[]): Promise<void> {
-  const vault = fs.mkdtempSync(path.join(os.tmpdir(), "og-task-tree-"));
-  try {
-    fs.copyFileSync(FIXTURE_BASE, path.join(vault, GANTT_BASE));
-    for (const { name, parent } of tasks) {
-      const parentLines = parent ? ["parent:", `  - "[[${parent}]]"`] : [];
-      const note = ["---", "start: 2026-04-02", "due: 2026-04-10", ...parentLines, "---", ""].join("\n");
-      fs.writeFileSync(path.join(vault, `${name}.md`), note, "utf8");
-    }
-    await browser.reloadObsidian({ vault, plugins: ["tasknotes-gantt"] });
-  } finally {
-    fs.rmSync(vault, { recursive: true, force: true });
+  const files: Record<string, string> = { [GANTT_BASE]: fs.readFileSync(FIXTURE_BASE, "utf8") };
+  for (const { name, parent } of tasks) {
+    const parentLines = parent ? ["parent:", `  - "[[${parent}]]"`] : [];
+    files[`${name}.md`] = note("start: 2026-04-02", "due: 2026-04-10", ...parentLines);
   }
-  await browser.executeObsidian(async ({ app }) => {
-    const plugins = (app as unknown as {
-      internalPlugins?: {
-        getPluginById?: (id: string) => { enabled?: boolean } | undefined;
-        enablePluginAndSave?: (id: string) => Promise<void>;
-      };
-    }).internalPlugins;
-    const bases = plugins?.getPluginById?.("bases");
-    if (bases && !bases.enabled) await plugins?.enablePluginAndSave?.("bases");
-  });
+  await launchVault({ files });
 }
 
 export async function openGantt({ expected }: { expected: readonly TaskNote[] }): Promise<void> {
-  await browser.executeObsidian(async ({ app }, basePath) => {
-    const file = app.vault.getFileByPath(basePath);
-    if (!file) throw new Error(`the vault has no ${basePath}`);
-    await app.workspace.getLeaf(true).openFile(file);
-  }, GANTT_BASE);
+  await openInNewTab(GANTT_BASE);
   await waitForTasks(expected, LOAD_TIMEOUT_MS);
   await $(`${CONTROLS} .zoom-in`).waitForDisplayed({
     timeout: SETTLE_TIMEOUT_MS,
