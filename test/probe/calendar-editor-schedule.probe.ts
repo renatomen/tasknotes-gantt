@@ -134,4 +134,13 @@ describe('The working schedule in the calendar editor', () => {
 
     expect(editor.mentionsAvailability()).toBe(false);
   });
+
+  test('an empty list of availability blocks should stay in the note after a save', async () => {
+    const editor = await editCalendar({ availability: [] });
+
+    await editor.timezone.change('Asia/Tokyo');
+    await editor.save();
+
+    expect(editor.savedAvailability()).toEqual([]);
+  });
 });

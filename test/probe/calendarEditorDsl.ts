@@ -105,6 +105,8 @@ export interface CalendarEditor {
   readonly timezone: TimezoneInEditor;
   /** Whether the editor tells the user of availability blocks, which only the note can change. */
   mentionsAvailability(): boolean;
+  /** The availability blocks in the calendar's note, as of the last save. */
+  savedAvailability(): unknown;
   /** Whether the editor offers a save, by its button and to the view around it. */
   canBeSaved(): Promise<boolean>;
   /** Whether the editor warns of edits a user could lose, on screen and to the view around it. */
@@ -178,6 +180,7 @@ const openEditor: CalendarEditor = {
     saved: editor.readSavedTimezone,
   },
   mentionsAvailability: editor.readMentionsAvailability,
+  savedAvailability: editor.readSavedAvailability,
   canBeSaved: editor.readCanBeSaved,
   hasUnsavedEdits: editor.readHasUnsavedEdits,
   save: editor.save,

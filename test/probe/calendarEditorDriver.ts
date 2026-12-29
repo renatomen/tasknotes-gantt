@@ -576,6 +576,8 @@ export function readMentionsAvailability(): boolean {
   return page.getByText(/^Availability blocks/).elements().some(isSeen);
 }
 
+export const readSavedAvailability = (): unknown => note.availability;
+
 const SUMMER_TIME_IN_AUCKLAND = new Date('2026-09-26T14:00:00Z');
 const ONE_MINUTE = 60_000;
 
