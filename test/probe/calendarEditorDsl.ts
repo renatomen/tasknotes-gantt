@@ -136,8 +136,8 @@ export interface CalendarEditor {
   conflicts(): string[];
   /** The year the year preview says it shows. */
   yearShown(): number;
-  /** The first and the last day the year preview draws. */
-  daysDrawn(): Period;
+  /** The "YYYY-MM-DD" dates of the days the year preview draws. */
+  daysDrawn(): string[];
 }
 
 const listInEditor = (list: Exclude<List, 'members'>): ListInEditor => ({
@@ -263,11 +263,15 @@ export interface Period {
 
 export const wholeYear = (year: number): Period => ({ from: `${year}-01-01`, to: `${year}-12-31` });
 
-/** The dates of all Fridays and Sundays in a period, earliest first. */
-export function fridaysAndSundays({ from, to }: Period): string[] {
+/** The dates of all days in a period, earliest first. */
+export function everyDay({ from, to }: Period): string[] {
   const dates: string[] = [];
   for (const day = new Date(from); day <= new Date(to); day.setUTCDate(day.getUTCDate() + 1)) {
-    if (day.getUTCDay() === 5 || day.getUTCDay() === 0) dates.push(day.toISOString().slice(0, 10));
+    dates.push(day.toISOString().slice(0, 10));
   }
   return dates;
 }
+
+/** The dates of all Fridays and Sundays in a period, earliest first. */
+export const fridaysAndSundays = (period: Period): string[] =>
+  everyDay(period).filter((date) => [5, 0].includes(new Date(date).getUTCDay()));

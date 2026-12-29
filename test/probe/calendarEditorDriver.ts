@@ -328,13 +328,10 @@ const shownYear = (): Locator => page.getByText(/^\d{4}$/);
 
 export const readYear = (): number => Number(shownYear().element().textContent);
 
-export function readDaysOfYear(): { from: string; to: string } {
-  const dates = Array.from(document.querySelectorAll<HTMLElement>('.og-year-cell'))
+export const readDaysOfYear = (): string[] =>
+  Array.from(document.querySelectorAll<HTMLElement>('.og-year-cell'))
     .filter(isSeen)
     .map((day) => day.title.slice(0, 10));
-  expect(dates, 'the year preview should draw some days').not.toEqual([]);
-  return { from: dates[0], to: dates[dates.length - 1] };
-}
 
 export async function showNextYear(): Promise<void> {
   const year = readYear();
