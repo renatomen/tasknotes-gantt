@@ -54,6 +54,18 @@ describe('Previews in the calendar editor', () => {
     expect(editor.daysDrawn()).toEqual(wholeYear(editor.yearShown()));
   });
 
+  test('the year preview should still show the year the user chose after a visit to the form', async () => {
+    const editor = await editCalendar();
+    await editor.preview('year');
+    await editor.showNextYear();
+    const chosenYear = editor.yearShown();
+
+    await editor.returnToForm();
+    await editor.preview('year');
+
+    expect(editor.yearShown()).toBe(chosenYear);
+  });
+
   test.each(['week', 'Gantt strip', 'year'] as const)(
     'the %s preview of a set without calendars should ask for some',
     async (preview) => {
