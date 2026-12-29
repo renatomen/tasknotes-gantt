@@ -4,7 +4,7 @@ import {
   fieldErrors,
   formFromFrontmatter,
   frontmatterFromForm,
-  hasAvailabilityBlocks,
+  isAvailabilitySet,
   isDirty,
   type EditorFormState,
 } from '../../src/editor/calendarEditorState';
@@ -52,14 +52,18 @@ describe('formFromFrontmatter', () => {
   });
 });
 
-describe('hasAvailabilityBlocks', () => {
-  it.each([
-    ['a key with nothing after it', null],
-    ['a text, which no calendar can use', 'Fridays'],
-  ])('finds no blocks in %s', (_description, availability) => {
-    const form = formFromFrontmatter({ ...CALENDAR, availability });
+describe('isAvailabilitySet', () => {
+  it('is false for a key with nothing after it', () => {
+    const form = formFromFrontmatter({ ...CALENDAR, availability: null });
 
-    expect(hasAvailabilityBlocks(form)).toBe(false);
+    expect(isAvailabilitySet(form)).toBe(false);
+  });
+
+  it('is true for a block that is not in a list, so its author hears of it', () => {
+    const block = { pattern: 'FREQ=WEEKLY;BYDAY=FR', hours: ['10:00-14:00'] };
+    const form = formFromFrontmatter({ ...CALENDAR, availability: block });
+
+    expect(isAvailabilitySet(form)).toBe(true);
   });
 });
 
