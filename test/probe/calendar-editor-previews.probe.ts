@@ -3,6 +3,7 @@ import {
   editCalendar,
   editCalendarSet,
   editCalendarWith,
+  everyDay,
   fridaysAndSundays,
   wholeYear,
 } from './calendarEditorDsl';
@@ -43,6 +44,30 @@ describe('Previews in the calendar editor', () => {
     await editor.showNextYear();
 
     expect(editor.conflicts()).toEqual(fridaysAndSundays(wholeYear(editor.yearShown())));
+  });
+
+  test('the year preview of a single calendar should draw the days of the next year when it shows that year', async () => {
+    const editor = await editCalendar();
+
+    await editor.preview('year');
+    await editor.showNextYear();
+
+    expect(editor.daysDrawn()).toEqual(everyDay(wholeYear(editor.yearShown())));
+  });
+
+  test('the year preview should still show the year the user chose after a visit to the form', async () => {
+    const editor = await editCalendar();
+    await editor.preview('year');
+    await editor.showNextYear();
+    const chosenYear = editor.yearShown();
+
+    await editor.returnToForm();
+    await editor.preview('year');
+
+    expect({ year: editor.yearShown(), days: editor.daysDrawn() }).toEqual({
+      year: chosenYear,
+      days: everyDay(wholeYear(chosenYear)),
+    });
   });
 
   test.each(['week', 'Gantt strip', 'year'] as const)(

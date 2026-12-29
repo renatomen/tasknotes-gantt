@@ -328,6 +328,11 @@ const shownYear = (): Locator => page.getByText(/^\d{4}$/);
 
 export const readYear = (): number => Number(shownYear().element().textContent);
 
+export const readDaysOfYear = (): string[] =>
+  Array.from(document.querySelectorAll<HTMLElement>('.og-year-cell'))
+    .filter(isSeen)
+    .map((day) => day.title.slice(0, 10));
+
 export async function showNextYear(): Promise<void> {
   const year = readYear();
   await page.getByRole('button', { name: 'Next year' }).click();

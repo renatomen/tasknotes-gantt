@@ -19,16 +19,11 @@
   } from './calendarEditorState';
   import type { FrontmatterValue } from './frontmatterEdit';
   import { parseCalendar } from '../controller/calendar/schema';
-  import { yearLayoutFor } from './yearGridLayout';
-  import YearGrid from './YearGrid.svelte';
-  import { weekLayoutFor } from './weekPreviewLayout';
-  import WeekPreview from './WeekPreview.svelte';
-  import { ganttStripLayoutFor } from './ganttStripLayout';
-  import GanttStripPreview from './GanttStripPreview.svelte';
   import { type MemberResolution } from './unionPreview';
   import { previewCalendarSet } from './calendarSetPreview';
   import ColorField from './ColorField.svelte';
   import CalendarFields from './CalendarFields.svelte';
+  import CalendarPreview from './CalendarPreview.svelte';
   import FieldError from './FieldError.svelte';
   import FormSection from './FormSection.svelte';
   import MemberCalendars from './MemberCalendars.svelte';
@@ -127,9 +122,6 @@
   let activeTab = $state<(typeof TABS)[number]['id']>('edit');
   let previewYear = $state(new Date().getFullYear());
   const definition = $derived(parseCalendar(frontmatterFromForm(form)));
-  function stepYear(delta: number): void {
-    previewYear += delta;
-  }
 
   // Kept apart from the preview, so stepping the year reads no member note again.
   const setMembers = $derived(
@@ -140,11 +132,6 @@
   const setPreview = $derived(
     form.kind === 'calendar-set' ? previewCalendarSet(setMembers, previewYear) : null,
   );
-
-  const nothingToPreview = $derived(activeTab !== 'edit' && setPreview?.calendarCount === 0);
-  const weekLayout = $derived(setPreview?.layouts.week ?? weekLayoutFor(definition));
-  const stripLayout = $derived(setPreview?.layouts.strip ?? ganttStripLayoutFor(definition));
-  const yearLayout = $derived(setPreview?.layouts.year ?? yearLayoutFor(definition, previewYear));
 
   let descriptionEl: HTMLTextAreaElement | undefined;
   $effect(() => {
@@ -231,67 +218,49 @@
     >{setPreview.status.notice}</div>
   {/if}
 
-  {#snippet setLegend()}
-    {#if setPreview}
-      <div class="og-cal-legend">
-        <span class="og-cal-legend-key"><i class="og-cal-legend-swatch og-cal-legend-working"></i> Working</span>
-        <span class="og-cal-legend-key"><i class="og-cal-legend-swatch og-cal-legend-off"></i> Non-working</span>
-        <span class="og-cal-legend-key"><i class="og-cal-legend-swatch og-cal-legend-conflict"></i> Conflict</span>
+  {#if activeTab === 'edit'}
+    <FormSection title="Identity">
+      <label class="og-cal-field">
+        <span class="og-cal-label">Name</span>
+        <input
+          class="og-cal-control"
+          type="text"
+          bind:value={name}
+          placeholder="Calendar name"
+          aria-label="Calendar name"
+        />
+        <FieldError message={nameError} />
+      </label>
+
+      <label class="og-cal-field">
+        <span class="og-cal-label">Description</span>
+        <textarea
+          class="og-cal-control"
+          bind:this={descriptionEl}
+          bind:value={form.description}
+          rows="2"
+          placeholder="What this calendar represents"
+        ></textarea>
+      </label>
+
+      <div class="og-cal-field">
+        <span class="og-cal-label">Colour</span>
+        <ColorField bind:value={form.color} />
+        <FieldError message={errors.color} />
       </div>
-    {/if}
-  {/snippet}
+    </FormSection>
 
-  {#if nothingToPreview}
-    <p class="og-cal-empty">Add member calendars to preview the set’s combined working time.</p>
-  {:else if activeTab === 'week'}
-    <WeekPreview layout={weekLayout} />
-    {@render setLegend()}
-  {:else if activeTab === 'strip'}
-    <GanttStripPreview layout={stripLayout} />
-    {@render setLegend()}
-  {:else if activeTab === 'year'}
-    <YearGrid layout={yearLayout} year={previewYear} onYear={stepYear} />
-  {:else}
-  <FormSection title="Identity">
-    <label class="og-cal-field">
-      <span class="og-cal-label">Name</span>
-      <input
-        class="og-cal-control"
-        type="text"
-        bind:value={name}
-        placeholder="Calendar name"
-        aria-label="Calendar name"
+    {#if form.kind === 'calendar'}
+      <CalendarFields bind:form {errors} {attachTimezoneSuggest} />
+    {:else}
+      <MemberCalendars
+        bind:members={form.members}
+        error={errors.members}
+        {attachMemberSuggest}
       />
-      <FieldError message={nameError} />
-    </label>
-
-    <label class="og-cal-field">
-      <span class="og-cal-label">Description</span>
-      <textarea
-        class="og-cal-control"
-        bind:this={descriptionEl}
-        bind:value={form.description}
-        rows="2"
-        placeholder="What this calendar represents"
-      ></textarea>
-    </label>
-
-    <div class="og-cal-field">
-      <span class="og-cal-label">Colour</span>
-      <ColorField bind:value={form.color} />
-      <FieldError message={errors.color} />
-    </div>
-  </FormSection>
-
-  {#if form.kind === 'calendar'}
-    <CalendarFields bind:form {errors} {attachTimezoneSuggest} />
+    {/if}
   {:else}
-    <MemberCalendars
-      bind:members={form.members}
-      error={errors.members}
-      {attachMemberSuggest}
-    />
-  {/if}
+    <CalendarPreview preview={activeTab} {definition} {setPreview} bind:year={previewYear} />
   {/if}
 </div>
 
@@ -472,49 +441,5 @@
       var(--text-warning, var(--color-orange, #d98a00)) 35%,
       transparent
     );
-  }
-
-  /* Guidance shown for a set with no resolved members, instead of an all-working
-     union grid that would masquerade as a real calendar. */
-  .og-cal-empty {
-    margin: 0;
-    font-size: var(--font-ui-small, 0.8125rem);
-    color: var(--text-muted);
-  }
-
-  /* Always-visible legend for the set previews (the year grid carries its own). */
-  .og-cal-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem 1rem;
-    font-size: var(--font-ui-smaller, 0.75rem);
-    color: var(--text-muted);
-  }
-  .og-cal-legend-key {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-  .og-cal-legend-swatch {
-    inline-size: 0.75rem;
-    block-size: 0.75rem;
-    border-radius: 2px;
-  }
-  .og-cal-legend-working {
-    background: var(--background-modifier-border);
-  }
-  .og-cal-legend-off {
-    background: color-mix(in srgb, var(--color-red, #d9534f) 55%, var(--background-primary));
-  }
-  .og-cal-legend-conflict {
-    background:
-      repeating-linear-gradient(
-        -45deg,
-        var(--background-modifier-error, #e5534b) 0,
-        var(--background-modifier-error, #e5534b) 2px,
-        transparent 2px,
-        transparent 4px
-      ),
-      color-mix(in srgb, var(--background-modifier-error, #e5534b) 40%, var(--background-primary));
   }
 </style>
