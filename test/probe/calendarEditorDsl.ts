@@ -78,10 +78,11 @@ export interface WorkingPatternInEditor {
   repeatMonthlyOn(day: number): Promise<void>;
   /** Makes a pattern count its weeks from a "YYYY-MM-DD" date. */
   startOn(date: string): Promise<void>;
-  /** The pattern in the calendar's note, as of the last save, such as "every second Monday". */
+  /**
+   * The pattern in the calendar's note, as of the last save, such as "every second Monday", or
+   * "every second Monday from 2026-03-02" once it counts from another week than it opened with.
+   */
   saved(): string;
-  /** The date in the calendar's note that the pattern counts from, as of the last save. */
-  savedStart(): unknown;
 }
 
 /** DSL for specs about editing a calendar, or a set of calendars, and previewing it. */
@@ -104,6 +105,8 @@ export interface CalendarEditor {
   readonly timezone: TimezoneInEditor;
   /** Whether the editor tells the user of availability blocks, which only the note can change. */
   mentionsAvailability(): boolean;
+  /** The availability blocks in the calendar's note, as of the last save. */
+  savedAvailability(): unknown;
   /** Whether the editor offers a save, by its button and to the view around it. */
   canBeSaved(): Promise<boolean>;
   /** Whether the editor warns of edits a user could lose, on screen and to the view around it. */
@@ -169,7 +172,6 @@ const openEditor: CalendarEditor = {
     repeatMonthlyOn: editor.repeatMonthlyOn,
     startOn: editor.startPatternOn,
     saved: editor.readSavedPattern,
-    savedStart: editor.readSavedPatternStart,
   },
   timezone: {
     change: editor.changeTimezone,
@@ -178,6 +180,7 @@ const openEditor: CalendarEditor = {
     saved: editor.readSavedTimezone,
   },
   mentionsAvailability: editor.readMentionsAvailability,
+  savedAvailability: editor.readSavedAvailability,
   canBeSaved: editor.readCanBeSaved,
   hasUnsavedEdits: editor.readHasUnsavedEdits,
   save: editor.save,
@@ -221,7 +224,6 @@ export async function editCalendar(contents: Partial<CalendarContents> = {}): Pr
     workingDays: 'Monday to Friday',
     workingHours: ['09:00-17:00'],
     timezone: '',
-    availability: [],
     nonWorkingDays: [],
     events: [],
     ...contents,

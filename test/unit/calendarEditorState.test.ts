@@ -4,6 +4,7 @@ import {
   fieldErrors,
   formFromFrontmatter,
   frontmatterFromForm,
+  isAvailabilitySet,
   isDirty,
   type EditorFormState,
 } from '../../src/editor/calendarEditorState';
@@ -48,6 +49,21 @@ describe('formFromFrontmatter', () => {
     });
     expect(form.kind).toBe('calendar-set');
     expect(form.members).toEqual(['[[NZ Holidays]]', '[[AU Holidays]]']);
+  });
+});
+
+describe('isAvailabilitySet', () => {
+  it('is false for a key with nothing after it', () => {
+    const form = formFromFrontmatter({ ...CALENDAR, availability: null });
+
+    expect(isAvailabilitySet(form)).toBe(false);
+  });
+
+  it('is true for a block that is not in a list, so its author hears of it', () => {
+    const block = { pattern: 'FREQ=WEEKLY;BYDAY=FR', hours: ['10:00-14:00'] };
+    const form = formFromFrontmatter({ ...CALENDAR, availability: block });
+
+    expect(isAvailabilitySet(form)).toBe(true);
   });
 });
 

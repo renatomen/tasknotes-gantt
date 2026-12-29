@@ -214,7 +214,8 @@ export interface CalendarContents extends Readonly<Record<DatedList, readonly Da
   workingDays: WorkingDays;
   workingHours: readonly string[];
   timezone: string;
-  availability: readonly AvailabilityBlock[];
+  /** Left out, the note says nothing about availability. */
+  availability?: readonly AvailabilityBlock[];
 }
 
 export async function openCalendar(calendar: CalendarContents): Promise<void> {
@@ -224,7 +225,7 @@ export async function openCalendar(calendar: CalendarContents): Promise<void> {
     timezone: calendar.timezone,
     non_working: calendar.nonWorkingDays.map(toNote),
     events: calendar.events.map(toNote),
-    ...(calendar.availability.length > 0 && {
+    ...(calendar.availability && {
       availability: calendar.availability.map(({ workingDays, hours }) => ({
         pattern: PATTERNS[workingDays],
         hours: [hours],
@@ -539,21 +540,23 @@ export async function repeatMonthlyOn(day: number): Promise<void> {
   await enterNumber('.og-rrule-monthly input[type="number"]', day);
 }
 
-/** The working days the note says, by name, or its own words when they have no name here. */
+/**
+ * The working days the note says, by name, or its own words when they have no name here.
+ * A start other than the one a calendar opens with follows the name.
+ */
 export function readSavedPattern(): string {
   const { pattern, pattern_start } = note;
-  const named = (Object.keys(PATTERNS) as WorkingDays[]).find((workingDays) => {
-    const calendar = calendarNote(workingDays);
-    return calendar.pattern === pattern && calendar.pattern_start === pattern_start;
-  });
-  return named ?? JSON.stringify({ pattern, pattern_start });
+  const named = (Object.keys(PATTERNS) as WorkingDays[]).find(
+    (workingDays) => PATTERNS[workingDays] === pattern
+  );
+  if (named && pattern_start === calendarNote(named).pattern_start) return named;
+  if (named && typeof pattern_start === 'string') return `${named} from ${pattern_start}`;
+  return JSON.stringify({ pattern, pattern_start });
 }
 
 export async function startPatternOn(date: string): Promise<void> {
   await fillIn(page.getByLabelText('Anchor date'), date);
 }
-
-export const readSavedPatternStart = (): unknown => note.pattern_start;
 
 const timezoneField = (): Locator => page.getByPlaceholder('Search a timezone');
 
@@ -572,6 +575,8 @@ export function readMentionsAvailability(): boolean {
   expect(isAnnounced(tabNamed('Edit').element()), 'only the form mentions it, so it should be open').toBe(true);
   return page.getByText(/^Availability blocks/).elements().some(isSeen);
 }
+
+export const readSavedAvailability = (): unknown => note.availability;
 
 const SUMMER_TIME_IN_AUCKLAND = new Date('2026-09-26T14:00:00Z');
 const ONE_MINUTE = 60_000;
@@ -719,6 +724,13 @@ const ONE_PIXEL = 1;
 
 const middleOf = ({ top, bottom }: DOMRect): number => (top + bottom) / 2;
 
+/** Whether every part of an entry starts where all parts of the entry above it have ended. */
+function isBelow(parts: Element[], partsAbove: Element[]): boolean {
+  const top = Math.min(...parts.map((part) => part.getBoundingClientRect().top));
+  const bottomAbove = Math.max(...partsAbove.map((part) => part.getBoundingClientRect().bottom));
+  return top >= bottomAbove;
+}
+
 /** The entries not below the one before, and their parts that leave their line or their column. */
 export function readOutOfLine(list: List): string[] {
   const entries = firstFieldsOf(list);
@@ -726,11 +738,12 @@ export function readOutOfLine(list: List): string[] {
   const firstEntry = partsOf(list, 0);
   return entries.flatMap((entry, position) => {
     const line = entry.getBoundingClientRect();
+    const entryParts = partsOf(list, position);
     const entryAbove = entries[position - 1];
-    if (entryAbove && line.top < entryAbove.getBoundingClientRect().bottom) {
+    if (entryAbove && !isBelow(Object.values(entryParts), Object.values(partsOf(list, position - 1)))) {
       return [`${entry.value} is not below ${entryAbove.value}`];
     }
-    const parts = Object.entries(partsOf(list, position));
+    const parts = Object.entries(entryParts);
     return parts.flatMap(([name, part], index) => {
       const box = part.getBoundingClientRect();
       if (Math.abs(middleOf(box) - middleOf(line)) > ONE_PIXEL) {

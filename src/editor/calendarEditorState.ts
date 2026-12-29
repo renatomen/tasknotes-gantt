@@ -70,6 +70,15 @@ export function formFromFrontmatter(frontmatter: Record<string, unknown>): Edito
   };
 }
 
+/**
+ * Whether the note says anything about availability; an empty key or list does not. A value
+ * that is no list does, because calendars ignore it and nothing else in the form shows it.
+ */
+export function isAvailabilitySet({ availabilityRaw }: EditorFormState): boolean {
+  if (Array.isArray(availabilityRaw)) return availabilityRaw.length > 0;
+  return availabilityRaw !== undefined && availabilityRaw !== null;
+}
+
 export function isDirty(original: EditorFormState, current: EditorFormState): boolean {
   return Object.keys(changedFrontmatter(original, current)).length > 0;
 }

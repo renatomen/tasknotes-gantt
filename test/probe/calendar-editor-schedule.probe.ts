@@ -38,7 +38,7 @@ describe('The working schedule in the calendar editor', () => {
     await editor.workingPattern.startOn('2026-03-02');
     await editor.save();
 
-    expect(editor.workingPattern.savedStart()).toBe('2026-03-02');
+    expect(editor.workingPattern.saved()).toBe('every second Monday from 2026-03-02');
   });
 
   test('a timezone given to a calendar should be saved', async () => {
@@ -124,8 +124,26 @@ describe('The working schedule in the calendar editor', () => {
   });
 
   test('a calendar without availability blocks should mention none', async () => {
+    const editor = await editCalendar();
+
+    expect(editor.mentionsAvailability()).toBe(false);
+  });
+
+  test('a calendar with an empty list of availability blocks should mention none', async () => {
     const editor = await editCalendar({ availability: [] });
 
     expect(editor.mentionsAvailability()).toBe(false);
+  });
+
+  test('an empty list of availability blocks should stay in the note after a save', async () => {
+    const editor = await editCalendar({ availability: [] });
+
+    await editor.timezone.change('Asia/Tokyo');
+    await editor.save();
+
+    expect({
+      timezone: editor.timezone.saved(),
+      availability: editor.savedAvailability(),
+    }).toEqual({ timezone: 'Asia/Tokyo', availability: [] });
   });
 });

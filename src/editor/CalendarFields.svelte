@@ -1,7 +1,7 @@
 <script lang="ts">
   /** What the calendar form asks of a calendar: when it works, and its exceptions. */
   /* global HTMLInputElement */
-  import type { EditorFormState, FieldErrors } from './calendarEditorState';
+  import { isAvailabilitySet, type EditorFormState, type FieldErrors } from './calendarEditorState';
   import { formatUtcOffset, scheduleMinutelyOffsetRefresh } from './timezoneOffset';
   import DatedEntryList from './DatedEntryList.svelte';
   import FieldError from './FieldError.svelte';
@@ -108,7 +108,7 @@
   <DatedEntryList bind:entries={form.events} label="Events" entryName="event" canBeMarker />
   <FieldError message={errors.dates} />
 
-  {#if form.availabilityRaw !== undefined}
+  {#if isAvailabilitySet(form)}
     <div class="og-cal-readonly">
       Availability blocks are set on this calendar — edit them as markdown for now.
     </div>
