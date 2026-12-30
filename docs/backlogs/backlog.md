@@ -59,8 +59,25 @@ with subtasks and a column sort, the last column ("Zoom in" and "Zoom out") lies
 chart. Below a height of 158 px such a chart needs a width of 194 px, and from there on 148 px. In
 full screen, a window can leave the chart less than 86 px below the notices and the toolbar, and
 then the buttons at the top and at the bottom are cut off. Before the buttons shared their
-columns, most of them covered each other at these sizes. Smaller buttons, or one button that opens
-the others, would solve it.
+columns, most of them covered each other at these sizes.
+
+A chart that has room for its buttons but is short has them in more than one column, and there a
+button can cover a whole small bar. On one 165 px high with days as its scale, "Zoom out" can lie
+over a single day in the second row. A right-click there does not open the menu of the task until
+the timeline is scrolled.
+
+Smaller buttons, or one button that opens the others, would fit on all these charts and cover less
+of the timeline. Even a single button can still lie over a bar, so decide where it stands as well.
+
+### P2 — Shift+Tab from the legend goes to a button behind it (2026-12-31)
+
+"Full screen" and "Legend" now come before the other buttons in `src/bases/GanttContainer.svelte`,
+so "Zoom out" is the last one before the legend. With the legend at the bottom of an 800 x 400 px
+chart, Shift+Tab from the choice of its position moves the focus to "Zoom out", which the legend
+covers, and Enter still presses it. Before, the focus went to the "Legend" button, which can be
+seen. Only a legend that covers the whole chart takes the buttons behind it out of reach. Decide
+where the focus should go, and add a spec for it. Those in `test/probe/legend-placement.probe.ts`
+follow the Tab key only inside the legend.
 
 ### P3 — Four probe drivers set up the whole Gantt in the same way (2026-12-30)
 
