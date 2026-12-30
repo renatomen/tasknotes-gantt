@@ -20,6 +20,8 @@ export interface GanttWithButtons {
   buttonsOutOfReach(heights: { from: number; to: number }): Promise<string[]>;
   /** The names of the buttons in each column, from top to bottom. */
   columnsFromTheRight(): string[][];
+  /** The buttons that stand right at the top and right at the bottom of the chart, from the right. */
+  buttonsAtTheEdges(): { top: string[]; bottom: string[] };
   /** What a press halfway between this button and the next one below it reaches. */
   reachedBelow(button: string): 'the chart' | 'something else';
 }
@@ -59,5 +61,6 @@ const ganttWith = (offered: readonly string[], setHeight: (height: number) => Pr
     return outOfReach;
   },
   columnsFromTheRight: gantt.readColumnsFromTheRight,
+  buttonsAtTheEdges: gantt.readButtonsAtTheEdges,
   reachedBelow: gantt.readReachedBelow,
 });

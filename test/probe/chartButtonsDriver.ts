@@ -19,6 +19,8 @@ const WINDOW = { width: 1280, height: 640 };
 const LOAD_TIMEOUT_MS = 10000;
 /** A button's corners are round, so a press right in a corner misses it. */
 const CORNER_PX = 2;
+/** The space that the design leaves between the outermost buttons and the edges of the chart. */
+const MARGIN_PX = 16;
 /** The browser lays the page out in fractions of a pixel. */
 const ROUNDING_PX = 0.5;
 
@@ -121,6 +123,16 @@ export function readColumnsFromTheRight(): string[][] {
   return [...columns]
     .sort(([one], [other]) => other - one)
     .map(([, buttons]) => buttons.sort((one, other) => one.box.top - other.box.top).map(({ name }) => name));
+}
+
+export function readButtonsAtTheEdges(): { top: string[]; bottom: string[] } {
+  const chart = chartBox();
+  const fromTheRight = readButtons().sort((one, other) => other.box.left - one.box.left);
+  const isAtEdge = (space: number): boolean => Math.abs(space - MARGIN_PX) <= ROUNDING_PX;
+  return {
+    top: fromTheRight.filter(({ box }) => isAtEdge(box.top - chart.top)).map(({ name }) => name),
+    bottom: fromTheRight.filter(({ box }) => isAtEdge(chart.bottom - box.bottom)).map(({ name }) => name),
+  };
 }
 
 export function readReachedBelow(name: string): 'the chart' | 'something else' {

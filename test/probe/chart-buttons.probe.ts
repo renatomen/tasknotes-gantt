@@ -35,6 +35,15 @@ describe('The buttons on the chart', () => {
     ]);
   });
 
+  test.for([
+    ['has room for one column', 400, { top: ['Full screen'], bottom: ['Zoom out'] }],
+    ['is too short for one', 250, { top: ['Full screen'], bottom: ['Reset to Base sort', 'Zoom out'] }],
+  ] as const)('should reach from the top to the bottom of a chart that %s', async ([, height, edges]) => {
+    const gantt = await openGantt({ height });
+
+    expect(gantt.buttonsAtTheEdges()).toEqual(edges);
+  });
+
   test('should leave the space between them to the chart', async () => {
     const gantt = await openGantt({ height: 400 });
 
