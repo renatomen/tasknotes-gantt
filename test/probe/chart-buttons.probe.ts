@@ -12,10 +12,16 @@ describe('The buttons on the chart', () => {
     expect(await gantt.buttonsOutOfReach({ from: LOWEST_CHART, to: 400 })).toEqual([]);
   });
 
+  test('should all be within reach at any height of a Gantt in a narrow pane', async () => {
+    const gantt = await openGantt({ width: 200 });
+
+    expect(await gantt.buttonsOutOfReach({ from: LOWEST_CHART, to: 400 })).toEqual([]);
+  });
+
   test('should all be within reach in full screen in a small window with notices', async () => {
     const gantt = await openGanttInFullScreen({ notices: 'several' });
 
-    expect(await gantt.buttonsOutOfReach({ from: 300, to: 330 })).toEqual([]);
+    expect(await gantt.buttonsOutOfReach({ from: 160, to: 330 })).toEqual([]);
   });
 
   test('should stand in one column on a chart that has room for it', async () => {

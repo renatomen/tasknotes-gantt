@@ -12,6 +12,8 @@ export interface GanttContents {
   sorted?: boolean;
   /** Of the chart, in pixels. */
   height?: number;
+  /** Of the chart, in pixels. Unless a spec says otherwise, it is as wide as a large window. */
+  width?: number;
 }
 
 /** DSL for specs about the buttons that float on the chart. */
@@ -33,9 +35,11 @@ export async function openGantt({
   subtasks = true,
   sorted = true,
   height = 400,
+  width,
 }: GanttContents = {}): Promise<GanttWithButtons> {
   await gantt.open({ subtasks, notices: 'one' });
   if (sorted) await gantt.sortByColumn();
+  if (width !== undefined) await gantt.setChartWidth(width);
   await gantt.setChartHeight(height);
   const offered = ['Full screen', ...ALWAYS];
   if (subtasks) offered.push('Collapse all');

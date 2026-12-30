@@ -77,6 +77,14 @@ export async function setChartHeight(height: number): Promise<void> {
   expect(chartBox().height, 'the chart should take the height it is given').toBeCloseTo(height, 0);
 }
 
+export async function setChartWidth(width: number): Promise<void> {
+  onTestFinished(() => page.viewport(WINDOW.width, WINDOW.height));
+  await page.viewport(width, WINDOW.height);
+  await expect
+    .poll(() => chartBox().width, { message: 'the chart should take the width it is given' })
+    .toBeCloseTo(width, 0);
+}
+
 export async function enterFullScreen(): Promise<void> {
   await page.getByRole('button', { name: 'Full screen' }).click();
   await expect.element(page.getByRole('button', { name: 'Exit full screen' })).toBeInTheDocument();
