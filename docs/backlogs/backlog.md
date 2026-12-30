@@ -56,10 +56,11 @@ buttons, find another way to keep the arrows within reach.
 The buttons are 40 px in size, and a chart always keeps room for two of them one above the other.
 Two kinds of chart are still too small. On one that is both low and narrow, such as 150 x 150 px
 with subtasks and a column sort, the last column ("Zoom in" and "Zoom out") lies outside the
-chart: up to 164 px high it needs a width of 194 px. In full screen, a window can leave the chart
-less than 86 px below the notices and the toolbar, and then the buttons at the top and at the
-bottom are cut off. Before the buttons shared their columns, most of them covered each other at
-these sizes. Smaller buttons, or one button that opens the others, would solve it.
+chart. Below a height of 158 px such a chart needs a width of 194 px, and from there on 148 px. In
+full screen, a window can leave the chart less than 86 px below the notices and the toolbar, and
+then the buttons at the top and at the bottom are cut off. Before the buttons shared their
+columns, most of them covered each other at these sizes. Smaller buttons, or one button that opens
+the others, would solve it.
 
 ### P3 — Four probe drivers set up the whole Gantt in the same way (2026-12-30)
 
