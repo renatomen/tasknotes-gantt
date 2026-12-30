@@ -114,7 +114,9 @@ const readLayout = (): Promise<string> =>
       const heightOf = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().height;
       return JSON.stringify({
         rows: document.querySelectorAll(row).length,
-        notices: document.querySelectorAll(noticeSelector).length,
+        notices: Array.from(document.querySelectorAll(noticeSelector)).filter((notice) =>
+          notice.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
+        ).length,
         ganttHeight: heightOf(gantt),
         tasksHeight: heightOf(tasks),
         tasksLength: document.querySelector(tasks)?.scrollHeight,
