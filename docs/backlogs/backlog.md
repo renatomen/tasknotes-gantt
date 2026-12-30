@@ -43,10 +43,12 @@ tasks leave five rows after "Collapse all". With three rows left, its press fail
 To fix it, give the two groups of buttons places that cannot overlap at any height
 (`src/bases/GanttContainer.css`), start from a failing spec that presses "Expand all" on two
 rows, and check every chart height from 112 px, the smallest that the settings allow
-(`src/bases/viewOptions.ts`), up to where the buttons clear each other: about 246 px, or 292 px
-with the button that collapses all tasks. On the shortest charts the lower group is taller than
-the chart itself and reaches above it. "Max height" makes a chart that short whatever its number
-of rows, so an embedded Gantt has the same problem.
+(`src/bases/viewOptions.ts`), up to where the buttons clear each other: about 246 px, 292 px
+with the button that collapses all tasks, and 338 px when "Reset to Base sort" shows as well. On
+the shortest charts the lower group is taller than the chart itself and reaches above it. "Max
+height" makes a chart that short whatever its number of rows, so an embedded Gantt has the same
+problem. So does a Gantt in full screen in a very small window: the notices take their height
+from the chart there.
 
 ### P2 — Two legend specs race when the test machine is slow (2026-12-28)
 
