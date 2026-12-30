@@ -2366,8 +2366,6 @@
         />
       </Tooltip>
 
-    <!-- Floating controls, from top to bottom. The first group stays at the top of the
-         chart and the others at its bottom; a chart too short for one column gets more. -->
     <div class="zoom-controls-stack">
       <div class="view-controls">
         <button

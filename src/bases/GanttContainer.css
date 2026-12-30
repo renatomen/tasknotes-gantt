@@ -139,10 +139,8 @@
     touch-action: none;
   }
 
-  /* Floating controls: one column at the right edge, over the whole height of the
-     chart. On a chart too short for that, the lower pills go on in a further column
-     to the left, so no button ever covers another. The buttons of one pill stay flush
-     (zoom +/− have no gap between them). The empty part lets the chart have the pointer. */
+  /* A chart too short for one column gets further ones to the left. The empty part of
+     the stack lies over the chart, so it leaves the pointer to the chart. */
   .zoom-controls-stack {
     position: absolute;
     top: 16px;
