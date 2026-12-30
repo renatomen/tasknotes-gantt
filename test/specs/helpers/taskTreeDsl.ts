@@ -16,7 +16,7 @@ export interface GanttOfTasks {
 
 export interface TaskTree {
   /** The tasks that are left once all are collapsed. */
-  topTasks?: "one" | "several";
+  topTasks?: "one" | "two" | "several";
   subtasks: boolean;
   /** The options of these names, in pixels. */
   minHeight?: number;
@@ -28,7 +28,13 @@ const TASK_TREES = {
     topTasks: ["Build"],
     subtasks: ["Foundations", "Walls", "Roof", "Windows", "Doors"].map((name) => ({ name, parent: "Build" })),
   },
-  // With only two or three left, the Gantt is so short that another button covers the offer to expand.
+  two: {
+    topTasks: ["Build", "Test"],
+    subtasks: [
+      { name: "Foundations", parent: "Build" },
+      { name: "Trial run", parent: "Test" },
+    ],
+  },
   several: {
     topTasks: ["Build", "Test", "Review", "Release", "Handover"],
     subtasks: [

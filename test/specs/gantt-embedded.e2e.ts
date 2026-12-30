@@ -25,7 +25,13 @@ describe("A Gantt embedded in a note", () => {
   it("should show all its buttons whole", async () => {
     const gantt = await embedGanttInNote();
 
-    expect(await gantt.buttonsCutOff()).toEqual([]);
+    expect(await gantt.buttonsNotWhole()).toEqual([]);
+  });
+
+  it("should show all its buttons whole on the lowest chart that the settings allow", async () => {
+    const gantt = await embedGanttInNote({ maxHeight: 112 });
+
+    expect(await gantt.buttonsNotWhole()).toEqual([]);
   });
 
   it("should show its last task once the tasks are scrolled to their end", async () => {

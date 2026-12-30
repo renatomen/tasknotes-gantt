@@ -146,10 +146,28 @@ export const readScrollBars = (): Promise<ScrollBar[]> =>
     TASKS,
   );
 
-export const readButtonsCutOff = (): Promise<string[]> =>
-  elements.readButtonsCutOff(GANTT, { frame: EMBED, expected: BUTTONS_WITH_SUBTASKS });
+export async function readButtonsNotWhole(): Promise<string[]> {
+  await scrollNoteToEmbed();
+  return elements.readButtonsNotWhole(GANTT, { frame: EMBED, expected: BUTTONS_WITH_SUBTASKS });
+}
+
+/** In a low window, Obsidian's status bar lies over the end of the embed until the note is scrolled. */
+async function scrollNoteToEmbed(): Promise<void> {
+  const fits = await browser.execute((embedSelector) => {
+    const embed = document.querySelector(embedSelector)!;
+    embed.scrollIntoView({ block: "center", behavior: "instant" });
+    const { top, bottom } = embed.getBoundingClientRect();
+    return top >= 0 && bottom <= window.innerHeight;
+  }, EMBED);
+  if (!fits) throw new Error("the window is too low to show the whole embedded Gantt");
+}
 
 export const readChartHeight = (): Promise<number> => chart.readChartHeight(GANTT);
+
+/** A chart that ignores its max height is not the low chart that a spec asked for. */
+export async function confirmChartKeepsTo({ maxHeight }: { maxHeight: number }): Promise<void> {
+  expect(await readChartHeight()).toBeLessThanOrEqual(maxHeight);
+}
 
 export async function readLastTaskInView(): Promise<string> {
   const rows = (await elements.readElements(TASK_ROW, { frame: EMBED })).filter(({ showsWhole }) => showsWhole);

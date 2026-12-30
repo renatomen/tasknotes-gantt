@@ -7,7 +7,9 @@ chart itself**; two of them also have command-palette entries (see
 
 ## The floating buttons
 
-Two clusters of buttons float over the timeline.
+Two clusters of buttons float over the timeline. On a chart too short for
+one column of buttons, the lower ones go on in a second column to the left (or more,
+on the shortest charts).
 
 ### Bottom-right — the zoom stack
 

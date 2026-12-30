@@ -21,7 +21,7 @@ describe("Showing the Gantt in full screen", () => {
 
     await gantt.enterFullScreen();
 
-    expect(await gantt.buttonsCutOff()).toEqual([]);
+    expect(await gantt.buttonsNotWhole()).toEqual([]);
   });
 
   it("should offer full screen again once the Gantt is back in its tab", async () => {

@@ -18,7 +18,7 @@ export interface Embed {
 export interface EmbeddedGantt {
   scrollBars(): Promise<ScrollBar[]>;
   /** The names of the buttons that do not show whole. */
-  buttonsCutOff(): Promise<string[]>;
+  buttonsNotWhole(): Promise<string[]>;
   scrollTasksToTheirEnd(): Promise<void>;
   /** The lowest task that shows whole. */
   lastTaskInView(): Promise<string>;
@@ -38,9 +38,10 @@ export async function embedGanttInNote({
   const lastTask = taskNames.at(-1)!;
   await driver.launchVaultWithEmbed({ taskNames, notices, maxHeight });
   await driver.openNote({ notices });
+  if (maxHeight !== undefined) await driver.confirmChartKeepsTo({ maxHeight });
   return {
     scrollBars: driver.readScrollBars,
-    buttonsCutOff: driver.readButtonsCutOff,
+    buttonsNotWhole: driver.readButtonsNotWhole,
     scrollTasksToTheirEnd: () => driver.scrollTasksToEnd({ lastTask }),
     lastTaskInView: driver.readLastTaskInView,
     lastTask,
