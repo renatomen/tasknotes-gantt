@@ -12,5 +12,3 @@ views:
     tngantt_maxHeight: 900
     order:
       - file.name
-      - note.scheduled
-      - note.due
