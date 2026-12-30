@@ -17,13 +17,12 @@ describe("The height of the chart", () => {
   });
 
   it("should grow from the min height back to the max height once the subtasks are expanded again", async () => {
-    // On a much shorter chart another button covers the offer to expand.
-    const gantt = await openGanttWith({ topTasks: "one", subtasks: true, minHeight: 250, maxHeight: 300 });
+    const gantt = await openGanttWith({ topTasks: "one", subtasks: true, minHeight: 150, maxHeight: 300 });
     await gantt.collapseAll();
     const collapsed = await gantt.chartHeight();
 
     await gantt.expandAll();
 
-    expect([collapsed, await gantt.chartHeight()]).toEqual([250, 300]);
+    expect([collapsed, await gantt.chartHeight()]).toEqual([150, 300]);
   });
 });
