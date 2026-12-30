@@ -146,8 +146,8 @@ export const readScrollBars = (): Promise<ScrollBar[]> =>
     TASKS,
   );
 
-export const readButtonsCutOff = (): Promise<string[]> =>
-  elements.readButtonsCutOff(GANTT, { frame: EMBED, expected: BUTTONS_WITH_SUBTASKS });
+export const readButtonsNotWhole = (): Promise<string[]> =>
+  elements.readButtonsNotWhole(GANTT, { frame: EMBED, expected: BUTTONS_WITH_SUBTASKS });
 
 export const readChartHeight = (): Promise<number> => chart.readChartHeight(GANTT);
 

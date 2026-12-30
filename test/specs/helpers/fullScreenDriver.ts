@@ -18,8 +18,7 @@ const BUTTONS_IN_FULL_SCREEN = ["Focus on task", "Zoom in", "Zoom out", "Exit fu
 const SETTLE_TIMEOUT_MS = 10000;
 /** The window's size is a whole number of pixels; at a fractional zoom the size of the Gantt is not. */
 const ROUNDING_PX = 2;
-/** With fewer rows the Gantt is so short that its floating buttons cover each other. */
-const TASKS = ["Build", "Test", "Review", "Release", "Handover"].map((name) => ({ name }));
+const TASKS = ["Build", "Test"].map((name) => ({ name }));
 
 /** The button says what it does in its name, its tooltip, its pressed state and its icon. */
 const SIGNS: Record<string, Offer> = {
@@ -60,8 +59,8 @@ export async function readOffer(): Promise<Offer> {
   return offer;
 }
 
-export const readButtonsCutOff = (): Promise<string[]> =>
-  elements.readButtonsCutOff(GANTT, { frame: WINDOW, expected: BUTTONS_IN_FULL_SCREEN });
+export const readButtonsNotWhole = (): Promise<string[]> =>
+  elements.readButtonsNotWhole(GANTT, { frame: WINDOW, expected: BUTTONS_IN_FULL_SCREEN });
 
 async function waitForPlace(expected: Place): Promise<void> {
   let place = "";
