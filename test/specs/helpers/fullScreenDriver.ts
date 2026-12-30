@@ -11,6 +11,8 @@ export type Place = "full screen" | "its tab";
 
 const WINDOW = ":root";
 const GANTT = ".og-bases-gantt";
+/** Without TaskNotes the Gantt says that it is read-only. A notice once pushed the buttons off the window. */
+const NOTICE = `${GANTT} .og-readonly-banner`;
 const FULL_SCREEN_BUTTON = `${GANTT} .og-fullscreen-toggle`;
 const BUTTONS_IN_FULL_SCREEN = ["Focus on task", "Zoom in", "Zoom out", "Exit full screen", "Legend"];
 const SETTLE_TIMEOUT_MS = 10000;
@@ -28,6 +30,7 @@ const SIGNS: Record<string, Offer> = {
 export async function openGantt(): Promise<void> {
   await taskTree.launchVaultWithTasks(TASKS);
   await taskTree.openGantt({ expected: TASKS });
+  await $(NOTICE).waitForDisplayed({ timeout: SETTLE_TIMEOUT_MS, timeoutMsg: "the Gantt shows no notice" });
   await waitForPlace("its tab");
 }
 
