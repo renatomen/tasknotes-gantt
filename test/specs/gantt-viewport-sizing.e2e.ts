@@ -9,7 +9,7 @@ describe("The height of the chart", () => {
   });
 
   it("should shrink to the min height once a single task is left", async () => {
-    const gantt = await openGanttWith({ topTasks: "one", subtasks: true, minHeight: 150 });
+    const gantt = await openGanttWith({ topTasks: "one", subtasks: true, minHeight: 150, maxHeight: 300 });
 
     await gantt.collapseAll();
 
