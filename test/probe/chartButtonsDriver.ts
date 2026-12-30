@@ -137,8 +137,9 @@ export function readButtonsAtTheEdges(): { top: string[]; bottom: string[] } {
 
 export function readReachedBelow(name: string): 'the chart' | 'something else' {
   const buttons = readButtons();
-  const { box } = buttons.find((button) => button.name === name)!;
+  const box = buttons.find((button) => button.name === name)?.box;
+  if (!box) throw new Error(`the chart has no button "${name}"`);
   const nextTop = Math.min(...buttons.map((button) => button.box.top).filter((top) => top >= box.bottom));
   const reached = document.elementFromPoint((box.left + box.right) / 2, (box.bottom + nextTop) / 2);
-  return reached?.closest('.wx-chart') ? 'the chart' : 'something else';
+  return reached?.closest('.wx-gantt') ? 'the chart' : 'something else';
 }

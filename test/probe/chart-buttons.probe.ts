@@ -44,9 +44,12 @@ describe('The buttons on the chart', () => {
     expect(gantt.buttonsAtTheEdges()).toEqual(edges);
   });
 
-  test('should leave the space between them to the chart', async () => {
-    const gantt = await openGantt({ height: 400 });
+  test.for(['Full screen', 'Legend', 'Focus on task', 'Reset to Base sort', 'Collapse all'])(
+    'should leave the space below "%s" to the chart',
+    async (button) => {
+      const gantt = await openGantt({ height: 400 });
 
-    expect(gantt.reachedBelow('Legend')).toBe('the chart');
-  });
+      expect(gantt.reachedBelow(button)).toBe('the chart');
+    },
+  );
 });

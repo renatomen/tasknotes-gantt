@@ -155,7 +155,7 @@
     pointer-events: none;
   }
 
-  .zoom-controls-stack > * {
+  .zoom-controls-stack button {
     pointer-events: auto;
   }
 
