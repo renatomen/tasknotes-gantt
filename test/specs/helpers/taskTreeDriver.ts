@@ -34,9 +34,12 @@ export interface TaskNote {
 /** Starts Obsidian on a vault that holds only these tasks. */
 export async function launchVaultWithTasks(
   tasks: readonly TaskNote[],
-  { maxHeight }: { maxHeight?: number } = {},
+  { minHeight, maxHeight }: { minHeight?: number; maxHeight?: number } = {},
 ): Promise<void> {
-  const viewOptions = maxHeight === undefined ? "" : `    tngantt_maxHeight: ${maxHeight}\n`;
+  const viewOptions = Object.entries({ tngantt_minHeight: minHeight, tngantt_maxHeight: maxHeight })
+    .filter(([, height]) => height !== undefined)
+    .map(([option, height]) => `    ${option}: ${height}\n`)
+    .join("");
   const files: Record<string, string> = { [GANTT_BASE]: fs.readFileSync(FIXTURE_BASE, "utf8") + viewOptions };
   for (const { name, parent } of tasks) {
     const parentLines = parent ? ["parent:", `  - "[[${parent}]]"`] : [];

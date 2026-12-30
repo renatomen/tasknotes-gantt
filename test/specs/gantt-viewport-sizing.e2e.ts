@@ -8,12 +8,12 @@ describe("The height of the chart", () => {
     expect(await gantt.chartHeight()).toBe(300);
   });
 
-  it("should shrink with the tasks once their subtasks are collapsed", async () => {
-    const gantt = await openGanttWith({ subtasks: true, maxHeight: 300 });
+  it("should shrink to the min height once a single task is left", async () => {
+    const gantt = await openGanttWith({ topTasks: "one", subtasks: true, minHeight: 150 });
 
     await gantt.collapseAll();
 
-    expect(await gantt.chartHeight()).toBeLessThan(300);
+    expect(await gantt.chartHeight()).toBe(150);
   });
 
   it("should grow back to the max height once the subtasks are expanded again", async () => {
