@@ -38,6 +38,7 @@ export async function embedGanttInNote({
   const lastTask = taskNames.at(-1)!;
   await driver.launchVaultWithEmbed({ taskNames, notices, maxHeight });
   await driver.openNote({ notices });
+  if (maxHeight !== undefined) await driver.confirmChartKeepsTo({ maxHeight });
   return {
     scrollBars: driver.readScrollBars,
     buttonsNotWhole: driver.readButtonsNotWhole,

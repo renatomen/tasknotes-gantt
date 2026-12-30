@@ -151,6 +151,11 @@ export const readButtonsNotWhole = (): Promise<string[]> =>
 
 export const readChartHeight = (): Promise<number> => chart.readChartHeight(GANTT);
 
+/** A chart that ignores its max height is not the low chart that a spec asked for. */
+export async function confirmChartKeepsTo({ maxHeight }: { maxHeight: number }): Promise<void> {
+  expect(await readChartHeight()).toBeLessThanOrEqual(maxHeight);
+}
+
 export async function readLastTaskInView(): Promise<string> {
   const rows = (await elements.readElements(TASK_ROW, { frame: EMBED })).filter(({ showsWhole }) => showsWhole);
   return rows.at(-1)?.name ?? "none";
