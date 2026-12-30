@@ -139,17 +139,33 @@
     touch-action: none;
   }
 
-  /* Floating controls stack (zoom + collapse-all), bottom-right. The
-     `gap` separates the collapse/expand pill from the zoom pill; within each pill
-     the buttons stay flush (so zoom +/− have no gap between them). */
+  /* Floating controls: one column at the right edge, over the whole height of the
+     chart. On a chart too short for that, the lower pills go on in a further column
+     to the left, so no button ever covers another. The buttons of one pill stay flush
+     (zoom +/− have no gap between them). The empty part lets the chart have the pointer. */
   .zoom-controls-stack {
     position: absolute;
+    top: 16px;
     bottom: 16px;
     right: 16px;
     display: flex;
-    flex-direction: column;
+    flex-flow: column wrap-reverse;
+    align-content: flex-start;
+    justify-content: flex-end;
     gap: 6px;
     z-index: 100;
+    pointer-events: none;
+  }
+
+  .zoom-controls-stack > * {
+    pointer-events: auto;
+  }
+
+  .view-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: auto;
   }
 
   /* Resizer chevron occlusion. SVAR's grid Resizer is z-index:10
@@ -214,13 +230,7 @@
     pointer-events: none;
   }
 
-  /* Floating full-screen toggle: top-right, clear of the
-     bottom-right zoom controls. Always visible on the chart. */
   .og-fullscreen-toggle {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    z-index: 100;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -254,10 +264,6 @@
   }
 
   .og-legend-toggle {
-    position: absolute;
-    top: 64px;
-    right: 16px;
-    z-index: 100;
     display: flex;
     align-items: center;
     justify-content: center;

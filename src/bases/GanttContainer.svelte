@@ -2366,10 +2366,31 @@
         />
       </Tooltip>
 
-    <!-- Floating controls (OG-81 zoom + U7 collapse-all). Two separate pills in a
-         bottom-right stack with a small gap between them — the collapse/expand
-         toggle is visually distinct from the zoom +/− set, while +/− stay flush. -->
+    <!-- Floating controls, from top to bottom. The first group stays at the top of the
+         chart and the others at its bottom; a chart too short for one column gets more. -->
     <div class="zoom-controls-stack">
+      <div class="view-controls">
+        <button
+          class="og-fullscreen-toggle"
+          onclick={toggleMaximize}
+          aria-label={fullScreenButton.label}
+          title={fullScreenButton.label}
+          aria-pressed={isMaximized}
+        >
+          <span class="og-fullscreen-icon" use:lucideIcon={fullScreenButton.icon}></span>
+        </button>
+        <button
+          bind:this={legendTriggerEl}
+          type="button"
+          class="og-legend-toggle"
+          onclick={openLegend}
+          aria-label="Legend"
+          title="Legend"
+          aria-expanded={legendSession.open}
+        >
+          <span class="og-legend-toggle-icon" aria-hidden="true" use:lucideIcon={'book-open'}></span>
+        </button>
+      </div>
       <!-- Focus on task (search → expand → zoom → scroll → highlight). Opens a
            fuzzy search over the chart's tasks; the same opener backs the
            "Gantt: Focus on task…" command. Lucide `crosshair` (wxi-* disabled). -->
@@ -2433,28 +2454,6 @@
         </button>
       </div>
     </div>
-    <!-- Floating full-screen toggle, rendered as a child of `.gtcell` so it stays
-         visible while maximized, independent of the optional theme toolbar. -->
-    <button
-      class="og-fullscreen-toggle"
-      onclick={toggleMaximize}
-      aria-label={fullScreenButton.label}
-      title={fullScreenButton.label}
-      aria-pressed={isMaximized}
-    >
-      <span class="og-fullscreen-icon" use:lucideIcon={fullScreenButton.icon}></span>
-    </button>
-    <button
-      bind:this={legendTriggerEl}
-      type="button"
-      class="og-legend-toggle"
-      onclick={openLegend}
-      aria-label="Legend"
-      title="Legend"
-      aria-expanded={legendSession.open}
-    >
-      <span class="og-legend-toggle-icon" aria-hidden="true" use:lucideIcon={'book-open'}></span>
-    </button>
     </div>
 
     {#if legendSession.open && legendLayout}
