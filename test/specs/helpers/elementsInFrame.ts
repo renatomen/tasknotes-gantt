@@ -20,7 +20,11 @@ export const readElements = (wanted: string, { frame }: { frame: string }): Prom
       const cutsOff = (box: Element, element: Element) => {
         const { overflowX, overflowY } = window.getComputedStyle(box);
         const inner = element.getBoundingClientRect();
-        const outer = box.getBoundingClientRect();
+        const border = box.getBoundingClientRect();
+        const left = border.left + box.clientLeft;
+        const top = border.top + box.clientTop;
+        // A box shows nothing under its own scroll bars, and these lie outside its client area.
+        const outer = { left, top, right: left + box.clientWidth, bottom: top + box.clientHeight };
         const cutsSides = box === frameElement || overflowX !== "visible";
         const cutsEnds = box === frameElement || overflowY !== "visible";
         return (
