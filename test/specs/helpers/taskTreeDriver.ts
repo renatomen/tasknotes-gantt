@@ -2,6 +2,7 @@ import { browser, $ } from "@wdio/globals";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import * as chart from "./chartHeight";
 import type { Offer } from "./taskTreeDsl";
 import { launchVault, note, openInNewTab } from "./vaultLauncher";
 import { waitUntilOrExplain } from "./waitReady";
@@ -12,8 +13,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const FIXTURE_BASE = path.resolve(__dirname, "../../vaults/gantt-readonly/Gantt.base");
 const GANTT_BASE = "Gantt.base";
-const BAR = ".og-bases-gantt .wx-bar";
-const CONTROLS = ".og-bases-gantt .zoom-controls-stack";
+const GANTT = ".og-bases-gantt";
+const BAR = `${GANTT} .wx-bar`;
+const CONTROLS = `${GANTT} .zoom-controls-stack`;
 const COLLAPSE_BUTTON = `${CONTROLS} .collapse-all`;
 const LOAD_TIMEOUT_MS = 60000;
 const SETTLE_TIMEOUT_MS = 10000;
@@ -30,8 +32,12 @@ export interface TaskNote {
 }
 
 /** Starts Obsidian on a vault that holds only these tasks. */
-export async function launchVaultWithTasks(tasks: readonly TaskNote[]): Promise<void> {
-  const files: Record<string, string> = { [GANTT_BASE]: fs.readFileSync(FIXTURE_BASE, "utf8") };
+export async function launchVaultWithTasks(
+  tasks: readonly TaskNote[],
+  { maxHeight }: { maxHeight?: number } = {},
+): Promise<void> {
+  const viewOptions = maxHeight === undefined ? "" : `    tngantt_maxHeight: ${maxHeight}\n`;
+  const files: Record<string, string> = { [GANTT_BASE]: fs.readFileSync(FIXTURE_BASE, "utf8") + viewOptions };
   for (const { name, parent } of tasks) {
     const parentLines = parent ? ["parent:", `  - "[[${parent}]]"`] : [];
     files[`${name}.md`] = note("start: 2026-04-02", "due: 2026-04-10", ...parentLines);
@@ -72,6 +78,8 @@ export async function readOffer(): Promise<Offer> {
   if (!offer) throw new Error(`the button's name, tooltip and icon make no offer together: ${signs}`);
   return offer;
 }
+
+export const readChartHeight = (): Promise<number> => chart.readChartHeight(GANTT);
 
 /** Waits until the Gantt draws a bar for exactly these tasks, a subtask once for its parent. */
 async function waitForTasks(tasks: readonly TaskNote[], timeout: number): Promise<void> {

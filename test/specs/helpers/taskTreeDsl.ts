@@ -10,19 +10,29 @@ export interface GanttOfTasks {
   /** Takes the offer to expand, so that every subtask shows. */
   expandAll(): Promise<void>;
   offered(): Promise<Offer>;
+  /** In pixels, without the notices above the chart. */
+  chartHeight(): Promise<number>;
 }
 
-export async function openGanttWith({ subtasks }: { subtasks: boolean }): Promise<GanttOfTasks> {
+export async function openGanttWith({
+  subtasks,
+  maxHeight,
+}: {
+  subtasks: boolean;
+  /** The option of that name, in pixels. */
+  maxHeight?: number;
+}): Promise<GanttOfTasks> {
   // Collapsing leaves these five. With only two or three, the Gantt is so short that another button covers the offer to expand.
   const topTasks = ["Build", "Test", "Review", "Release", "Handover"].map((name) => ({ name }));
   const tasks = subtasks
     ? [...topTasks, { name: "Foundations", parent: "Build" }, { name: "Trial run", parent: "Test" }]
     : topTasks;
-  await driver.launchVaultWithTasks(tasks);
+  await driver.launchVaultWithTasks(tasks, { maxHeight });
   await driver.openGantt({ expected: tasks });
   return {
     collapseAll: () => driver.takeOffer("collapse", { shownAfter: topTasks }),
     expandAll: () => driver.takeOffer("expand", { shownAfter: tasks }),
     offered: driver.readOffer,
+    chartHeight: driver.readChartHeight,
   };
 }
