@@ -108,8 +108,6 @@
   }
 
   .gtcell {
-    /* No toolbar to reserve space for — the chart fills the view. (Any banner
-       sits above and pushes the chart down naturally.) */
     height: 100%;
     /* Position relative for floating zoom controls (OG-81) */
     position: relative;

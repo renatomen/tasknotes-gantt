@@ -17,53 +17,6 @@ plausibly wanted. Lightweight alternative to opening GitHub issues prematurely (
 
 ## High priority
 
-### P1 — Next to tackle: an embedded Gantt shows nested scroll bars and clips its floating controls (2026-12-10)
-
-When the Gantt is a Bases view embedded in a note, several vertical scroll bars
-stack at its right edge, and the floating controls (fullscreen, zoom in and out
-and the rest) are clipped or hidden. The maintainer reported it on 2026-12-10
-with a screenshot that is not in the repository. It showed an embedded Base of
-256 results with the Bases toolbar, the notice banner "7 undated parents kept to
-show their dated subtasks" under it, a tree grid of about eight rows and a day
-scale over October 2026. Three vertical scroll bars sat side by side at the
-right edge, and the floating controls ran past the bottom of the embed, so the
-zoom-out button was cut off. The suspected cause is that banner. Banners are
-drawn inside the chart region (`.og-chart-area`), whose height is fixed in
-pixels by `src/bases/ganttHeight.ts` from the rows and scale alone, with no
-banner term. They stack above the chart cell (`.gtcell`), which is sized at
-100% of the region, so each banner pushes the cell, and the floating controls
-inside it, past the region's bottom (`src/bases/GanttContainer.svelte`,
-`src/bases/GanttContainer.css`). Code comments there say a banner sits above
-the region and pushes the chart down; that model is stale. The overflow would
-explain both the extra scroll bars and the clipped controls, but it is a guess
-and has not been checked. Reproduce it in an embed first, with and
-without the banner (`src/bases/retainedAncestorNotice.ts`), and with the other
-banners drawn in the same place (read-only, calendar, date-mapping). Done means
-an embedded Gantt, with no banner, one banner or all of them at once, keeps its
-controls fully visible and shows at most one vertical scroll bar inside the
-embed: the chart's own, which reaches the last row, and none when the Gantt
-fits. The fix must keep the sizing `resolveHostHeight` in
-`src/bases/ganttHeight.ts` and its unit tests pin today (fit the content, cap
-at `tngantt_maxHeight`, the minimum height winning over the cap), and must not
-lift the cap and leave the scrolling to the note. That contract sizes the chart
-region only; the toolbar already adds its own height above it. Whether banners
-likewise sit outside the cap, or their height enters `resolveHostHeight`, is
-the first decision of the unit that picks this up, and the e2e check follows
-it. A related case to cover with it: even with no banner, the floating
-controls are taller than the smallest height the settings allow (112 px), so a
-banner-free embed at that height clips them too (`src/bases/GanttContainer.css`,
-`src/bases/viewOptions.ts`); raised by the cross-model peer on this entry.
-The reviews of this entry raised more inputs for that unit. The control stack
-is anchored to the bottom and grows upward, so on short charts it also runs
-past the top of the chart region and sits under the full-screen and legend
-toggles; the check should cover every chart height from the 112 px floor up to
-where the stack clears the legend toggle (about 246 px, 292 px with
-collapse-all). If banners count toward the cap, the
-smallest height with two banners leaves no room for a two-tier scale, so the
-check should pair the smallest height with stacked banners and confirm the
-last row can still be scrolled into view.
-Cover it with an e2e check written and reviewed with the ATDD skills.
-
 ### P2 — On a chart of four rows or fewer, the floating buttons cover each other (2026-12-28)
 
 The buttons at the bottom right (focus, collapse or expand all, zoom) grow upwards from the
@@ -89,7 +42,15 @@ tasks leave five rows after "Collapse all". With three rows left, its press fail
 
 To fix it, give the two groups of buttons places that cannot overlap at any height
 (`src/bases/GanttContainer.css`), start from a failing spec that presses "Expand all" on two
-rows, and check every height that the entry above names.
+rows, and check every chart height from 112 px, the smallest that the settings allow
+(`src/bases/viewOptions.ts`), up to where the buttons clear each other: about 246 px, 292 px
+with the button that collapses all tasks, and 338 px when "Reset to Base sort" shows as well. On
+the shortest charts the lower group is taller than the chart itself and reaches above it. "Max
+height" makes a chart that short whatever its number of rows, so an embedded Gantt has the same
+problem. So does a Gantt in full screen in a very small window: the notices take their height
+from the chart there. The check for buttons that do not show whole
+(`test/specs/helpers/elementsInFrame.ts`) notices a button that is cut off, but not one that lies
+under another button. Extend it for this.
 
 ### P2 — Two legend specs race when the test machine is slow (2026-12-28)
 
@@ -130,8 +91,9 @@ line. Scrolling alone is not enough: when today falls outside the drawn span,
 there is no column to scroll to and the today line is not drawn
 (`src/bases/markerOverlay.ts`, covered by `test/unit/markerOverlay.test.ts`).
 Both the control and the command must widen the displayed range to include
-today first. In an embed it depends on the controls being visible, so it
-lands after the embedded scroll-bar entry above. It was first parked as a
+today first. On a short chart, embedded or not, the floating buttons already
+cover each other (see that entry above), so one more button there has to wait
+for that fix. It was first parked as a
 toolbar jump-to-today control in `2026-06-21-002`; this entry replaces that
 parked line. The command needs a target rule when a note embeds two Gantts:
 the "Focus on task" command picks the first registered chart in the active leaf

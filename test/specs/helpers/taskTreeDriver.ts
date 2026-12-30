@@ -1,9 +1,10 @@
 import { browser, $ } from "@wdio/globals";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import * as chart from "./chartHeight";
 import type { Offer } from "./taskTreeDsl";
+import { launchVault, note, openInNewTab } from "./vaultLauncher";
 import { waitUntilOrExplain } from "./waitReady";
 
 /** Protocol driver for tasks and their subtasks in a Gantt in real Obsidian. */
@@ -12,8 +13,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const FIXTURE_BASE = path.resolve(__dirname, "../../vaults/gantt-readonly/Gantt.base");
 const GANTT_BASE = "Gantt.base";
-const BAR = ".og-bases-gantt .wx-bar";
-const CONTROLS = ".og-bases-gantt .zoom-controls-stack";
+const GANTT = ".og-bases-gantt";
+const BAR = `${GANTT} .wx-bar`;
+const CONTROLS = `${GANTT} .zoom-controls-stack`;
 const COLLAPSE_BUTTON = `${CONTROLS} .collapse-all`;
 const LOAD_TIMEOUT_MS = 60000;
 const SETTLE_TIMEOUT_MS = 10000;
@@ -29,38 +31,25 @@ export interface TaskNote {
   parent?: string;
 }
 
-/** Starts Obsidian on a vault that holds only these tasks. Obsidian runs on a copy, so the vault made here is only its source. */
-export async function launchVaultWithTasks(tasks: readonly TaskNote[]): Promise<void> {
-  const vault = fs.mkdtempSync(path.join(os.tmpdir(), "og-task-tree-"));
-  try {
-    fs.copyFileSync(FIXTURE_BASE, path.join(vault, GANTT_BASE));
-    for (const { name, parent } of tasks) {
-      const parentLines = parent ? ["parent:", `  - "[[${parent}]]"`] : [];
-      const note = ["---", "start: 2026-04-02", "due: 2026-04-10", ...parentLines, "---", ""].join("\n");
-      fs.writeFileSync(path.join(vault, `${name}.md`), note, "utf8");
-    }
-    await browser.reloadObsidian({ vault, plugins: ["tasknotes-gantt"] });
-  } finally {
-    fs.rmSync(vault, { recursive: true, force: true });
+/** Starts Obsidian on a vault that holds only these tasks. */
+export async function launchVaultWithTasks(
+  tasks: readonly TaskNote[],
+  { minHeight, maxHeight }: { minHeight?: number; maxHeight?: number } = {},
+): Promise<void> {
+  const viewOptions = Object.entries({ tngantt_minHeight: minHeight, tngantt_maxHeight: maxHeight })
+    .filter(([, height]) => height !== undefined)
+    .map(([option, height]) => `    ${option}: ${height}\n`)
+    .join("");
+  const files: Record<string, string> = { [GANTT_BASE]: fs.readFileSync(FIXTURE_BASE, "utf8") + viewOptions };
+  for (const { name, parent } of tasks) {
+    const parentLines = parent ? ["parent:", `  - "[[${parent}]]"`] : [];
+    files[`${name}.md`] = note("start: 2026-04-02", "due: 2026-04-10", ...parentLines);
   }
-  await browser.executeObsidian(async ({ app }) => {
-    const plugins = (app as unknown as {
-      internalPlugins?: {
-        getPluginById?: (id: string) => { enabled?: boolean } | undefined;
-        enablePluginAndSave?: (id: string) => Promise<void>;
-      };
-    }).internalPlugins;
-    const bases = plugins?.getPluginById?.("bases");
-    if (bases && !bases.enabled) await plugins?.enablePluginAndSave?.("bases");
-  });
+  await launchVault({ files });
 }
 
 export async function openGantt({ expected }: { expected: readonly TaskNote[] }): Promise<void> {
-  await browser.executeObsidian(async ({ app }, basePath) => {
-    const file = app.vault.getFileByPath(basePath);
-    if (!file) throw new Error(`the vault has no ${basePath}`);
-    await app.workspace.getLeaf(true).openFile(file);
-  }, GANTT_BASE);
+  await openInNewTab(GANTT_BASE);
   await waitForTasks(expected, LOAD_TIMEOUT_MS);
   await $(`${CONTROLS} .zoom-in`).waitForDisplayed({
     timeout: SETTLE_TIMEOUT_MS,
@@ -92,6 +81,8 @@ export async function readOffer(): Promise<Offer> {
   if (!offer) throw new Error(`the button's name, tooltip and icon make no offer together: ${signs}`);
   return offer;
 }
+
+export const readChartHeight = (): Promise<number> => chart.readChartHeight(GANTT);
 
 /** Waits until the Gantt draws a bar for exactly these tasks, a subtask once for its parent. */
 async function waitForTasks(tasks: readonly TaskNote[], timeout: number): Promise<void> {

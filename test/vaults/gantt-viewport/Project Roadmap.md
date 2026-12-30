@@ -6,5 +6,5 @@ progress: 30
 
 # Project Roadmap
 
-Parent of the viewport-sizing fixture: 12 children. Expanded (13 rows) exceeds
-the 400px cap (caps + scrolls); collapsed (1 row) falls to the ~2-row floor.
+Parent of 12 children, for the full-screen specs. Its 13 rows need more than the
+400px cap, so the chart scrolls.

@@ -2274,6 +2274,20 @@
     />
   {/if}
 
+  {#each notices as notice (notice.id)}
+    {#if notice.onPress}
+      <button
+        type="button"
+        class="og-readonly-banner og-calendar-banner"
+        onclick={() => notice.onPress?.()}
+      >
+        {@render noticeContent(notice)}
+      </button>
+    {:else}
+      <div class="og-readonly-banner" role="status">{@render noticeContent(notice)}</div>
+    {/if}
+  {/each}
+
   <!-- SVAR's real theme component (plan 002 U2): <Willow>/<WillowDark> render
        the full nested core → grid → gantt theme layers, set the load-bearing
        `wx-theme` context (so the dependency Tooltip's Portal themes correctly),
@@ -2309,20 +2323,6 @@
 {/snippet}
 
 {#snippet chartBody()}
-  {#each notices as notice (notice.id)}
-    {#if notice.onPress}
-      <button
-        type="button"
-        class="og-readonly-banner og-calendar-banner"
-        onclick={() => notice.onPress?.()}
-      >
-        {@render noticeContent(notice)}
-      </button>
-    {:else}
-      <div class="og-readonly-banner" role="status">{@render noticeContent(notice)}</div>
-    {/if}
-  {/each}
-
   <MarkerLines entries={markerEntries} ganttRoot={rootEl} />
 
   <div class="gtcell" bind:this={chartHostEl}>

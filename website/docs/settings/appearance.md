@@ -90,7 +90,9 @@ usable size. Clamped up to an absolute ~2-row floor.
 
 ## Max height (px)
 
-The chart grows to fit its content up to this cap, then scrolls internally.
+The chart grows to fit its content up to this cap, then scrolls internally. The
+cap is for the chart alone: the toolbar and any notices stand above the chart and
+add their own height.
 
 ## Table width (px)
 

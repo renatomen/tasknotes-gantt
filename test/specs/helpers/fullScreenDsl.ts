@@ -10,6 +10,8 @@ export interface GanttWithFullScreen {
   /** Takes the offer, so that the Gantt is back in its tab. */
   leaveFullScreen(): Promise<void>;
   offered(): Promise<Offer>;
+  /** The names of the buttons that the window does not show whole. */
+  buttonsCutOff(): Promise<string[]>;
 }
 
 export async function openGantt(): Promise<GanttWithFullScreen> {
@@ -18,5 +20,6 @@ export async function openGantt(): Promise<GanttWithFullScreen> {
     enterFullScreen: () => driver.takeOffer("enter full screen", { placeAfter: "full screen" }),
     leaveFullScreen: () => driver.takeOffer("leave full screen", { placeAfter: "its tab" }),
     offered: driver.readOffer,
+    buttonsCutOff: driver.readButtonsCutOff,
   };
 }

@@ -10,19 +10,49 @@ export interface GanttOfTasks {
   /** Takes the offer to expand, so that every subtask shows. */
   expandAll(): Promise<void>;
   offered(): Promise<Offer>;
+  /** In pixels, without the notices above the chart. */
+  chartHeight(): Promise<number>;
 }
 
-export async function openGanttWith({ subtasks }: { subtasks: boolean }): Promise<GanttOfTasks> {
-  // Collapsing leaves these five. With only two or three, the Gantt is so short that another button covers the offer to expand.
-  const topTasks = ["Build", "Test", "Review", "Release", "Handover"].map((name) => ({ name }));
-  const tasks = subtasks
-    ? [...topTasks, { name: "Foundations", parent: "Build" }, { name: "Trial run", parent: "Test" }]
-    : topTasks;
-  await driver.launchVaultWithTasks(tasks);
+export interface TaskTree {
+  /** The tasks that are left once all are collapsed. */
+  topTasks?: "one" | "several";
+  subtasks: boolean;
+  /** The options of these names, in pixels. */
+  minHeight?: number;
+  maxHeight?: number;
+}
+
+const TASK_TREES = {
+  one: {
+    topTasks: ["Build"],
+    subtasks: ["Foundations", "Walls", "Roof", "Windows", "Doors"].map((name) => ({ name, parent: "Build" })),
+  },
+  // With only two or three left, the Gantt is so short that another button covers the offer to expand.
+  several: {
+    topTasks: ["Build", "Test", "Review", "Release", "Handover"],
+    subtasks: [
+      { name: "Foundations", parent: "Build" },
+      { name: "Trial run", parent: "Test" },
+    ],
+  },
+};
+
+export async function openGanttWith({
+  topTasks: count = "several",
+  subtasks,
+  minHeight,
+  maxHeight,
+}: TaskTree): Promise<GanttOfTasks> {
+  const tree = TASK_TREES[count];
+  const topTasks = tree.topTasks.map((name) => ({ name }));
+  const tasks = subtasks ? [...topTasks, ...tree.subtasks] : topTasks;
+  await driver.launchVaultWithTasks(tasks, { minHeight, maxHeight });
   await driver.openGantt({ expected: tasks });
   return {
     collapseAll: () => driver.takeOffer("collapse", { shownAfter: topTasks }),
     expandAll: () => driver.takeOffer("expand", { shownAfter: tasks }),
     offered: driver.readOffer,
+    chartHeight: driver.readChartHeight,
   };
 }
