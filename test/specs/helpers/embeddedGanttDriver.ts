@@ -131,8 +131,10 @@ export const readScrollBars = (): Promise<ScrollBar[]> =>
     (embedSelector, tasksSelector) => {
       const embed = document.querySelector(embedSelector)!;
       const tasks = embed.querySelector(tasksSelector)!;
-      const hasScrollBar = (element: Element) =>
-        ["auto", "scroll"].includes(window.getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight;
+      const hasScrollBar = (element: Element) => {
+        const { overflowY } = window.getComputedStyle(element);
+        return overflowY === "scroll" || (overflowY === "auto" && element.scrollHeight > element.clientHeight);
+      };
       return [embed, ...embed.querySelectorAll("*")].filter(hasScrollBar).map((element) => {
         if (element === tasks) return "the tasks";
         return element.contains(tasks) ? "the whole Gantt" : "a part of the Gantt that should not scroll";
