@@ -33,11 +33,12 @@ plausibly wanted. Lightweight alternative to opening GitHub issues prematurely (
 - **Buttons of a Gantt without subtasks.** `readButtonsNotWhole` in the same file always expects
   "Collapse all", which only a Gantt with subtasks has. The one spec that uses it has subtasks.
   A spec on another Gantt would wrongly report the button as missing.
-- **A button that lies one pixel over the next one.** `readElements` in
+- **Something narrow that lies over a button.** `readElements` in
   `test/specs/helpers/elementsInFrame.ts` and `isWithinReach` in
-  `test/probe/chartButtonsDriver.ts` try each button 2 px inside its edges, because its corners
-  are round. "Zoom in" and "Zoom out" touch each other, and an overlap of 1 px between them would
-  pass. Compare the boxes of the buttons as well.
+  `test/probe/chartButtonsDriver.ts` try each button at its middle and 2 px inside its edges,
+  because its corners are round. An overlap of 1 px between "Zoom in" and "Zoom out", which touch
+  each other, would pass, and so would the divider between two of these points. Compare the boxes
+  as well.
 
 ### P2 — The divider between table and timeline lies over the floating buttons (2026-12-30)
 
@@ -49,6 +50,16 @@ divider can now cross more of them. To see it, set a chart of 400 x 250 px with 
 column sort, and drag the divider to 82 px from the right edge: it runs through the middle of
 "Collapse all", "Zoom in" and "Zoom out". Decide which of the two should win. If it is the
 buttons, find another way to keep the arrows within reach.
+
+### P2 — A chart can be too small for all its floating buttons (2026-12-30)
+
+The buttons are 40 px in size, and a chart always keeps room for two of them one above the other.
+Two kinds of chart are still too small. On one that is both low and narrow, such as 150 x 150 px
+with subtasks and a column sort, the last column ("Zoom in" and "Zoom out") lies outside the
+chart: up to 164 px high it needs a width of 194 px. In full screen, a window can leave the chart
+less than 86 px below the notices and the toolbar, and then the buttons at the top and at the
+bottom are cut off. Before the buttons shared their columns, most of them covered each other at
+these sizes. Smaller buttons, or one button that opens the others, would solve it.
 
 ### P3 — Four probe drivers set up the whole Gantt in the same way (2026-12-30)
 
