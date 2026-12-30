@@ -1,4 +1,5 @@
 import { browser } from "@wdio/globals";
+import * as chart from "./chartHeight";
 import type { Notices, ScrollBar } from "./embeddedGanttDsl";
 import * as elements from "./elementsInFrame";
 import { launchVault, note, openInNewTab } from "./vaultLauncher";
@@ -30,14 +31,19 @@ const PARENT_WITHOUT_DATES = "Someday.md";
 export async function launchVaultWithEmbed({
   taskNames,
   notices,
+  maxHeight,
 }: {
   taskNames: readonly string[];
   notices: Notices;
+  maxHeight?: number;
 }): Promise<void> {
   const several = notices === "several";
   const files: Record<string, string> = {
     [NOTE]: `Before the plan\n\n![[${GANTT_BASE}]]\n\nAfter the plan\n`,
-    [GANTT_BASE]: baseWithGantt(several ? OPTIONS_FOR_NOTICES : []),
+    [GANTT_BASE]: baseWithGantt([
+      ...(several ? OPTIONS_FOR_NOTICES : []),
+      ...(maxHeight === undefined ? [] : [`    tngantt_maxHeight: ${maxHeight}`]),
+    ]),
   };
   for (const [index, name] of taskNames.entries()) {
     const parent = several && index === 0 ? ["parent:", '  - "[[Someday]]"'] : [];
@@ -48,6 +54,7 @@ export async function launchVaultWithEmbed({
     files[WEEKDAYS_CALENDAR] = note("tngantt: calendar", 'pattern: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"');
     files[SUNDAY_CALENDAR] = note("tngantt: calendar", 'pattern: "FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH"');
   }
+  // TaskNotes opens its starter note on request alone, so it cannot take the place of this one.
   await launchVault({ files, withTaskNotes: notices === "none" });
 }
 
@@ -134,6 +141,8 @@ export const readScrollBars = (): Promise<ScrollBar[]> =>
   );
 
 export const readButtonsCutOff = (): Promise<string[]> => elements.readButtonsCutOff(GANTT, { frame: EMBED });
+
+export const readChartHeight = (): Promise<number> => chart.readChartHeight(GANTT);
 
 export async function readLastTaskInView(): Promise<string> {
   const rows = (await elements.readElements(TASK_ROW, { frame: EMBED })).filter(({ showsWhole }) => showsWhole);

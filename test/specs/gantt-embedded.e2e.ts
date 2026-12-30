@@ -16,6 +16,12 @@ describe("A Gantt embedded in a note", () => {
     expect(await gantt.scrollBars()).toEqual([]);
   });
 
+  it("should leave its chart the whole max height when notices stand above it", async () => {
+    const gantt = await embedGanttInNote({ notices: "several", maxHeight: 300 });
+
+    expect(await gantt.chartHeight()).toBe(300);
+  });
+
   it("should show all its buttons whole", async () => {
     const gantt = await embedGanttInNote();
 
