@@ -11,6 +11,7 @@ export type Place = "full screen" | "its tab";
 
 const GANTT = ".og-bases-gantt";
 const FULL_SCREEN_BUTTON = `${GANTT} .og-fullscreen-toggle`;
+const BUTTONS_IN_FULL_SCREEN = ["Focus on task", "Zoom in", "Zoom out", "Exit full screen", "Legend"];
 const SETTLE_TIMEOUT_MS = 10000;
 /** The window's size is a whole number of pixels; at a fractional zoom the size of the Gantt is not. */
 const ROUNDING_PX = 2;
@@ -56,7 +57,8 @@ export async function readOffer(): Promise<Offer> {
 }
 
 /** In full screen the Gantt is as large as the window, so what it cuts off the window cuts off too. */
-export const readButtonsCutOff = (): Promise<string[]> => elements.readButtonsCutOff(GANTT, { frame: GANTT });
+export const readButtonsCutOff = (): Promise<string[]> =>
+  elements.readButtonsCutOff(GANTT, { frame: GANTT, expected: BUTTONS_IN_FULL_SCREEN });
 
 async function waitForPlace(expected: Place): Promise<void> {
   let place = "";

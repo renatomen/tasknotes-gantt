@@ -41,9 +41,13 @@ export const readElements = (wanted: string, { frame }: { frame: string }): Prom
     ROUNDING_PX,
   );
 
-/** The names of the Gantt's buttons that do not show whole in the frame. */
-export async function readButtonsCutOff(gantt: string, { frame }: { frame: string }): Promise<string[]> {
+/** The names of the Gantt's buttons that do not show whole in the frame, with those of the expected ones that are missing. */
+export async function readButtonsCutOff(
+  gantt: string,
+  { frame, expected }: { frame: string; expected: readonly string[] },
+): Promise<string[]> {
   const buttons = await readElements(`${gantt} button`, { frame });
-  if (buttons.length === 0) throw new Error("the Gantt has no buttons");
-  return buttons.filter(({ showsWhole }) => !showsWhole).map(({ name }) => name);
+  const missing = expected.filter((wanted) => !buttons.some(({ name }) => name === wanted));
+  const cutOff = buttons.filter(({ showsWhole }) => !showsWhole).map(({ name }) => name);
+  return [...missing, ...cutOff];
 }

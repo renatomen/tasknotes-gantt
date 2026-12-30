@@ -15,6 +15,8 @@ const GANTT = `${EMBED} .og-bases-gantt`;
 const NOTICE = `${GANTT} .og-readonly-banner`;
 const TASKS = `${GANTT} .wx-gantt`;
 const TASK_ROW = `${TASKS} .wx-grid .wx-row[data-id]`;
+/** Only a Gantt with subtasks can collapse them. Here, the parent without dates has one. */
+const BUTTONS_WITH_SUBTASKS = ["Focus on task", "Collapse all", "Zoom in", "Zoom out", "Full screen", "Legend"];
 const LOAD_TIMEOUT_MS = 60000;
 const SETTLE_TIMEOUT_MS = 10000;
 
@@ -140,7 +142,8 @@ export const readScrollBars = (): Promise<ScrollBar[]> =>
     TASKS,
   );
 
-export const readButtonsCutOff = (): Promise<string[]> => elements.readButtonsCutOff(GANTT, { frame: EMBED });
+export const readButtonsCutOff = (): Promise<string[]> =>
+  elements.readButtonsCutOff(GANTT, { frame: EMBED, expected: BUTTONS_WITH_SUBTASKS });
 
 export const readChartHeight = (): Promise<number> => chart.readChartHeight(GANTT);
 
