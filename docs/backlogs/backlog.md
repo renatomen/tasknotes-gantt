@@ -48,7 +48,9 @@ with the button that collapses all tasks, and 338 px when "Reset to Base sort" s
 the shortest charts the lower group is taller than the chart itself and reaches above it. "Max
 height" makes a chart that short whatever its number of rows, so an embedded Gantt has the same
 problem. So does a Gantt in full screen in a very small window: the notices take their height
-from the chart there.
+from the chart there. The check for buttons that do not show whole
+(`test/specs/helpers/elementsInFrame.ts`) notices a button that is cut off, but not one that lies
+under another button. Extend it for this.
 
 ### P2 — Two legend specs race when the test machine is slow (2026-12-28)
 
