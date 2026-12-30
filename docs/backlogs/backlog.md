@@ -17,41 +17,6 @@ plausibly wanted. Lightweight alternative to opening GitHub issues prematurely (
 
 ## High priority
 
-### P2 — On a chart of four rows or fewer, the floating buttons cover each other (2026-12-28)
-
-The buttons at the bottom right (focus, collapse or expand all, zoom) grow upwards from the
-bottom of the chart. The full-screen and legend buttons hang from its top. A short chart has
-no room for both, so the upper ones lie on top and take the clicks. With a two-line time
-scale and at least one task with subtasks, measured in Obsidian on main (db9121e4):
-
-| Rows shown | Buttons that cannot be clicked at their centre |
-| --- | --- |
-| 1 | Focus on task, Zoom in |
-| 2 | Collapse or Expand all, Zoom in |
-| 3 | Focus on task, Collapse or Expand all |
-| 4 | Focus on task |
-| 5 or more | none |
-
-To see it, open a Gantt on two tasks that have one subtask each and press "Collapse all".
-Two rows are left, and "Expand all" is under the full-screen button. The arrows next to the
-tasks still expand them.
-
-The spec that presses "Expand all" (`test/specs/gantt-collapse-all.e2e.ts`) avoids this: its
-tasks leave five rows after "Collapse all". With three rows left, its press fails with
-"element click intercepted".
-
-To fix it, give the two groups of buttons places that cannot overlap at any height
-(`src/bases/GanttContainer.css`), start from a failing spec that presses "Expand all" on two
-rows, and check every chart height from 112 px, the smallest that the settings allow
-(`src/bases/viewOptions.ts`), up to where the buttons clear each other: about 246 px, 292 px
-with the button that collapses all tasks, and 338 px when "Reset to Base sort" shows as well. On
-the shortest charts the lower group is taller than the chart itself and reaches above it. "Max
-height" makes a chart that short whatever its number of rows, so an embedded Gantt has the same
-problem. So does a Gantt in full screen in a very small window: the notices take their height
-from the chart there. The check for buttons that do not show whole
-(`test/specs/helpers/elementsInFrame.ts`) notices a button that is cut off, but not one that lies
-under another button. Extend it for this.
-
 ### P2 — What the specs of the embedded Gantt and of the chart's height do not notice (2026-12-30)
 
 - **A collapse with the arrow next to a task.** The specs in
@@ -65,12 +30,9 @@ under another button. Extend it for this.
 - **A scroll bar that cannot be seen.** `readScrollBars` in
   `test/specs/helpers/embeddedGanttDriver.ts` counts an element that can scroll. With
   `scrollbar-width: none` on the tasks it still reports their scroll bar.
-- **Buttons of a Gantt without subtasks.** `readButtonsCutOff` in the same file always expects
+- **Buttons of a Gantt without subtasks.** `readButtonsNotWhole` in the same file always expects
   "Collapse all", which only a Gantt with subtasks has. The one spec that uses it has subtasks.
   A spec on another Gantt would wrongly report the button as missing.
-
-The entry on floating buttons that cover each other names one more: a button that lies under
-another button.
 
 ### P2 — Two legend specs race when the test machine is slow (2026-12-28)
 
@@ -111,9 +73,7 @@ line. Scrolling alone is not enough: when today falls outside the drawn span,
 there is no column to scroll to and the today line is not drawn
 (`src/bases/markerOverlay.ts`, covered by `test/unit/markerOverlay.test.ts`).
 Both the control and the command must widen the displayed range to include
-today first. On a short chart, embedded or not, the floating buttons already
-cover each other (see that entry above), so one more button there has to wait
-for that fix. It was first parked as a
+today first. It was first parked as a
 toolbar jump-to-today control in `2026-06-21-002`; this entry replaces that
 parked line. The command needs a target rule when a note embeds two Gantts:
 the "Focus on task" command picks the first registered chart in the active leaf
