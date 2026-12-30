@@ -52,6 +52,26 @@ from the chart there. The check for buttons that do not show whole
 (`test/specs/helpers/elementsInFrame.ts`) notices a button that is cut off, but not one that lies
 under another button. Extend it for this.
 
+### P2 — What the specs of the embedded Gantt and of the chart's height do not notice (2026-12-30)
+
+- **A collapse with the arrow next to a task.** The specs in
+  `test/specs/gantt-viewport-sizing.e2e.ts` press "Collapse all" and "Expand all", and those
+  that collapse a task set a min height. If the arrow stopped changing the chart's height, or
+  if a chart with no min height stayed too tall after a collapse, they would still pass. Add a
+  spec that collapses a single task with its arrow and sets no min height.
+- **A task that is cut off when all tasks fit.** The spec for this case in
+  `test/specs/gantt-embedded.e2e.ts` checks only that there is no scroll bar. Let it also expect
+  the last task to show whole.
+- **A scroll bar that cannot be seen.** `readScrollBars` in
+  `test/specs/helpers/embeddedGanttDriver.ts` counts an element that can scroll. With
+  `scrollbar-width: none` on the tasks it still reports their scroll bar.
+- **Buttons of a Gantt without subtasks.** `readButtonsCutOff` in the same file always expects
+  "Collapse all", which only a Gantt with subtasks has. The one spec that uses it has subtasks.
+  A spec on another Gantt would wrongly report the button as missing.
+
+The entry on floating buttons that cover each other names one more: a button that lies under
+another button.
+
 ### P2 — Two legend specs race when the test machine is slow (2026-12-28)
 
 "captures the bounded real mount spine" in `test/specs/gantt-legend.e2e.ts` failed once on
