@@ -9,6 +9,7 @@ import { waitUntilOrExplain } from "./waitReady";
 /** Where the Gantt is. In full screen it fills the window of Obsidian. */
 export type Place = "full screen" | "its tab";
 
+const WINDOW = ":root";
 const GANTT = ".og-bases-gantt";
 const FULL_SCREEN_BUTTON = `${GANTT} .og-fullscreen-toggle`;
 const BUTTONS_IN_FULL_SCREEN = ["Focus on task", "Zoom in", "Zoom out", "Exit full screen", "Legend"];
@@ -56,9 +57,8 @@ export async function readOffer(): Promise<Offer> {
   return offer;
 }
 
-/** In full screen the Gantt is as large as the window, so what it cuts off the window cuts off too. */
 export const readButtonsCutOff = (): Promise<string[]> =>
-  elements.readButtonsCutOff(GANTT, { frame: GANTT, expected: BUTTONS_IN_FULL_SCREEN });
+  elements.readButtonsCutOff(GANTT, { frame: WINDOW, expected: BUTTONS_IN_FULL_SCREEN });
 
 async function waitForPlace(expected: Place): Promise<void> {
   let place = "";
