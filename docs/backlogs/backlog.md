@@ -33,6 +33,29 @@ plausibly wanted. Lightweight alternative to opening GitHub issues prematurely (
 - **Buttons of a Gantt without subtasks.** `readButtonsNotWhole` in the same file always expects
   "Collapse all", which only a Gantt with subtasks has. The one spec that uses it has subtasks.
   A spec on another Gantt would wrongly report the button as missing.
+- **A button that lies one pixel over the next one.** `readElements` in
+  `test/specs/helpers/elementsInFrame.ts` and `isWithinReach` in
+  `test/probe/chartButtonsDriver.ts` try each button 2 px inside its edges, because its corners
+  are round. "Zoom in" and "Zoom out" touch each other, and an overlap of 1 px between them would
+  pass. Compare the boxes of the buttons as well.
+
+### P2 — The divider between table and timeline lies over the floating buttons (2026-12-30)
+
+The divider is drawn above the buttons on purpose, so that its arrows stay within reach
+(`.wx-resizer` in `src/bases/GanttContainer.css`). Where it crosses a button, a press on its
+4 px, or on its arrows halfway down the chart, reaches the divider instead. The rest of the
+button works. A short chart has buttons in more than one column, so on a narrow Gantt the
+divider can now cross more of them. To see it, set a chart of 400 x 250 px with subtasks and a
+column sort, and drag the divider to 82 px from the right edge: it runs through the middle of
+"Collapse all", "Zoom in" and "Zoom out". Decide which of the two should win. If it is the
+buttons, find another way to keep the arrows within reach.
+
+### P3 — Four probe drivers set up the whole Gantt in the same way (2026-12-30)
+
+`chartButtonsDriver.ts`, `chartMarkersDriver.ts`, `ganttNoticesDriver.ts` and `taskBarsDriver.ts`
+in `test/probe/` each have their own stand-in for Obsidian's `App`, with the same constants
+around it. When the Gantt needs one more member of `App` to open, all four have to change. Move
+what they share into one module.
 
 ### P2 — Two legend specs race when the test machine is slow (2026-12-28)
 
